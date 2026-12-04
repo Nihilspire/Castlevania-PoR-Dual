@@ -12,6 +12,6 @@ ROOT=~/por-work/save35480 bash run.sh px16_bd.txt > ~/por-work/px/px16_bd.log 2>
 ROOT=~/por-work/save35480 bash run.sh px16_nobd.txt -E POR_WIDE_NOBACKDROP=1 > ~/por-work/px/px16_nobd.log 2>&1
 python3 ~/por-work/show/walk2.py ~/por-work/px/px16_bd.log | cut -c1-120
 cd ~/por-work/px
-S=/mnt/c/Users/Jackson/AppData/Local/Temp/claude/c0cd8efdba9e3a3b/084b24cf-bb46-4f88-b212-50518281f83f/scratchpad
+S=${SCRATCH:-/tmp}
 python3 ~/por-work/show/up2.py $S/bd_mid.png nobd0.ppm bd0.ppm
 python3 ~/por-work/show/up2.py $S/bd_end.png nobd5.ppm bd5.ppm nobd7.ppm bd7.ppm

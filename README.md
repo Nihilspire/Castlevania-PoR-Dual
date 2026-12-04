@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.22 - Initial Release
+# Portrait of Ruin Dual 0.24
 
 *Castlevania: Portrait of Ruin* (Nintendo DS, USA) companion application: A guide panel slides out over the screen with information taken from the running game's RAM addresses. It shows what the game keeps to itself or allows for easier access to the information:
 Sub-weapon mastery, what each of Wind's quests needs and where to find it, and every enemy's drops with your real chance of getting them, a dialogue log and some more improvements (Like widescreen support).
@@ -24,6 +24,8 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 - **THE END:** When the credits roll, a card with your run in numbers (time, map rate, quests, bosses, mastery, kills,
   level) appears that you can sign with a finger and keep.
 - **Save states:** Four slots, each with a picture, plus a quick save and CONTINUE.
+- **Rewind, fast forward and combos:** hold L3 and X to rewind up to about a minute, L3 and R1 for fast forward, L3
+  and L1 / L2 to save or load slot 1. Every button and combo can be remapped.
 
 
 ## What you need
@@ -35,7 +37,7 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
   accepted. A different dump of the USA game is accepted with a warning that some panel numbers may be off.
 
 ## Install
-1. Download `Portrait.of.Ruin.Dual.0.22.apk` from the Assets of
+1. Download `Portrait.of.Ruin.Dual.0.24.apk` from the Assets of
    [the latest release](https://github.com/Nihilspire/Castlevania-PoR-Dual/releases/latest).
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
@@ -72,8 +74,11 @@ game's place. Press R2 again to go back.
 | L3 / R3 | Quick save / quick load |
 | Back, Mode | Pause menu (Back closes the panel first if it's out) |
 
-Touches on the game picture go to the DS touch screen, wherever the picture is. Buttons can be mapped in SETTINGS >
-CONTROLLER BUTTONS (see Settings).
+**Combos:** hold L3 and press L1 to save to slot 1, L2 to load slot 1, or R1 to turn fast forward on or off. Hold L3
+and X to rewind: the game runs backwards while you hold them, up to about a minute; let go to play on from there.
+
+Touches on the game picture go to the DS touch screen, wherever the picture is. Buttons and combos can be mapped in
+SETTINGS > CONTROLLER BUTTONS (see Settings).
 
 ## The panel
 Open it with L2 or the tab on the edge of the map screen. Close it with another tap, Back button or L2. Tap a tab on the top of the panel to
@@ -86,15 +91,18 @@ back. Signed cards are kept on the device (up to 30).
 - **BORDERS** (WIDE and WIDE SINGLE SCREEN): GILDED FRAME, STONE or ROOM MIRRORED, for rooms one screen wide and for
   menus. Default GILDED FRAME.
 - **SMOOTH PICTURE:** ON or OFF. Default OFF.
-- **CONTROLLER BUTTONS:** every DS button plus PAUSE MENU, LINK PANEL, SWAP SCREENS, QUICK SAVE and QUICK LOAD. Pick
-  one, then press its new button; a button already in use swaps with it. BACK always opens the menu and cancels a
-  change. BACK TO DEFAULTS puts the table above back.
+- **REWIND:** ON or OFF. Default ON. Off, nothing is kept for rewinding.
+- **CONTROLLER BUTTONS:** every DS button plus PAUSE MENU, LINK PANEL, SWAP SCREENS, QUICK SAVE, QUICK LOAD, FAST
+  FORWARD and REWIND (those two have no button until you give them one). Pick one, then press its new button; a button already in use swaps with
+  it. The COMBOS column changes the combo key (L3) and the button each combo uses with it. BACK always opens the menu
+  and cancels a change. BACK TO DEFAULTS puts the table above back.
 
 ## Saves
 - **The game's own save** (at the save statues) is kept in the app.
 - **CONTINUE** starts where you left off: the app saves your place when it goes to the background.
 - **SAVE STATES:** four slots, each with a picture and the date. Press SAVE or LOAD, then again to confirm.
-- **Quick save and load** (L3 / R3) use a separate slot.
+- **Quick save and load** (L3 / R3) use a separate slot. L3 + L1 and L3 + L2 save and load slot 1.
+- **Rewind** (L3 + X held) doesn't undo the game's own save at a statue. Loading a state forgets what can be rewound.
 - Pause menu: RESUME, LINK PANEL (not in DOMINUS, where the panel is always open), SAVE STATES, SETTINGS, QUIT TO
   TITLE.
 
@@ -108,7 +116,7 @@ back. Signed cards are kept on the device (up to 30).
 
 ## Source and licence
 Portrait of Ruin Dual is free software under the GNU General Public License, version 3 or later (`LICENSE`). The
-source for this version is this repository, and `Portrait.of.Ruin.Dual.0.22.source.zip` beside the APK.
+source for this version is this repository, and `Portrait.of.Ruin.Dual.0.24.source.zip` beside the APK.
 `DEVELOPMENT.md` says how to build it.
 
 ## Credits

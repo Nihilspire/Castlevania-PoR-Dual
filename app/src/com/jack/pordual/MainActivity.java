@@ -53,7 +53,7 @@ import java.util.Locale;
 /** Portrait of Ruin Dual: the game (the DS lower screen, where it's played) on this display, the DS upper screen
  *  (map and status) with the Link page sliding over it on the second display. */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.22";
+    static final String VERSION = "0.24";
     static final int PICK_ROM = 7;
     static final int SLOT_AUTO = 8, SLOT_QUICK = 7;   // core state slots; the player's are 1-4
     /** SCREENS (0.6, the user's three): ORIGINAL as on the DS (the map on the top display, the game on the
@@ -157,6 +157,7 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
         prefs = getSharedPreferences("pordual", MODE_PRIVATE);
         keys.load(prefs.getString("keyBinds", ""));
+        keys.loadCombos(prefs.getString("comboBinds", ""));   // 0.23; before it, none: the defaults
         romFile = new File(getFilesDir(), "rom.nds");
         stateDir = new File(getFilesDir(), "User/savestates");
         installSystemFiles();
@@ -195,6 +196,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
+        comboHeld = false; comboDown.clear();   // their keys' ups may never come
+        rwKey = rwCombo = false; holdRewind();
         if (running) {
             Native.stateSave(SLOT_AUTO);   // CONTINUE comes back here
             Native.pause(true);
@@ -502,6 +505,7 @@ public class MainActivity extends Activity {
         public void doFrame(long t) {
             Choreographer.getInstance().postFrameCallback(this);
             if (!running) return;
+            if (rwKey || rwCombo) rewindMsg();
             Native.input(menuOpen ? 0 : (keyBits | axisBits), touchDown && !menuOpen, touchX, touchY);
             Native.frame(gameBuf, mapBuf, info);
             int w = info[0];
@@ -518,7 +522,9 @@ public class MainActivity extends Activity {
         started = true;
         running = true;
         devUsed = false;
-        applySettings();
+        ffOn = false;            // a game starts at normal speed (Ds.config(false, ...) below)
+        rwKey = rwCombo = false; Native.rewindHold(false);
+        applySettings();         // REWIND's setting too (Native.rewind); the core frees the last game's history
         emuThread = new Thread(new Runnable() { public void run() {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY);
             Native.run(romFile.getAbsolutePath(), slot, Ds.config(false, threads3d()));
@@ -539,13 +545,23 @@ public class MainActivity extends Activity {
         Native.border(BORDER_STYLE[borderMode()]);
         game.smooth = prefs.getBoolean("smooth", false);
         map.smooth = game.smooth;
+        // REWIND (0.24): a state every 2 frames (so going back runs at twice the speed), 64 MB of history (over a
+        // minute of play in the tests); off frees it all
+        Native.rewind(rewindOn(), REWIND_EVERY, REWIND_MB);
+        holdRewind();
         if (topPane != null) arrangeViews();
     }
+
+    static final int REWIND_EVERY = 2, REWIND_MB = 64;
+
+    boolean rewindOn() { return prefs.getBoolean("rewind", true); }
 
     void openMenu() {
         menuOpen = true;
         rebindTarget = -1;
         keyBits = 0;
+        comboHeld = false; comboDown.clear();   // a key let go in the menu (or while a row waits) mustn't leave one held
+        rwKey = rwCombo = false; holdRewind();  // before the pause, so QUIT TO TITLE finds the sound back on
         if (running) Native.pause(true);
         if (panelOpen) { panelOpen = false; panelT = 0; }
         menu.setVisibility(View.VISIBLE);
@@ -600,6 +616,7 @@ public class MainActivity extends Activity {
             }
             return true;
         }
+        if (comboKey(code, down, e.getRepeatCount())) return true;
         int f = keys.function(code);
         if (menuOpen) {
             if (!down) return true;
@@ -622,16 +639,139 @@ public class MainActivity extends Activity {
 
     void swallow(int code) { swallowCode = code; swallowUntil = android.os.SystemClock.uptimeMillis() + 250; }
 
-    /** The key pressed while CONTROLLER BUTTONS waits: bound, saved, the page told. */
+    // Combos (0.23, as Secret of Mana Dual 0.23 / 0.29; the user: "See if we can bring over those (Fast forward
+    // toggle, etc.) Also make it so its remappable"): while the COMBO KEY is held, a combo's key does the combo
+    // instead of its own job, until it is let go. The COMBO KEY's own job (L3's: QUICK SAVE) is done when it is let
+    // go with no combo made; one that is a DS button goes to the game as ever. Only in play: in the menu a combo's
+    // key or the COMBO KEY let go only ends what it began.
+    boolean comboHeld, comboUsed;
+    final java.util.HashSet<Integer> comboDown = new java.util.HashSet<Integer>();
+    /** The last time each combo was made: a pad may send a trigger as a key and as an axis for one press. */
+    final long[] comboAt = new long[Keymap.COMBO_NAMES.length];
+    volatile boolean ffOn;
+
+    /** A key or trigger went down or up, out of a rebind: true if the combos took it. */
+    boolean comboKey(int code, boolean down, int repeat) {
+        if (!down && comboDown.remove(code)) {                // a combo's key let go: it did only its combo
+            if (rwCombo && keys.comboOf(code) == Keymap.C_REWIND) { rwCombo = false; holdRewind(); }
+            return true;
+        }
+        int ck = keys.comboKey();
+        if (menuOpen) {
+            if (!down && code == ck) comboHeld = false;
+            return false;
+        }
+        if (code == ck) {
+            int f = keys.function(code);
+            boolean dsKey = f >= 0 && f < Keymap.DS.length;
+            if (down) {
+                if (repeat == 0) { comboHeld = true; comboUsed = false; }
+                return !dsKey;                // a DS button goes to the game; any other job waits for the release
+            }
+            boolean tap = comboHeld && !comboUsed;
+            comboHeld = false;
+            if (rwCombo) { rwCombo = false; holdRewind(); }   // REWIND's combo ends with either key
+            if (dsKey) return false;
+            // its own job, as a press of it would do; REWIND is held, so it has none done on a release
+            if (tap && f >= 0 && f != Keymap.REWIND) act(f, true, 0);
+            return true;
+        }
+        if (comboHeld && down) {
+            int c = keys.comboOf(code);
+            if (c >= 0) {
+                if (repeat == 0) { comboUsed = true; comboDown.add(code); combo(c); }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A combo made (Keymap.C_*). Slot 1 is the SAVE STATES page's first card, saved over without asking, as the
+     *  quick keys do with theirs. */
+    void combo(int c) {
+        // REWIND is held: a second press is harmless, and quick taps to go back a little must each count
+        if (c == Keymap.C_REWIND) { if (running) { rwCombo = true; rewindStart(); } return; }
+        long t = android.os.SystemClock.uptimeMillis();
+        if (t - comboAt[c] < 250) return;
+        comboAt[c] = t;
+        if (!running) return;
+        if (c == Keymap.C_FAST) toggleFast();
+        else if (c == Keymap.C_SAVE1) saveSlot(1, "SAVED TO SLOT 1");
+        else if (c == Keymap.C_LOAD1) loadSlot(1, "LOADED SLOT 1", "SLOT 1 IS EMPTY");
+    }
+
+    // REWIND (0.24; the user: "Yes, build rewind"): held by its key (CONTROLLER BUTTONS, none at first) or its combo
+    // (L3 & X); the core (core/rewind.c) goes one state (2 frames) back at each frame boundary while it's held, with
+    // the sound stopped, and play goes on from there when it's let go.
+    boolean rwKey, rwCombo;
+    String rwMsg = "";
+    long rwMsgAt;
+    final int[] rwInfo = new int[12];
+
+    void rewindStart() {
+        rwMsg = rewindOn() ? "REWIND" : "REWIND IS OFF";
+        rwMsgAt = android.os.SystemClock.uptimeMillis();
+        game.showOsd(rwMsg);
+        holdRewind();
+    }
+
+    /** The core told whether REWIND is held now (only in play, with the setting on). */
+    void holdRewind() {
+        boolean held = (rwKey || rwCombo) && running && !menuOpen && rewindOn();
+        Native.rewindHold(held);
+    }
+
+    /** While held, each frame: REWIND, or NO FURTHER BACK once the core is at its oldest state (once it has seen
+     *  the hold: its last step is from this hold). The message is kept up while it's held. */
+    void rewindMsg() {
+        if (!rewindOn()) return;
+        Native.rewindInfo(rwInfo);
+        if (rwInfo[9] == 0) return;
+        String m = rwInfo[8] <= 0 ? "NO FURTHER BACK" : "REWIND";
+        long t = android.os.SystemClock.uptimeMillis();
+        if (!m.equals(rwMsg) || t - rwMsgAt > 1000) { rwMsg = m; rwMsgAt = t; game.showOsd(m); }
+    }
+
+    /** Fast forward on or off (the FAST FORWARD button and combo; Secret of Mana Dual 0.29: "make FF hotkey a toggle
+     *  not hold", "Button combo should toggle it as well"): the core's own, x2 with frames skipped (Ds.config). */
+    void toggleFast() {
+        if (!running) return;
+        ffOn = !ffOn;
+        Native.applyConfig(Ds.config(ffOn, threads3d()));
+        game.showOsd(ffOn ? "FAST FORWARD" : "NORMAL SPEED");
+    }
+
+    /** Saves state slot n and says so once the core has written it (it saves at its next frame boundary). */
+    void saveSlot(final int n, final String said) {
+        final File f = new File(stateDir, "rom_" + n + ".dss");
+        final long before = f.exists() ? f.lastModified() : -1;
+        Native.stateSave(n);
+        final long t0 = android.os.SystemClock.uptimeMillis();
+        ui.postDelayed(new Runnable() { public void run() {
+            boolean written = f.exists() && f.lastModified() != before && !Native.stateBusy();
+            if (written) game.showOsd(said);
+            else if (android.os.SystemClock.uptimeMillis() - t0 > 4000) game.showOsd("SAVE FAILED");
+            else ui.postDelayed(this, 100);
+        } }, 100);
+    }
+
+    void loadSlot(int n, String said, String empty) {
+        if (!new File(stateDir, "rom_" + n + ".dss").exists()) { game.showOsd(empty); return; }
+        Native.stateLoad(n);
+        game.showOsd(said);
+    }
+
+    /** The key pressed while CONTROLLER BUTTONS waits: bound, saved, the page told (onRebind(-2): refused, a
+     *  combo's key the same as the COMBO KEY). */
     void capture(int code) {
         int f = rebindTarget;
         rebindTarget = -1;
         if (f < 0) return;
         swallow(code);
-        keys.assign(code, f);
-        prefs.edit().putString("keyBinds", keys.save()).apply();
+        boolean ok = keys.assignRow(code, f);
+        prefs.edit().putString("keyBinds", keys.save()).putString("comboBinds", keys.saveCombos()).apply();
         keyBits = 0;
-        evalMenu("window.onRebind&&onRebind(" + f + ")");
+        evalMenu("window.onRebind&&onRebind(" + (ok ? f : -2) + ")");
     }
 
     /** A function's key went down or up, in play. The DS buttons are held; the rest act once a press. */
@@ -639,6 +779,12 @@ public class MainActivity extends Activity {
         if (f < Keymap.DS.length) {
             int bit = Keymap.DS[f];
             if (down) keyBits |= bit; else keyBits &= ~bit;
+            return;
+        }
+        if (f == Keymap.REWIND) {                // 0.24: held, not once a press
+            if (repeat != 0 || down == rwKey) return;
+            rwKey = down;
+            if (down && running) rewindStart(); else holdRewind();
             return;
         }
         if (!down || repeat != 0) return;
@@ -650,11 +796,18 @@ public class MainActivity extends Activity {
             case Keymap.MENU: if (panelOpen) setPanel(false); else openMenu(); break;
             case Keymap.PANEL: setPanel(!panelOpen); break;          // nothing in DOMINUS (setPanel)
             case Keymap.SWAP: swapScreens(); break;
-            case Keymap.QSAVE: Native.stateSave(SLOT_QUICK); break;
-            case Keymap.QLOAD:
-                if (new File(stateDir, "rom_" + SLOT_QUICK + ".dss").exists()) Native.stateLoad(SLOT_QUICK);
-                break;
+            // 0.23: the quick keys say what they did, as the combos do
+            case Keymap.QSAVE: if (running) saveSlot(SLOT_QUICK, "QUICK SAVED"); break;
+            case Keymap.QLOAD: if (running) loadSlot(SLOT_QUICK, "QUICK LOADED", "NO QUICK SAVE YET"); break;
+            case Keymap.FAST: toggleFast(); break;
         }
+    }
+
+    /** A trigger read as an axis went down or up: as its key would (the combos first). */
+    void trigger(int code, boolean down) {
+        if (comboKey(code, down, 0)) return;
+        int f = keys.function(code);
+        if (f >= 0) act(f, down, 0);
     }
 
     /** The page's name for a key Keymap doesn't name. */
@@ -691,8 +844,12 @@ public class MainActivity extends Activity {
             if (nl2 && !l2) capture(KeyEvent.KEYCODE_BUTTON_L2);
             else if (nr2 && !r2) capture(KeyEvent.KEYCODE_BUTTON_R2);
         } else if (!menuOpen) {
-            if (nl2 != l2) { int f = keys.function(KeyEvent.KEYCODE_BUTTON_L2); if (f >= 0) act(f, nl2, 0); }
-            if (nr2 != r2) { int f = keys.function(KeyEvent.KEYCODE_BUTTON_R2); if (f >= 0) act(f, nr2, 0); }
+            if (nl2 != l2) trigger(KeyEvent.KEYCODE_BUTTON_L2, nl2);
+            if (nr2 != r2) trigger(KeyEvent.KEYCODE_BUTTON_R2, nr2);
+        } else {
+            // in the menu a trigger let go still ends a combo it made, or the COMBO KEY's hold
+            if (l2 && !nl2) comboKey(KeyEvent.KEYCODE_BUTTON_L2, false, 0);
+            if (r2 && !nr2) comboKey(KeyEvent.KEYCODE_BUTTON_R2, false, 0);
         }
         l2 = nl2; r2 = nr2;
         return true;
@@ -836,6 +993,7 @@ public class MainActivity extends Activity {
                 o.put("screenMode", screenMode());
                 o.put("borderMode", borderMode());
                 o.put("smooth", prefs.getBoolean("smooth", false));
+                o.put("rewind", rewindOn());
                 o.put("second", presentation != null);
                 o.put("dominus", dominus());
                 o.put("wideSingle", wideSingle());
@@ -874,11 +1032,11 @@ public class MainActivity extends Activity {
          *  next key (window.onRebind(i) when it's bound, onRebind(-1) when BACK cancels); stop waiting; the
          *  defaults back. */
         @JavascriptInterface public String binds() { return keys.describe(KEY_NAMER); }
-        @JavascriptInterface public void rebind(int i) { if (i >= 0 && i < Keymap.COUNT) rebindTarget = i; }
+        @JavascriptInterface public void rebind(int i) { if (i >= 0 && i < Keymap.ROWS) rebindTarget = i; }
         @JavascriptInterface public void cancelRebind() { rebindTarget = -1; }
         @JavascriptInterface public void resetBinds() {
             keys.defaults();
-            prefs.edit().remove("keyBinds").apply();
+            prefs.edit().remove("keyBinds").remove("comboBinds").apply();
         }
     }
 

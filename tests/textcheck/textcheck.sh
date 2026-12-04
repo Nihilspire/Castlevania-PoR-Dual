@@ -2,7 +2,7 @@
 # 0.12: the panel's text at every layout's size, three RAM dumps, every tab (every quest): no two texts
 # may meet. Sizes: the lower display (1100 x 960), ORIGINAL's top display (1651 x 1080), DOMINUS's column
 # (768 x 696 at 3x, no back button), the WIDE SINGLE SCREEN drawer (768 x 1080 at 3x).
-P="/mnt/c/Users/Jackson/Desktop/Claude/DUAL LINK Projects/NDS/Portrait of Ruin/por-dual"
+P=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$P"
 D=~/por-work/dumps
 python3 ~/por-work/show/mkpartial.py $D/newgame_entrance.bin $D/partial.bin > /dev/null

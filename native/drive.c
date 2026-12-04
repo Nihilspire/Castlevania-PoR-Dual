@@ -21,6 +21,11 @@
  *   poke ADDR VAL [size]  write 1, 2 or 4 bytes (default 1)
  *   wait ADDR VAL [max]   run until the byte at ADDR equals VAL (max frames)
  *   wide N                wide main-engine picture: N extra pixels each side
+ *   ff 0|1                fast forward off or on, as the app's toggle (0.23: nds_apply_config, bit 29, x2)
+ *   rewind 0|1 [every] [mb]  REWIND off or on (0.24, core/rewind.c): a state every N frames (default 2),
+ *                         the history's budget in MB (default 64)
+ *   rwhold 0|1            REWIND held or let go (each frame run while held steps one state back)
+ *   rwinfo                REWIND's numbers: states held, KB, a state's bytes, the last take's us, ...
  * Dev commands (POR_DEV, docs/roomscan.md; never in the release library):
  *   god 0|1               HP held at max, hits take nothing
  *   phase 0|1             no hit lands on the player (no damage, knockback or status)
@@ -394,6 +399,39 @@ int main(int argc, char **argv)
             fflush(stdout);
         } else if (!strcmp(cmd, "wide")) {
             por_wide_set(atoi(a1));
+        } else if (!strcmp(cmd, "ff")) {
+            /* 0.23: fast forward on or off mid-game, as the app's toggle does (Ds.config: bit 29, speed 2 = x2);
+             * the driver's other config bits are 0 */
+            nds_apply_config(N, atoi(a1) ? ((2ull << 12) | 0x20000000ull) : 0);
+            struct timespec ts;
+            clock_gettime(CLOCK_MONOTONIC, &ts);
+            printf("ff %d at frame %llu, t %.3f\n", atoi(a1), (unsigned long long)status().frames,
+                   ts.tv_sec + ts.tv_nsec / 1e9);
+            fflush(stdout);
+        } else if (!strcmp(cmd, "rewind")) {
+            /* 0.24: REWIND on or off, as the app's setting (core/rewind.c): a state every N frames, a budget in MB */
+            extern void por_rewind_set(int on, int every, int mb);
+            por_rewind_set(atoi(a1), a2[0] ? atoi(a2) : 2, a3[0] ? atoi(a3) : 64);
+        } else if (!strcmp(cmd, "rwhold")) {
+            /* REWIND held (1) or let go (0), as the app's key or combo; seen at the next frame boundary */
+            extern void por_rewind_hold(int held);
+            por_rewind_hold(atoi(a1));
+        } else if (!strcmp(cmd, "rwinfo")) {
+            /* and with POR_RW_VERIFY set, the core's own check of each step (core/rewind.c) */
+            extern void por_rewind_info(int *o);
+            extern void por_rewind_verify_info(int *o);
+            int o[12], v[7];
+            por_rewind_info(o);
+            por_rewind_verify_info(v);
+            struct timespec ts;
+            clock_gettime(CLOCK_MONOTONIC, &ts);
+            printf("rwinfo states %d kb %d size %d us %d mean %d step_bytes %d mb %d on %d last %d holding %d "
+                   "steps %d takes %d frame %llu t %.3f verify %d bad %d round %d round_bad %d round_bytes %d "
+                   "round_sound %d round_2d %d\n",
+                   o[0], o[1], o[2], o[3], o[4], o[5], o[6], o[7], o[8], o[9], o[10], o[11],
+                   (unsigned long long)status().frames, ts.tv_sec + ts.tv_nsec / 1e9, v[0], v[1], v[2], v[3], v[4],
+                   v[5], v[6]);
+            fflush(stdout);
         } else if (!strcmp(cmd, "god")) {
             por_dev_set(atoi(a1), por_dev_get() & 2);
         } else if (!strcmp(cmd, "phase")) {

@@ -1,6 +1,6 @@
 #!/bin/bash
 # The panel's pages for the showcase (the 1000% save's RAM, Master's Keep), and a title retake.
-cd "/mnt/c/Users/Jackson/Desktop/Claude/DUAL LINK Projects/NDS/Portrait of Ruin/por-dual"
+cd "$(dirname "$0")/../.."
 O=~/por-work/show/pages
 python3 tests/linktest.py ~/por-work/rom.nds ~/por-work/dumps/save35480_keep.bin $O/low --size=1100x960 --quest=24 --card=77 --flip=1,0 | tail -1
 python3 tests/linktest.py ~/por-work/rom.nds ~/por-work/dumps/save35480_keep.bin $O/top --size=1651x1080 --tabs=mastery,drops | tail -1

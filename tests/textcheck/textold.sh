@@ -1,7 +1,7 @@
 #!/bin/bash
 # Does the text check catch the user's report? 0.11's panel (from its source zip) at the lower
 # display's size with a RAM like the user's.
-P="/mnt/c/Users/Jackson/Desktop/Claude/DUAL LINK Projects/NDS/Portrait of Ruin"
+P=$(cd "$(dirname "$0")/../../.." && pwd)
 D=~/por-work/dumps
 python3 ~/por-work/show/mkpartial.py $D/newgame_entrance.bin $D/partial.bin
 rm -rf ~/por-work/link011 && mkdir -p ~/por-work/link011

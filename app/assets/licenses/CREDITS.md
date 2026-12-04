@@ -4,8 +4,8 @@
 (https://github.com/SapphireRhodonite/SeedlessDS, app @ `97b71ac`, core SeedlessDS-Core @ `ef1a4ba`),
 GPL-3.0-or-later. SeedlessDS-Core is reconstructed from **DraStic** r2.6.0.4a, whose original
 authors include **Exophase**; it is not an official DraStic release. This app builds the core from
-source with the changes in `native/seedless-dual.patch` (the wide picture, a plain-file save-state
-rename, test counters) and its own JNI layer. The full GPL-3.0 text is in `assets/licenses/GPL-3.0.txt`.
+source with the changes in `native/seedless-dual.patch` (the wide picture, rewind (`src/core/rewind.c`,
+0.24), a plain-file save-state rename, test counters) and its own JNI layer. The full GPL-3.0 text is in `assets/licenses/GPL-3.0.txt`.
 
 **Within the core:**
 - Replacement BIOS files (BSD-2-Clause), as shipped by SeedlessDS.

@@ -4,7 +4,7 @@
 # weapon, the Moldy Bread and two Amanita, in a shop): the shop view lists them marked KEEP / KEEP / QUEST; (2) the
 # 1000% save: the kinds held of each sort match the game's blocks counted directly; (3) the text check on the shop
 # view at the four panel sizes.
-P="/mnt/c/Users/Jackson/Desktop/Claude/DUAL LINK Projects/NDS/Portrait of Ruin/por-dual"
+P=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$P"
 D=~/por-work/dumps
 O=~/por-work/items7
