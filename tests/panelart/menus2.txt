@@ -1,0 +1,36 @@
+wide 43
+edges 1
+load 1
+run 30
+tap T 4
+run 40
+tap D 4
+tap D 4
+tap D 4
+tap D 4
+tap D 4
+tap D 4
+run 6
+tap A 4
+run 40
+tap A 4
+run 60
+tap A 4
+run 60
+vdump /home/nihilspire/por-work/theme/v_enemy1.bin
+shot /home/nihilspire/por-work/theme/s_enemy1
+run 30
+shot /home/nihilspire/por-work/theme/s_enemy1b
+tap R 4
+run 40
+shot /home/nihilspire/por-work/theme/s_enemy2
+tap D 4
+run 40
+shot /home/nihilspire/por-work/theme/s_enemy3
+tap U 4
+run 40
+shot /home/nihilspire/por-work/theme/s_enemy4
+tap B 4
+run 40
+shot /home/nihilspire/por-work/theme/s_enemy5
+quit

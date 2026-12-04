@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""panel.py K [WORK]: films clip K's Link panel: the real page (app/assets/link) in headless Chromium,
+frame by frame on Playwright's stepped clock (1000/30 ms a film frame), its window.Native answering
+from the game's own RAM of that moment (game.py's d%04d.bin) and the ROM. The page polls RAM every
+250 ms as on the device, so what it shows follows the game: the shop view opening itself, the DROPS
+cards turning over on a new area.
+
+Views (device pixels, one page pixel = 3, as on the Duo):
+  low     the lower display's panel, 1100 x 960 (86% of 1280)
+  dom     DOMINUS's column, 768 x 696, Native.minScale 3, fixed (no back button)
+  drawer  WIDE SINGLE SCREEN's drawer, 768 x 1080, minScale 3
+Writes WORK/K/panel/<view>_%04d.png (each view's page every frame it is on screen) and events.json:
+the panel's open/shut changes (the clip's tab and L2, and the page's own Native.panel calls: the shop
+view opening itself, the back button) and the fingers on it."""
+import base64
+import datetime
+import http.server
+import json
+import os
+import sys
+import threading
+import urllib.parse
+
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import clips  # noqa: E402
+
+k = sys.argv[1]
+W = os.path.expanduser(sys.argv[2] if len(sys.argv) > 2 else '~/por-work/reel')
+c = clips.by_key(k)
+raw, out = os.path.join(W, k, 'raw'), os.path.join(W, k, 'panel')
+os.makedirs(out, exist_ok=True)
+for f in os.listdir(out):
+    os.remove(os.path.join(out, f))
+P = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+rom = open(os.path.expanduser('~/por-work/rom.nds'), 'rb').read()
+RAM_LO = 0x020F0000
+rams = {}
+missed = set()
+cur = {'f': 0}
+
+
+def ram_for(f):
+    if f is None:          # no game yet (the launcher)
+        return b''
+    f -= f % 4
+    while f > 0 and not os.path.exists(os.path.join(raw, 'd%04d.bin' % f)):
+        f -= 4
+    if f not in rams:
+        rams[f] = open(os.path.join(raw, 'd%04d.bin' % f), 'rb').read()
+    return rams[f]
+
+
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        off, n = int(q['off'][0]), int(q['len'][0])
+        if self.path.startswith('/rom'):
+            body = base64.b64encode(rom[off:off + n]) if 0 <= off and off + n <= len(rom) else b''
+        else:
+            ram, o = ram_for(cur['f']), off - RAM_LO
+            body = ram[o:o + n].hex().encode() if 0 <= o and o + n <= len(ram) else b''
+            if ram and not body:   # a read past game.py's slice: widen RAM_HI there (TALK's 0x02122BE6 was one)
+                missed.add(off)
+        self.send_response(200)
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Content-Type', 'text/plain')
+        self.end_headers()
+        self.wfile.write(body)
+
+
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
+port = srv.server_address[1]
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+VIEWS = {'low': (1100, 960, 0, False), 'dom': (768, 696, 3, True), 'drawer': (768, 1080, 3, False)}
+modes = [m for _, m in c['layout']]
+need = ['low'] + (['dom'] if {'dominus', 'domswap'} & set(modes) else []) + (['drawer'] if 'single' in modes else [])
+
+
+def mock(minscale, fixed):
+    # the release app's bridge (MainActivity.LinkBridge): no DEV mark (devUsed false) though the take had GOD
+    # and PHASE on; TALK's random pick seeded so a take is repeatable
+    seed = c.get('seed')
+    rnd = ('(function(){ var s = %d; Math.random = function(){ s = (s * 1103515245 + 12345) %% 2147483648; '
+           'return s / 2147483648; }; })();' % seed) if seed is not None else ''
+    return """
+localStorage.setItem('pd.tab', '%s');
+%s
+(function(){
+  function get(kind, off, len) {
+    var x = new XMLHttpRequest();
+    x.open('GET', 'http://127.0.0.1:%d/' + kind + '?off=' + off + '&len=' + len, false);
+    x.send();
+    return x.responseText;
+  }
+  window.__calls = [];
+  window.__playing = true;
+  window.Native = {
+    rom: function(off, len){ return get('rom', off, len); },
+    ram: function(a, len){ return get('ram', a, len); },
+    romReady: function(){ return true; }, playing: function(){ return window.__playing; }, dual: function(){ return true; },
+    version: function(){ return '%s'; }, panel: function(o){ window.__calls.push(!!o); },
+    minScale: function(){ return %d; }, fixed: function(){ return %s; }, devUsed: function(){ return false; }
+  };
+})();
+""" % (c['tab'], rnd, port, clips.VERSION, minscale, 'true' if fixed else 'false')
+
+
+# where a named tab plate or button is, in the view's pixels (app.js draw: the plates share the row; __test.layout)
+JS_TAB = """(function(name){ var ns = __test.names().filter(function(n){ return n.indexOf('tab:') === 0; });
+  var i = ns.indexOf('tab:' + name); if (i < 0) return null; var L = __test.layout();
+  var pw = Math.floor((L.W - 8) / ns.length); var bb = document.querySelector('canvas').getBoundingClientRect();
+  var k = bb.width / L.W; return [bb.left + (4 + i * pw + pw / 2) * k, bb.top + 12 * k]; })"""
+JS_BTN = """(function(name){ var b = __test.layout().btns.filter(function(x){ return x.name === name; })[0];
+  return b ? [b.r[0] + b.r[2] / 2, b.r[1] + b.r[3] / 2] : null; })"""
+
+
+def sig_schedule(rect, f0, f1, strokes):
+    """a finger signing: each stroke drawn over frames in proportion to its length, two frames apart"""
+    x, y, w, h = rect
+    lens = [sum(((b[0] - a[0]) * w) ** 2 + ((b[1] - a[1]) * h) ** 2 for a, b in zip(s, s[1:])) ** 0.5 for s in strokes]
+    avail = (f1 - f0) - 2 * (len(strokes) - 1)
+    sched, f = {}, f0
+    for s, ln in zip(strokes, lens):
+        m = max(4, round(avail * ln / sum(lens)))
+        seg = [((b[0] - a[0]) * w, (b[1] - a[1]) * h) for a, b in zip(s, s[1:])]
+        segl = [(dx * dx + dy * dy) ** 0.5 for dx, dy in seg]
+        for i in range(m):
+            d = sum(segl) * i / (m - 1)
+            j = 0
+            while j < len(segl) - 1 and d > segl[j]:
+                d -= segl[j]
+                j += 1
+            t = d / segl[j] if segl[j] else 0
+            px = x + (s[j][0] + (s[j + 1][0] - s[j][0]) * t) * w
+            py = y + (s[j][1] + (s[j + 1][1] - s[j][1]) * t) * h
+            act = 'down' if i == 0 else 'up' if i == m - 1 else 'move'
+            sched.setdefault(f + i, []).append((act, px, py))
+        f += m + 2
+    return sched
+
+
+HOOK = """(function(){ if (!window.ART || ART.__hooked) return; var o = ART.box; ART.__hooked = true;
+  ART.box = function(){ var r = o.apply(this, arguments); window.__btn = r; return r; }; })()"""
+
+events = {'open': [], 'fingers': []}   # open: [f, view, bool]; fingers: [f, view, x, y, kind]
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pages, errors = {}, []
+    for v in need:
+        w, h, ms, fx = VIEWS[v]
+        pg = b.new_page(viewport={'width': w, 'height': h}, device_scale_factor=1)
+        pg.on('pageerror', lambda e, v=v: errors.append('%s: %s' % (v, e)))
+        pg.add_init_script(mock(ms, fx))
+        pg.clock.install()
+        pg.goto('file://' + os.path.join(P, 'app', 'assets', 'link', 'index.html'))
+        pages[v] = pg
+    for v, pg in pages.items():
+        pg.wait_for_function('window.POR && POR.placed', timeout=120000)
+        pg.wait_for_timeout(500)
+        pg.evaluate(HOOK)
+        # a datetime, not a number: Playwright takes a number as seconds, so Date.now()'s milliseconds put the
+        # page in the year 58892 (THE END's date showed it)
+        pg.clock.pause_at(datetime.datetime.fromtimestamp(pg.evaluate('Date.now()') / 1000 + 0.05))
+    is_open = {v: False for v in pages}
+    if c['open']:
+        is_open['low'] = True
+        pages['low'].evaluate('window.onPanel && onPanel(true)')
+        events['open'].append([0, 'low', True])
+    drag = {}
+    sigs = {}
+    t_prev = 0
+    NF = clips.n_of(c)
+    for f in range(NF):
+        g = clips.gframe(c, f)
+        cur['f'] = g
+        playing = g is not None and not clips.menu_shown(c, f)
+        mode = clips.layout_at(c, f)
+        v = clips.view_of(mode)
+        pg = pages[v]
+        for pp in pages.values():
+            pp.evaluate('window.__playing = %s' % ('true' if playing else 'false'))
+        for e in c['page']:
+            kind = e[0]
+            if kind in ('tap', 'tapxy') and e[1] == f:
+                pg.mouse.click(e[2], e[3])
+                events['fingers'].append([f, v, e[2], e[3], 'tap'])
+            elif kind in ('tabn', 'btn') and e[1] == f:
+                xy = pg.evaluate('%s(%s)' % (JS_TAB if kind == 'tabn' else JS_BTN, json.dumps(e[2])))
+                if xy:
+                    pg.mouse.click(xy[0], xy[1])
+                    events['fingers'].append([f, v, xy[0], xy[1], 'tap'])
+                else:
+                    errors.append('%d: no %s %s on the page' % (f, kind, e[2]))
+            elif kind == 'sig' and e[1] <= f <= e[2]:
+                if f == e[1]:
+                    r = pg.evaluate('__test.layout().sig')
+                    sigs[id(e)] = sig_schedule(r, e[1], e[2], e[3]) if r else {}
+                    if not r:
+                        errors.append('%d: no signature field' % f)
+                for act, x, y in sigs.get(id(e), {}).get(f, []):
+                    if act == 'down':
+                        pg.mouse.move(x, y)
+                        pg.mouse.down()
+                    else:
+                        pg.mouse.move(x, y, steps=2)
+                        if act == 'up':
+                            pg.mouse.up()
+                    events['fingers'].append([f, v, x, y, 'drag'])
+            elif kind == 'back' and e[1] == f:
+                xy = pg.evaluate('%s("back")' % JS_BTN)   # TALK's corner button (named), else the text box's
+                if not xy:
+                    r = pg.evaluate('window.__btn ? [__btn.x, __btn.y, __btn.w, __btn.h] : null')
+                    xy = [(r[0] + r[2] / 2) * 3, (r[1] + r[3] / 2) * 3] if r else None
+                if xy:
+                    pg.mouse.click(xy[0], xy[1])
+                    events['fingers'].append([f, v, xy[0], xy[1], 'tap'])
+            elif kind in ('tab', 'l2') and e[1] == f:
+                is_open[v] = not is_open[v]
+                pg.evaluate('window.onPanel && onPanel(%s)' % ('true' if is_open[v] else 'false'))
+                events['open'].append([f, v, is_open[v]])
+                if kind == 'tab':
+                    events['fingers'].append([f, v, -1, -1, 'tab'])
+            elif kind == 'drag' and e[1] <= f <= e[2]:
+                t = (f - e[1]) / max(1, e[2] - e[1])
+                x, y = e[3] + (e[5] - e[3]) * t, e[4] + (e[6] - e[4]) * t
+                if f == e[1]:
+                    pg.mouse.move(x, y)
+                    pg.mouse.down()
+                else:
+                    pg.mouse.move(x, y, steps=2)
+                if f == e[2]:
+                    pg.mouse.up()
+                events['fingers'].append([f, v, x, y, 'drag'])
+        t_now = round((f + 1) * 1000 / 30)
+        for vv, pp in pages.items():
+            pp.clock.run_for(t_now - t_prev)
+        t_prev = t_now
+        calls = pg.evaluate('var c = window.__calls; window.__calls = []; c')
+        for o in calls:
+            if o != is_open[v]:
+                is_open[v] = o
+                events['open'].append([f, v, o])
+        pg.evaluate(HOOK)
+        for vv, pp in pages.items():
+            if vv == v:
+                pp.screenshot(path=os.path.join(out, '%s_%04d.png' % (vv, f)))
+        if c['k'] == '13' and f % 30 == 0:   # THE END's state (not TALK's: __test.talk would draw a random number)
+            events.setdefault('log', []).append([f, pg.evaluate(
+                '(function(){ var e = __test.end(); return e.open ? e.view + (e.saved ? " saved" : "") + " strokes " + e.strokes + " hall " + e.hall : "shut"; })()')])
+    b.close()
+srv.shutdown()
+json.dump(events, open(os.path.join(out, 'events.json'), 'w'))
+print('%s: panel frames done, open changes %s, page errors %d' % (k, events['open'], len(errors)))
+if events.get('log'):
+    print('   THE END:', ' | '.join('%d %s' % (f, s) for f, s in events['log']))
+if missed:
+    print('   RAM read outside the dumps:', ' '.join('%08X' % a for a in sorted(missed)))
+for e in errors[:5]:
+    print('  ', e)

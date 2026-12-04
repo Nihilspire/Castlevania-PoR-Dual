@@ -1,0 +1,442 @@
+"""The showcase reel's clips: what happens in each, frame by frame (30 film frames a second, two game
+frames each). Read by game.py (the driver script), panel.py (the Link panel's page) and compose.py (the
+Duo's two displays). Playbook: Dual Playbook/11-showcase-reel.md.
+
+A clip:
+  k, name        number and working name (the title in the band is the user's to pick: TITLES)
+  room, at       warp target (area, sector, room) and the player's start (room pixels)
+  hold           [(f0, f1, keys)]: game keys held over film frames f0..f1-1 (U D L R A B X Y T E Q W)
+  press          [(f, key)]: a game button tapped at film frame f (4 game frames)
+  layout         [(f, mode)]: SCREENS from film frame f: wide, swapped, original, dominus, single, and R2's
+                 swap of two of them: wideswap (the game below at 16:9), domswap (DOMINUS, game and map traded)
+  border         [(f, style)]: the driver's border style from film frame f (3 GILDED FRAME, 1 STONE,
+                 4 ROOM MIRRORED: MainActivity.BORDER_STYLE); 3 when not given, the app's default
+  tab, open      the panel's tab when the clip starts, and whether it starts open
+  page           panel events, in the view's device pixels:
+                   ('tap', f, x, y)            a tap on the page
+                   ('drag', f0, f1, x0, y0, x1, y1)  a finger drawn across it
+                   ('tab', f)                  the pull tab tapped (the app's setPanel(!open))
+                   ('l2', f)                   L2 (the same, no finger)
+                 the view is 'low' (lower display, 1100 x 960), 'dom' (DOMINUS, 768 x 696, fixed) or
+                 'drawer' (WIDE SINGLE SCREEN, 768 x 1080), by the layout at that frame
+  who            'J' Jonathan or 'C' Charlotte: the save comes up with Charlotte controlled; for Jonathan the
+                 game's own switch button (X in this save) is pressed before filming starts
+  caption        'mode' or 'border': the reel's own caption at the top screen's upper left naming the SCREENS
+                 mode or the BORDERS style on screen (the user's ask; the app draws no such label)
+  still          which moment is the still (0-1)
+  n              the clip's length in film frames (N when not given)
+  launch         the launcher (app/assets/menu) fills the top display until this film frame, the lower one
+                 black; then CONTINUE starts the game (the state as it stands, no warp)
+  pause          (f0, f1): the pause menu over the top display from f0 to f1 - 1, the game paused under it
+  pad            [(f, key)]: the menu's keys (up down left right ok back), as MainActivity sends them
+  slots          the save state slots the menu lists before the clip: {n: (date, (clip, film frame))}, the
+                 picture from that clip's game screen; a SAVE in the clip takes the paused game's screen; a name
+                 in place of the frame ('slot3') is a shot game.py took as it saved that state (below)
+  saveto         the launcher's LOAD (second takes): after the warp the state is saved to this slot, its
+                 picture shot, and loaded; the launcher's LOAD of that slot starts the clip's game
+  prestate       dict(slot, room, at): a state saved in another room before the warp (its picture shot), for
+  pause_load     the pause menu's LOAD of that slot: the game goes on from that state when the menu shuts
+  src, load, pre a state from another root (src), its slot (load, 1 by default) and driver commands run
+                 before filming instead of the warp (THE END: the ending's states from tests/endcard)
+  pokes          False: the save's own values, none of the made-up ones below
+  setup          driver commands before the warp (ASTARTE: her beaten bit cleared, so the warp starts the fight)
+  page also takes: ('tabn', f, tab) a tap on a tab plate by name; ('btn', f, name) on a named button
+                 (__test.layout: clear save cards close back prev next); ('tapxy', f, x, y) a tap at a point;
+                 ('sig', f0, f1, strokes) a finger signing THE END's field, strokes in shares of the field
+  seed           TALK's random pick (Math.random) made repeatable
+
+Panel page geometry at 1100 x 960 (3 screen pixels a page pixel, page 366 x 320): tab plates at page
+y 14, x 63 / 182 / 301; DROPS cards at page x 183, y 90 + 74 i; the quest list's rows at page
+y 47 + 11 i - scroll; the back button from art.js (panel.py finds it).
+
+Two sets: CLIPS (the 2026-12-03 reel, 0.19) and MORE (the second takes, 0.20): SIZZLE_SET=more in the environment
+makes MORE the CLIPS every script reads (film.sh, reel.py)."""
+import os
+
+N = 300          # film frames: 10 s at 30 fps (the user's ask; 12 s until 2026-12-02's second cut)
+VERSION = '0.19'  # the app version the launcher and the panel's bridge say (MORE: 0.20, the driver it was filmed with)
+
+# The save used: the 1000% Jonathan save (hard, LV 50) at a Master's Keep save statue, with these made-up
+# values written over it before each clip (the README says so): a game part-way through Wind's quests,
+# a few sub-weapons part-way to mastery, and the items two quests need.
+QUESTS = {}
+for q in range(27, 37):
+    QUESTS[q] = 0x00                  # not offered yet
+for q in (0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 16, 17, 19, 25, 26, 31):
+    QUESTS[q] = 0x0F                  # done (25, 26, 31: the save holds their items, which would make the
+                                      # shop's warning run past the text box's three lines)
+for q in (7, 14, 22, 24):
+    QUESTS[q] = 0x03                  # accepted
+QUESTS[18] = 0x07                     # ready: see Wind
+for q in (15, 20, 21, 23):
+    QUESTS[q] = 0x01                  # offered
+ITEMS = {124: 1, 66: 1, 71: 2,        # Long Sword, Moldy Bread, Amanita (Poison vs. Poison)
+         84: 1, 85: 0, 86: 1, 87: 0, 88: 0}   # Spade, Diamond, Heart, Club, Joker (The Gambler)
+SP = {11: 640, 12: 1210, 13: 450, 15: 300, 17: 1100}   # Axe, Cross (equipped), Holy Water, Javelin, Boomerang
+
+# The band between the screens, the user's pick (2026-12-03): their 12-02 wording where the feature is the same,
+# the drafts for 01, 11, 12 and 13 approved as they were. The files are still named for what they show (`name`).
+# The 2026-12-03 untitled cut had TITLES = {}: a blank band.
+TITLES = {
+    '01': 'Launcher with Built-In Settings',
+    '02': '16:9 Wide Rendering Support',
+    '03': 'Customizable Frame for Narrow Rooms',
+    '04': 'Tailor Your Single/Dual Screen Experience',
+    '05': 'Hotkey for Screen Swap',
+    '06': 'Guide Panel Slides Out',
+    '07': 'Every Drop % Calculated by Your Luck Stat',
+    '08': 'Quest Helper',
+    '09': 'Warnings for Sellable Items',
+    '10': 'SP per Sub-Weapon, with the Best Mob to Farm in the Area',
+    '11': 'See What Your Partner Will Say Next',
+    '12': 'Save States with Picture Previews',
+    '13': "A Signed End Card with Your Run's Stats",
+}
+SUBTITLE = 'A Portrait of Ruin Expanded Experience'   # the title card's line under the launcher picture (the user's)
+
+
+def lowxy(px, py):
+    """a page pixel to the lower view's device pixels (3 to 1)"""
+    return px * 3, py * 3
+
+
+CARD = [lowxy(183, 90 + 74 * i) for i in range(3)]
+
+# Astarte's fight (Sandy Grave 3:0:12, two screens wide; she is enemy 0x8D, bit 0x80 of the boss flags at
+# 0x021119DC). The save has her beaten (low byte 0xFE): clearing her bit before the warp brings the fight back.
+# The fight sets the room's own talk (0x02122BE6) to 0x733 at once, Jonathan's "So beautiful..." (the user: "the
+# egyption one where Jonahthan says shes' beautiful"); about 16 s in she charms him and it becomes 0x734.
+ASTARTE = dict(room=(3, 0, 12), setup=['poke 0x021119DC 0x7E 1'])
+
+
+def ending_pre():
+    """THE END: from tests/endcard's state 6 (Dracula just beaten, GOD and PHASE off) the game as mkending.py ran
+    it: 60 frames at a time, A tapped after every 3 s without a change, up to 60 frames before the epilogue (area
+    12 from frame 2340), so filming starts 2 s before the card opens itself"""
+    pre = []
+    for i in range(38):
+        f = 60 * (i + 1)
+        pre.append('run 60')
+        if f >= 240 and (f - 240) % 180 == 0:
+            pre.append('tap A 4')
+    return pre
+
+
+# a signature for THE END's field, in shares of the field: a looped J, a run of letters, an underline
+SIGNATURE = [
+    [(0.10, 0.30), (0.16, 0.24), (0.22, 0.22), (0.20, 0.40), (0.19, 0.58), (0.16, 0.74), (0.11, 0.76),
+     (0.08, 0.66), (0.10, 0.58)],
+    [(0.24, 0.62), (0.28, 0.44), (0.31, 0.62), (0.35, 0.46), (0.38, 0.62), (0.42, 0.40), (0.45, 0.62),
+     (0.49, 0.46), (0.52, 0.62), (0.56, 0.36), (0.58, 0.62), (0.63, 0.48), (0.66, 0.62), (0.70, 0.50),
+     (0.74, 0.60)],
+    [(0.10, 0.84), (0.40, 0.82), (0.78, 0.78)],
+]
+
+# The 2026-12-03 reel: every feature of 0.19, in the order a player meets them. `name` is the file's label.
+CLIPS = [
+    # the launcher: the night castle, SETTINGS (SCREENS through all five, BORDERS through all three), back, CONTINUE
+    dict(k='01', name='Launcher - night castle, settings, continue', who=None, room=None, tab='mastery',
+         open=False, n=360, launch=299,
+         pad=[(25, 'down'), (40, 'down'), (55, 'down'), (70, 'down'), (88, 'ok'),
+              (110, 'ok'), (132, 'ok'), (154, 'ok'), (176, 'ok'), (198, 'ok'),
+              (215, 'down'), (230, 'ok'), (248, 'ok'), (266, 'ok'), (282, 'back'), (298, 'ok')],
+         hold=[(318, 333, 'R')], press=[], layout=[(0, 'wide')], page=[], still=0.35),
+    # the main promise: 16:9 with the room drawn out to the sides, in Forest of Doom's long outdoor room (7:0:9, six
+    # screens: the ruined chapel, the forest, the evening sky). Jonathan walks right from mid-room whipping the
+    # Maneating Plant (x 640) and the Moldy Corpses (848, 976), never near a room end. (The user, 12-03: not in
+    # Astarte's room, as the first titled take had it)
+    dict(k='02', name='Widescreen 16x9 - Forest of Doom drawn out to the sides', who='J', room=(7, 0, 9),
+         at=(470, 150), tab='mastery', open=False, hold=[(10, 40, 'R'), (90, 140, 'R'), (195, 235, 'R')],
+         press=[(45, 'Y'), (60, 'Y'), (75, 'Y'), (145, 'Y'), (160, 'Y'), (175, 'Y'), (240, 'Y'), (255, 'Y'),
+                (270, 'Y'), (285, 'Y')],
+         layout=[(0, 'wide')], page=[], still=0.45),
+    # SETTINGS > BORDERS, where a room is narrower than the wide picture: GILDED FRAME, STONE, ROOM MIRRORED
+    dict(k='03', name='Borders - frames for rooms narrower than the screen', who='C', caption='border',
+         room=(7, 0, 1), at=(128, 110), tab='mastery', open=False,
+         hold=[(15, 35, 'L'), (55, 90, 'R'), (120, 150, 'L'), (175, 200, 'R'), (225, 250, 'L'), (270, 290, 'R')],
+         press=[], layout=[(0, 'wide')], border=[(0, 3), (100, 1), (200, 4)], page=[], still=0.8),
+    # SCREENS: WIDE, SWAPPED, ORIGINAL, DOMINUS, WIDE SINGLE SCREEN (its drawer opened with L2)
+    dict(k='04', name='Screen modes - Original, Swapped, Wide, Dominus, Wide Single Screen', who='C',
+         caption='mode', room=(1, 0, 1), at=(140, 110), tab='drops', open=False,
+         hold=[(6, 125, 'R'), (160, 280, 'L')], press=[(140, 'Y'), (150, 'Y')],
+         layout=[(0, 'wide'), (60, 'swapped'), (120, 'original'), (180, 'dominus'), (240, 'single')],
+         page=[('l2', 252)], still=0.65),
+    # R2: in WIDE the game goes to the lower display at 16:9 and the map up top; in DOMINUS game and map trade
+    dict(k='05', name='R2 - swap the screens with one button', who='J', room=(2, 0, 1), at=(100, 110),
+         tab='mastery', open=False, hold=[(10, 290, 'R')], press=[],
+         layout=[(0, 'wide'), (65, 'wideswap'), (140, 'dominus'), (215, 'domswap')], page=[], still=0.3),
+    # the panel: the pull tab, MASTERY, QUESTS, DROPS and a card, TALK, its back button
+    dict(k='06', name='Link panel - slides out, MASTERY, QUESTS, DROPS, TALK', who='J', room=(0, 1, 7),
+         at=(40, 110), tab='mastery', open=False, n=360,
+         hold=[(10, 175, 'R'), (195, 245, 'L'), (265, 300, 'R'), (330, 355, 'L')], press=[], layout=[(0, 'wide')],
+         page=[('tab', 15), ('tabn', 70, 'quests'), ('tabn', 125, 'drops'), ('tap', 175) + CARD[0],
+               ('tabn', 235, 'talk'), ('back', 315)], still=0.5),
+    # DROPS in the Buried Chamber (0:2:16, four screens of sewer): Charlotte fights its Mermen, Slime and Frozen
+    # Shades on top; below, the place's list (by id: Bat, Mud Man, Merman, Une, Skull Archer, Frozen Shade,
+    # Invisible Man, Golem, Slime, Dragon Zombie), scrolled to the three on screen and each card's description:
+    # card i's middle is at page y 90 + 74 i less the scroll, and a drag scrolls by its length (130, then 260,
+    # then 390 + 92 = 482). (The user, 12-03: not in Astarte's room, as the first titled take had it)
+    dict(k='07', name='Drops - every drop chance at your LCK, in the Buried Chamber', who='C', room=(0, 2, 16),
+         at=(250, 150), tab='drops', open=True, hold=[(30, 60, 'R'), (120, 150, 'R'), (215, 240, 'R')],
+         press=[(68, 'Y'), (80, 'Y'), (92, 'Y'), (158, 'Y'), (170, 'Y'), (182, 'Y'), (250, 'Y'), (262, 'Y'),
+                (274, 'Y'), (286, 'Y')],
+         layout=[(0, 'wide')],
+         page=[('drag', 15, 40) + lowxy(183, 230) + lowxy(183, 100), ('tap', 55) + lowxy(183, 108),
+               ('drag', 110, 135) + lowxy(183, 230) + lowxy(183, 100), ('tap', 150) + lowxy(183, 200),
+               ('drag', 190, 205) + lowxy(183, 230) + lowxy(183, 100), ('drag', 215, 230) + lowxy(183, 220) + lowxy(183, 128),
+               ('tap', 255) + lowxy(183, 200)],
+         still=0.55),
+    # QUESTS: the list, The Gambler (five cards: who drops them, where, at what chance), Poison vs. Poison
+    dict(k='08', name='Quests - what each quest needs, who drops it and where', who='J', room=(4, 0, 2),
+         at=(60, 110), tab='quests', open=True,
+         hold=[(8, 55, 'R'), (95, 130, 'L'), (150, 185, 'R'), (210, 250, 'L')], press=[], layout=[(0, 'wide')],
+         page=[('drag', 10, 28) + lowxy(60, 200) + lowxy(60, 85),
+               ('tap', 40) + lowxy(60, 47 + 11 * 22 - 115 + 5),
+               ('drag', 100, 130) + lowxy(250, 210) + lowxy(250, 110),
+               ('tap', 170) + lowxy(60, 47 + 11 * 24 - 115 + 5),
+               ('drag', 235, 260) + lowxy(250, 210) + lowxy(250, 140)], still=0.3),
+    # Vincent's shop: the panel opens itself on every item held, KEEP / QUEST, the warning; shuts on leaving
+    dict(k='09', name='Shop - a warning before you sell a quest item', who='C', room=(0, 1, 9), at=(118, 150),
+         tab='mastery', open=False, hold=[],
+         press=[(15, 'U'), (45, 'A'), (85, 'D'), (97, 'A'), (125, 'D'), (135, 'D'), (145, 'D'),
+                (155, 'D'), (165, 'D'), (225, 'B'), (247, 'B')],
+         layout=[(0, 'wide')], page=[], still=0.5),
+    # MASTERY (Jonathan's sub-weapons, so Jonathan plays): SP to go for each, the best enemy to farm here;
+    # through a door it changes (starts near the door)
+    dict(k='10', name='Mastery - SP per sub-weapon and the best enemy to farm', who='J', room=(0, 3, 13),
+         at=(170, 110), tab='mastery', open=True,
+         hold=[(10, 95, 'R'), (140, 165, 'L'), (190, 225, 'R'), (262, 290, 'L')],
+         press=[(98, 'Y'), (108, 'Y'), (118, 'Y'), (228, 'Y'), (238, 'Y'), (248, 'Y')],
+         layout=[(0, 'wide')], page=[('drag', 200, 235) + lowxy(180, 230) + lowxy(180, 120)], still=0.4),
+    # TALK (0.18) in Astarte's fight (the user's pick, 12-03): the tab shows the fight's own talk, Jonathan's
+    # "So beautiful...", each speech with its portrait. Then the game's own pause menu (START, its fifth row TALK,
+    # as tests/talk/talk.sh) plays those lines on the top screen, and START again goes back to the fight
+    dict(k='11', name='Talk - what TALK would say in a boss fight, with portraits', who='C', **ASTARTE,
+         at=(100, 150), tab='talk', open=True, seed=7, n=360, hold=[(10, 30, 'R'), (315, 330, 'R')],
+         press=[(50, 'T'), (75, 'D'), (80, 'D'), (85, 'D'), (90, 'D'), (95, 'A'), (140, 'A'), (212, 'A'),
+                (305, 'T'), (335, 'Y'), (347, 'Y')], layout=[(0, 'wide')], page=[], still=0.5),
+    # the pause menu over the game: SAVE STATES, a save into an empty slot (its picture is the paused game),
+    # back, RESUME. After RESUME Jonathan turns back to the zombies: walking on right reached the room's right end,
+    # where WIDE leaves Dark Academy's 3D pillars behind and the side goes black (the user saw it in the 12-03 titled
+    # reel; an app fault, docs/roomscan.md had it as a dark doorway)
+    dict(k='12', name='Pause menu - save states with pictures', who='J', room=(8, 0, 3), at=(60, 110),
+         tab='mastery', open=False, n=360, pause=(75, 273),
+         pad=[(95, 'down'), (110, 'down'), (128, 'ok'), (150, 'right'), (165, 'right'), (180, 'right'),
+              (195, 'right'), (215, 'ok'), (250, 'back'), (272, 'ok')],
+         slots={1: ('DEC 1 21:14', ('02', 120)), 2: ('DEC 2 08:03', ('07', 40))},
+         hold=[(5, 60, 'R'), (288, 306, 'L')], press=[(314, 'Y'), (326, 'Y'), (338, 'Y'), (350, 'Y')],
+         layout=[(0, 'wide')], page=[], still=0.55),
+    # THE END (0.16): the real ending from the 1000% save (tests/endcard): the card opens itself as the epilogue
+    # starts, MAP's ten maps, a signature, SAVE, CARDS. The save's own numbers (no made-up values)
+    dict(k='13', name='The End card - your run in numbers, signed', who=None, room=None, tab='mastery',
+         open=False, n=360, src='~/por-work/end/dumps/root', load=6, pre=ending_pre(), pokes=False,
+         hold=[], press=[(120, 'A'), (210, 'A'), (300, 'A')], layout=[(0, 'wide')],
+         page=[('tapxy', 80, 590, 190), ('btn', 135, 'back'), ('sig', 160, 235, SIGNATURE), ('btn', 252, 'save'),
+               ('btn', 300, 'cards')], still=0.6),
+]
+
+# a second signature for the second THE END: a C, a run of letters, a flourish under them
+SIGNATURE2 = [
+    [(0.19, 0.30), (0.13, 0.26), (0.08, 0.36), (0.07, 0.54), (0.11, 0.70), (0.18, 0.72), (0.22, 0.64)],
+    [(0.25, 0.62), (0.28, 0.42), (0.30, 0.62), (0.33, 0.50), (0.36, 0.62), (0.39, 0.44), (0.42, 0.62),
+     (0.46, 0.52), (0.49, 0.62), (0.53, 0.40), (0.56, 0.62), (0.60, 0.50), (0.64, 0.62), (0.68, 0.46),
+     (0.71, 0.60)],
+    [(0.08, 0.86), (0.30, 0.80), (0.55, 0.84), (0.84, 0.74)],
+]
+
+# The second takes (2026-12-03, the user: "some more sizzle of the topics, gifs only"): every feature again in
+# another place, mostly with the other character, filmed with 0.20's driver; GIFs only (reel.py gif). Places from
+# the room scan's busy rooms (enemies placed: type 1 entities), checked by a shot of each first.
+MORE = [
+    # the launcher: SETTINGS (up twice from CONTINUE: the list wraps), BORDERS round all three and back to GILDED
+    # FRAME, BACK; then SAVE STATES (it opens on slot 1's LOAD), down to slot 3, LOAD, SURE? Slot 3 was saved in
+    # Dark Academy's rain garden (8:1:1), which starts the game there; Charlotte among the Toads and a Wakwak Tree
+    dict(k='01', name='Launcher - settings, then load a save state into Dark Academy', who='C', room=(8, 1, 1),
+         at=(330, 150), tab='mastery', open=False, n=360, launch=241, saveto=3,
+         pad=[(20, 'up'), (32, 'up'), (45, 'ok'), (62, 'down'), (75, 'ok'), (88, 'ok'), (101, 'ok'),
+              (114, 'down'), (127, 'down'), (140, 'ok'), (155, 'down'), (167, 'down'), (180, 'ok'),
+              (200, 'down'), (220, 'ok'), (240, 'ok')],
+         slots={1: ('DEC 2 22:41', ('04', 100)), 2: ('DEC 3 07:15', ('10', 60)), 3: ('DEC 3 18:02', ('01', 'slot3'))},
+         hold=[(255, 290, 'R'), (325, 345, 'R')], press=[(295, 'Y'), (307, 'Y'), (319, 'Y'), (350, 'Y')],
+         layout=[(0, 'wide')], page=[], still=0.3),
+    # 16:9 in City of Haze's foggy square (1:0:19, three screens): Charlotte through the Zombies, mid-room
+    dict(k='02', name='Widescreen 16x9 - City of Haze drawn out to the sides', who='C', room=(1, 0, 19),
+         at=(200, 150), tab='mastery', open=False, hold=[(10, 35, 'R'), (85, 115, 'R'), (170, 200, 'R')],
+         press=[(40, 'Y'), (52, 'Y'), (64, 'Y'), (76, 'Y'), (120, 'Y'), (132, 'Y'), (144, 'Y'), (156, 'Y'),
+                (205, 'Y'), (217, 'Y'), (229, 'Y'), (241, 'Y'), (253, 'Y'), (265, 'Y')],
+         layout=[(0, 'wide')], page=[], still=0.45),
+    # BORDERS in a one-screen room: the Forgotten City's portrait room (4:0:0), the styles in another order
+    dict(k='03', name='Borders - frames for a narrow room in the Forgotten City', who='J', caption='border',
+         room=(4, 0, 0), at=(128, 110), tab='mastery', open=False,
+         hold=[(15, 35, 'L'), (55, 90, 'R'), (120, 150, 'L'), (175, 200, 'R'), (225, 250, 'L'), (270, 290, 'R')],
+         press=[(95, 'Y'), (205, 'Y'), (255, 'Y')], layout=[(0, 'wide')], border=[(0, 1), (100, 4), (200, 3)],
+         page=[], still=0.8),
+    # SCREENS, all five, in Sandy Grave's tomb hall (3:1:15): Jonathan and the Red Skeletons
+    dict(k='04', name='Screen modes - all five in Sandy Grave', who='J', caption='mode', room=(3, 1, 15),
+         at=(240, 150), tab='drops', open=False, hold=[(6, 80, 'R'), (130, 210, 'L'), (265, 290, 'R')],
+         press=[(90, 'Y'), (102, 'Y'), (114, 'Y'), (220, 'Y'), (232, 'Y'), (244, 'Y')],
+         layout=[(0, 'wide'), (60, 'swapped'), (120, 'original'), (180, 'dominus'), (240, 'single')],
+         page=[('l2', 252)], still=0.65),
+    # R2 in Burnt Paradise (6:0:4): Charlotte under the Yoricks, by the Skeleton Trees
+    dict(k='05', name='R2 - swap the screens in Burnt Paradise', who='C', room=(6, 0, 4), at=(200, 150),
+         tab='mastery', open=False, hold=[(10, 95, 'R'), (160, 215, 'L'), (270, 295, 'R')],
+         press=[(100, 'Y'), (112, 'Y'), (124, 'Y'), (136, 'Y'), (220, 'Y'), (232, 'Y'), (244, 'Y'), (256, 'Y')],
+         layout=[(0, 'wide'), (65, 'wideswap'), (140, 'dominus'), (215, 'domswap')], page=[], still=0.3),
+    # the panel's tour in the Forgotten City (4:1:18): Charlotte at the Gorgon and the Jack O'Bones
+    dict(k='06', name='Link panel - slides out over the Forgotten City', who='C', room=(4, 1, 18), at=(200, 150),
+         tab='mastery', open=False, n=360,
+         hold=[(10, 45, 'R'), (100, 130, 'R'), (195, 240, 'L'), (265, 290, 'R'), (330, 355, 'L')],
+         press=[(50, 'Y'), (62, 'Y'), (74, 'Y'), (86, 'Y'), (135, 'Y'), (147, 'Y'), (159, 'Y'), (171, 'Y'),
+                (295, 'Y'), (307, 'Y')],
+         layout=[(0, 'wide')],
+         page=[('tab', 15), ('tabn', 70, 'quests'), ('tabn', 125, 'drops'), ('tap', 175) + CARD[1],
+               ('tabn', 235, 'talk'), ('back', 315)], still=0.5),
+    # DROPS in Dark Academy's rain garden (8:1:3): Jonathan at the Toads, a Mandragora, the Dead Warrior; the list
+    # (Dark Academy, 22 kinds by id: Dead Warrior 9, Toad 10, Mandragora 15) scrolled to each and its card tapped.
+    # A drag must start inside the list (page y 56 to about 239; where it ends doesn't matter) and scrolls by its
+    # length: card i sits at page y 150 when the scroll is 74 i - 60 (Toad 680, Mandragora 1050, Dead Warrior 606)
+    dict(k='07', name='Drops - every drop chance at your LCK, in Dark Academy', who='J', room=(8, 1, 3),
+         at=(180, 150), tab='drops', open=True, hold=[(30, 60, 'R'), (120, 150, 'R'), (215, 240, 'R')],
+         press=[(68, 'Y'), (80, 'Y'), (92, 'Y'), (158, 'Y'), (170, 'Y'), (182, 'Y'), (250, 'Y'), (262, 'Y'),
+                (274, 'Y'), (286, 'Y')],
+         layout=[(0, 'wide')],
+         page=[('drag', 15, 35) + lowxy(183, 235) + lowxy(183, 60), ('drag', 40, 60) + lowxy(183, 235) + lowxy(183, 60),
+               ('drag', 65, 85) + lowxy(183, 235) + lowxy(183, 60), ('drag', 88, 98) + lowxy(183, 215) + lowxy(183, 60),
+               ('tap', 108) + lowxy(183, 150),
+               ('drag', 120, 138) + lowxy(183, 235) + lowxy(183, 60), ('drag', 141, 158) + lowxy(183, 235) + lowxy(183, 40),
+               ('tap', 168) + lowxy(183, 150),
+               ('drag', 190, 205) + lowxy(183, 60) + lowxy(183, 235), ('drag', 208, 222) + lowxy(183, 60) + lowxy(183, 235),
+               ('drag', 225, 232) + lowxy(183, 100) + lowxy(183, 194), ('tap', 250) + lowxy(183, 150)],
+         still=0.55),
+    # QUESTS in 13th Street (2:2:16): Charlotte; Master the Javelin (14, accepted), 3,000 kills (21, offered),
+    # no gold at all (18, ready)
+    dict(k='08', name='Quests - progress on each quest, in 13th Street', who='C', room=(2, 2, 16), at=(300, 150),
+         tab='quests', open=True, hold=[(8, 50, 'R'), (95, 125, 'L'), (150, 180, 'R'), (210, 245, 'L')],
+         press=[(55, 'Y'), (67, 'Y'), (79, 'Y'), (130, 'Y'), (142, 'Y'), (185, 'Y'), (197, 'Y'), (250, 'Y'), (262, 'Y')],
+         layout=[(0, 'wide')],
+         page=[('drag', 10, 25) + lowxy(60, 200) + lowxy(60, 140), ('tap', 35) + lowxy(60, 47 + 11 * 14 - 60 + 5),
+               ('drag', 100, 120) + lowxy(60, 200) + lowxy(60, 130), ('tap', 130) + lowxy(60, 47 + 11 * 21 - 130 + 5),
+               ('tap', 190) + lowxy(60, 47 + 11 * 18 - 130 + 5),
+               ('drag', 235, 260) + lowxy(250, 210) + lowxy(250, 140)], still=0.3),
+    # Vincent's shop as Jonathan: SELL, down the game's list; a finger scrolls the panel's list of everything held
+    # (KEEP and QUEST first); the panel shuts as he leaves
+    dict(k='09', name='Shop - every item you hold, marked KEEP or QUEST', who='J', room=(0, 1, 9), at=(118, 150),
+         tab='mastery', open=False, hold=[],
+         press=[(15, 'U'), (45, 'A'), (85, 'D'), (97, 'A')] + [(f, 'D') for f in range(115, 215, 8)] +
+               [(255, 'B'), (277, 'B')],
+         layout=[(0, 'wide')],
+         page=[('drag', 125, 150) + lowxy(183, 230) + lowxy(183, 80), ('drag', 165, 190) + lowxy(183, 230) + lowxy(183, 80),
+               ('drag', 205, 225) + lowxy(183, 80) + lowxy(183, 230)], still=0.55),
+    # MASTERY in the Nest of Evil (9:0:42): Jonathan among the Cave Trolls, the place's best SP on the panel
+    dict(k='10', name='Mastery - SP per sub-weapon and the best enemy, in the Nest of Evil', who='J',
+         room=(9, 0, 42), at=(420, 150), tab='mastery', open=True,
+         hold=[(10, 35, 'L'), (100, 115, 'L'), (190, 210, 'R'), (262, 280, 'L')],
+         press=[(f, 'Y') for f in range(40, 100, 10)] + [(f, 'Y') for f in range(120, 180, 10)] +
+               [(215, 'Y'), (225, 'Y'), (235, 'Y'), (245, 'Y'), (285, 'Y'), (295, 'Y')],
+         layout=[(0, 'wide')], page=[('drag', 200, 235) + lowxy(180, 230) + lowxy(180, 120)], still=0.4),
+    # TALK with nothing set by the room: the first talk not yet heard (this save has heard none), shown before
+    # the pause menu's TALK plays it, then the tab moves on to the next. Nation of Fools (5:0:28), Jonathan.
+    # Its speeches type out slowly (Jonathan's three lines take about 80 frames): an A while one types finishes it,
+    # the next A goes on; START once the pause menu is back
+    dict(k='11', name='Talk - the next talk before you hear it, in the Nation of Fools', who='J', room=(5, 0, 28),
+         at=(250, 150), tab='talk', open=True, n=360, hold=[(10, 30, 'R'), (305, 325, 'R')],
+         press=[(50, 'T'), (75, 'D'), (80, 'D'), (85, 'D'), (90, 'D'), (95, 'A'), (140, 'A'), (185, 'A'),
+                (225, 'A'), (270, 'A'), (295, 'T'), (330, 'Y'), (342, 'Y'), (354, 'Y')], layout=[(0, 'wide')],
+         page=[], still=0.5),
+    # the pause menu's LOAD: in Dark Academy's rain (8:0:2) Charlotte pauses, SAVE STATES, LOAD slot 2 (saved on
+    # City of Haze's Markt Street, 1:1:4, before the take) and goes on from there
+    dict(k='12', name='Pause menu - load a save state, from Dark Academy to the City of Haze', who='C',
+         room=(8, 0, 2), at=(200, 150), tab='mastery', open=False, n=360, pause=(75, 226),
+         prestate=dict(slot=2, room=(1, 1, 4), at=(700, 150)), pause_load=2,
+         pad=[(95, 'down'), (110, 'down'), (128, 'ok'), (150, 'right'), (165, 'right'), (180, 'right'),
+              (200, 'ok'), (225, 'ok')],
+         slots={1: ('DEC 2 22:41', ('02', 150)), 2: ('DEC 3 18:40', ('12', 'slot2')), 3: ('DEC 3 07:15', ('07', 100))},
+         hold=[(5, 60, 'R'), (240, 290, 'R')], press=[(64, 'Y'), (295, 'Y'), (307, 'Y'), (319, 'Y'), (331, 'Y'),
+                                                      (343, 'Y')],
+         layout=[(0, 'wide')], page=[], still=0.5),
+    # THE END in DOMINUS: the card in the panel's column beside the epilogue; signed, SAVE, CARDS, BACK
+    dict(k='13', name='The End card - signed in DOMINUS', who=None, room=None, tab='mastery', open=False, n=360,
+         src='~/por-work/end/dumps/root', load=6, pre=ending_pre(), pokes=False,
+         hold=[], press=[(120, 'A'), (210, 'A'), (300, 'A')], layout=[(0, 'dominus')],
+         page=[('sig', 95, 175, SIGNATURE2), ('btn', 195, 'save'), ('btn', 240, 'cards'), ('btn', 320, 'back')],
+         still=0.6),
+]
+
+MAIN = CLIPS
+if os.environ.get('SIZZLE_SET') == 'more':
+    CLIPS, VERSION = MORE, '0.20'
+
+
+def n_of(c):
+    return c.get('n', N)
+
+
+def gframe(c, f):
+    """the game frame (game.py's film-frame numbering) shown at film frame f: None before the launcher's
+    CONTINUE, the paused one under the pause menu"""
+    if 'launch' in c:
+        return None if f < c['launch'] else f - c['launch']
+    if 'pause' in c:
+        f0, f1 = c['pause']
+        return f if f < f0 else max(0, f0 - 1) if f < f1 else f - (f1 - f0)
+    return f
+
+
+def gcount(c):
+    n = n_of(c)
+    if 'launch' in c:
+        return n - c['launch']
+    if 'pause' in c:
+        return n - (c['pause'][1] - c['pause'][0])
+    return n
+
+
+def film_of(c, g):
+    """the film frame at which game frame g is filmed (the inverse of gframe outside the menus)"""
+    if 'launch' in c:
+        return g + c['launch']
+    if 'pause' in c:
+        f0, f1 = c['pause']
+        return g if g < f0 else g + (f1 - f0)
+    return g
+
+
+def menu_shown(c, f):
+    if 'launch' in c:
+        return f < c['launch']
+    if 'pause' in c:
+        return c['pause'][0] <= f < c['pause'][1]
+    return False
+
+
+# the captions' words: the app's own names (menu/index.html, MainActivity.BORDER_STYLE)
+MODE_NAME = {'wide': 'WIDE', 'swapped': 'SWAPPED', 'original': 'ORIGINAL', 'dominus': 'DOMINUS',
+             'single': 'WIDE SINGLE SCREEN', 'wideswap': 'WIDE + R2', 'domswap': 'DOMINUS + R2'}
+BORDER_NAME = {3: 'GILDED FRAME', 1: 'STONE', 4: 'ROOM MIRRORED'}
+
+
+def border_at(c, f):
+    b = 3
+    for f0, style in c.get('border', []):
+        if f >= f0:
+            b = style
+    return b
+
+
+def by_key(k):
+    for c in CLIPS:
+        if c['k'] == k:
+            return c
+    raise KeyError(k)
+
+
+def layout_at(c, f):
+    m = c['layout'][0][1]
+    for f0, mode in c['layout']:
+        if f >= f0:
+            m = mode
+    return m
+
+
+def view_of(mode):
+    return {'dominus': 'dom', 'domswap': 'dom', 'single': 'drawer'}.get(mode, 'low')
