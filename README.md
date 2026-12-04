@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.24
+# Portrait of Ruin Dual 0.26
 
 *Castlevania: Portrait of Ruin* (Nintendo DS, USA) companion application: A guide panel slides out over the screen with information taken from the running game's RAM addresses. It shows what the game keeps to itself or allows for easier access to the information:
 Sub-weapon mastery, what each of Wind's quests needs and where to find it, and every enemy's drops with your real chance of getting them, a dialogue log and some more improvements (Like widescreen support).
@@ -37,7 +37,7 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
   accepted. A different dump of the USA game is accepted with a warning that some panel numbers may be off.
 
 ## Install
-1. Download `Portrait.of.Ruin.Dual.0.24.apk` from the Assets of
+1. Download `Portrait.of.Ruin.Dual.0.26.apk` from the Assets of
    [the latest release](https://github.com/Nihilspire/Castlevania-PoR-Dual/releases/latest).
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
@@ -91,6 +91,8 @@ back. Signed cards are kept on the device (up to 30).
 - **BORDERS** (WIDE and WIDE SINGLE SCREEN): GILDED FRAME, STONE or ROOM MIRRORED, for rooms one screen wide and for
   menus. Default GILDED FRAME.
 - **SMOOTH PICTURE:** ON or OFF. Default OFF.
+- **TAB SIZE:** NORMAL, LARGE or LARGER: how tall the panel's MASTERY / QUESTS / DROPS / TALK tabs are. Default
+  NORMAL.
 - **REWIND:** ON or OFF. Default ON. Off, nothing is kept for rewinding.
 - **CONTROLLER BUTTONS:** every DS button plus PAUSE MENU, LINK PANEL, SWAP SCREENS, QUICK SAVE, QUICK LOAD, FAST
   FORWARD and REWIND (those two have no button until you give them one). Pick one, then press its new button; a button already in use swaps with
@@ -116,7 +118,7 @@ back. Signed cards are kept on the device (up to 30).
 
 ## Source and licence
 Portrait of Ruin Dual is free software under the GNU General Public License, version 3 or later (`LICENSE`). The
-source for this version is this repository, and `Portrait.of.Ruin.Dual.0.24.source.zip` beside the APK.
+source for this version is this repository, and `Portrait.of.Ruin.Dual.0.26.source.zip` beside the APK.
 `DEVELOPMENT.md` says how to build it.
 
 ## Credits

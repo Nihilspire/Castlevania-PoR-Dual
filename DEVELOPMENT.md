@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.24
+# Portrait of Ruin Dual 0.26
 
 *Castlevania: Portrait of Ruin* (DS, USA) as a Dual: the game you play and the DS's other screen (the
 map and status), each on its own display, with a **slide-out panel** over the map of things the game
@@ -91,6 +91,16 @@ Dressed in the game's own pause-menu art, read from your ROM: the GUIDES pages' 
 its dark fill, the title plates (one per tab), the text box with the game's back button, the 8 px
 font, the enemy card's colours and the bestiary's own enemy pictures ([docs/panel-art.md](docs/panel-art.md)).
 
+The pull tab on the panel's edge opens and shuts it (L2 too). It takes a tap well beyond what it draws (0.25): 40 dp
+to its left and 16 dp above and below, never onto the open panel; at least 48 dp each way. On the Duo that is 67 x
+100 dp around a tab drawn 27 x 68 dp (`TabBox.java`).
+
+The tabs at the top (MASTERY, QUESTS, DROPS, TALK, and THE END after an ending) switch the moment a finger touches
+them (0.26), and each takes taps in its whole column from the panel's top edge down into the frame's border: 54 dp
+tall on the Duo's lower display at NORMAL, and never less than 48 dp. **SETTINGS > TAB SIZE** makes the plates taller:
+NORMAL (20 page pixels, 16 before 0.26), LARGE (26), LARGER (32); the labels stay in the game's 8 px font.
+
+
 - **MASTERY:** each sub-weapon you own (of the 23 that can be mastered), its SP against what the ROM
   says mastering takes, a bar, MASTERED in gold, the equipped one highlighted. **BEST HERE** names the
   enemy in your area worth the most SP (doubled per Master Ring worn) and each row says how many such
@@ -166,7 +176,7 @@ side: SETTINGS > BORDERS, GILDED FRAME, STONE or ROOM MIRRORED. How it works and
 CONTINUE (back where you left off; the app saves there when it goes to the background), START GAME,
 SAVE STATES (four slots, a picture each, SAVE and LOAD, press again to confirm), CHANGE ROM, SETTINGS
 (SCREENS ORIGINAL / SWAPPED / WIDE, BORDERS GILDED FRAME / STONE / ROOM MIRRORED in WIDE, SMOOTH
-PICTURE, REWIND ON / OFF (0.24), CONTROLLER BUTTONS), EXIT. In play the pause menu has RESUME, LINK PANEL, SAVE
+PICTURE, TAB SIZE NORMAL / LARGE / LARGER (0.26), REWIND ON / OFF (0.24), CONTROLLER BUTTONS), EXIT. In play the pause menu has RESUME, LINK PANEL, SAVE
 STATES, SETTINGS, QUIT TO TITLE.
 
 ## Build
@@ -194,8 +204,59 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
   save: each step back landing on the state taken there (`POR_RW_VERIFY`), two different walks rewound past and
   replayed alike, REWIND ON changing nothing, the budget, the oldest state, slot loads and OFF. About 15 minutes under
   qemu; its work goes to `~/por-work/rewind`. Run in place.
+- `tests/tabhit/tabhit.sh` (0.25): the pull tab's tap area (`TabBox.java`) on the plain JVM: the tab drawn exactly as
+  in 0.24, the tap area holding it, 48 dp or more, short of the panel's edge and inside the pane; the Duo's two
+  displays as measured, every step of the slide, then a sweep of pane sizes and densities. A second. Run in place.
+- `tests/tabtap/tabtap.sh` (0.26): the panel's tabs tapped with real pointer events in headless Chromium, at the Duo's
+  densities, every layout's panel size and every TAB SIZE, from two saves, with DROPS scrolled to its end: a 5 x 5 grid
+  over every tab's band, wobbling taps, drags from a tab and on the cards, a card picked with a 5 dp wobble, nothing
+  between the tabs and a list with a card or quest row half scrolled out. About 2 minutes. Run in place.
+- `tests/textcheck/textcheck.sh` runs at each TAB SIZE since 0.26 (`TABSIZES="0"` for NORMAL alone).
 
 ## Changes
+
+### 0.26 (2026-12-04)
+- **The panel's tabs are easier to hit** (the user: "The navigation tabs on top (MASTERY, QUESTS, DROPS, and TALK are
+  too hard to click when in a tab. For example scrolling down in DROPS tab makes hitting the others hard, and instead
+  it scrolls up in drop. Increase the sizing a little and touch target. Have option like shantae where you can selet
+  tab size").
+  - **The bug behind "scrolling down in DROPS":** a card scrolled up past the list's top kept its whole tap box, over
+    the header and the tabs. Cards came later in the list of taps than the tabs, so they won: a tap on a tab picked a
+    hidden card instead. QUESTS' rows did the same over the frame's top. Now a row or card takes taps only where it
+    shows (`clipHit`).
+  - **Taps:** a tab acts the moment the finger goes down, as Shantae's do, so it can't turn into a scroll; its band is
+    checked before anything else. Elsewhere a tap may now wobble 8 dp (Android's touch slop) and still count; it was 3
+    page pixels, about 4.5 dp on the Duo, past which a tap became a small drag and did nothing.
+  - **Bigger targets:** each tab takes taps in its whole column, from the panel's top edge down into the frame's top
+    border, the end ones out to the sides. At NORMAL on the Duo: 134-142 x 54 dp on the lower display, 175-182 x 62 dp
+    on top, 79-88 x 48 dp in DOMINUS and the drawer (it was 89 x 20 page pixels, about 134 x 30 dp, on the lower one).
+  - **Bigger tabs, and SETTINGS > TAB SIZE** (Shantae's LINK BUTTONS): NORMAL 20 page pixels tall (16 before), LARGE
+    26, LARGER 32, the bands 54, 63 and 72 dp on the lower display. The labels stay in the game's 8 px font, centred;
+    the plate's middle row is stretched between its top and bottom 8 rows (`ART.plate`'s new height). The page below
+    moves down by the difference.
+  - **Code:** `app.js` (`TAB_H`, `readTabSize`, the tab bands, `clipHit`, `slop`, `find`'s two passes, the pointer
+    handlers, `pointercancel`, test hooks `__test.hits / state / scroll`), `art.js` (`ART.plate`'s height),
+    `menu/index.html` (TAB SIZE), `MainActivity` (`tabSize()`, `Host.info`, `Native.tabSize`).
+
+**Tested on the PC:** `tests/tabtap/tabtap.sh`, `tests/textcheck/textcheck.sh` at each TAB SIZE, `tests/menutest.py`
+(TAB SIZE cycles, the pref written, the SETTINGS page fits at five window sizes), `tests/tabhit/tabhit.sh`. Not yet
+tried on a device. It has 0.25's pull tab.
+
+### 0.25 (2026-12-04)
+- **A bigger tap area for the pull tab** (the user: "Let's increase the touch target on the slide out tab so its easier
+  to hit"). The tab was about 27 dp wide (4.3 mm on the Duo's lower display), under Android's 48 dp. It now takes a tap
+  in an unseen margin around it: 40 dp to its left (over the map, which takes no touches; in WIDE SINGLE SCREEN over the
+  game's wide side while shut), 16 dp above and below, never onto the open panel, at least 48 dp each way.
+  - **On the Duo:** lower display 54 x 137 px drawn, 134 x 201 px to tap (10.6 x 16 mm); top display 61 x 154 drawn,
+    153 x 228 to tap (12.1 x 18.1 mm).
+  - **The look is unchanged** (0.7 made it smaller at the user's word): the tab is drawn at 0.24's size inside the
+    larger view, clipped as before so the gilded edge isn't any thicker. Each display's own density (2.31 on top, 2.0
+    below) sets the margin.
+  - **Code:** `TabBox.java` (plain Java: where the tab is drawn and where it takes a tap); `TabView.place` lays the
+    view out as the tap area and draws the tab at its offset.
+
+**Tested on the PC:** `tests/tabhit/tabhit.sh`, 275134 checks pass. The libraries are byte-identical to 0.24's; only
+the classes, the manifest and the page's version differ. Not yet tried on a device.
 
 ### 0.24 (2026-12-04)
 - **Rewind** (the user: "Yes, build rewind", after "No rewind support in core?"): neither our core nor SeedlessDS had

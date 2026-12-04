@@ -14,7 +14,7 @@ quest checklist, drops by area).
 | Path | What |
 |---|---|
 | `RELEASE.md` (Dec 3) | The page for players, from the playbook's release README template, in the user's words (keep them; spelling fixed at the release). Published Dec 3 as the GitHub repo's `README.md` and the v0.22 release's text. Keep it in step with what the app does; its version, file names (GitHub's, with dots) and source line change with each release |
-| GitHub (Dec 3) | **`Nihilspire/Castlevania-PoR-Dual`**, public, the Dual only (the user: "Only include DUAL for now"). Release `v0.22` "Portrait of Ruin Dual 0.22 - Initial Release": `Portrait.of.Ruin.Dual.0.22.apk` and `.source.zip`. `main` is one fresh commit of the public tree, author `Nihilspire <105610416+Nihilspire@users.noreply.github.com>`; never push this folder itself. Next release: bump, build, `make_source_zip.py`, update `RELEASE.md`, `bash tools/make_public_tree.sh X.Y` (in place), then commit the tree over a clone of `main`, tag `vX.Y`, `gh release create` with the APK and `~/por-release/tree.zip` under GitHub's names. `gh` is signed in under WSL only; push with `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push` |
+| GitHub (Dec 3) | **`Nihilspire/Castlevania-PoR-Dual`**, public, the Dual only (the user: "Only include DUAL for now"). Release `v0.22` "Portrait of Ruin Dual 0.22 - Initial Release": `Portrait.of.Ruin.Dual.0.22.apk` and `.source.zip`. `main` is one commit per release of the public tree, author `Nihilspire <105610416+Nihilspire@users.noreply.github.com>`; never push this folder itself. **v0.24 (Dec 4, the user's "Push as a new release on github. Trim the release notes to only include new features")**: "Portrait of Ruin Dual 0.24", the body only the new features since 0.22 (`..\GitHub release notes 0.24.md`), assets `Portrait.of.Ruin.Dual.0.24.apk` and `.source.zip`, checked by download. Next release: bump, build, `make_source_zip.py --force`, update `RELEASE.md` (title, the two file names), `bash tools/make_public_tree.sh X.Y ~/por-release/tree-X.Y` (a new folder: the script deletes its out-dir, and `~/por-release/tree` is the git checkout), then in `~/por-release/tree`: delete all but `.git`, copy the new tree in, `git add -A`, commit with `-c user.name=Nihilspire -c user.email=...` (no git identity is set in WSL), a lightweight tag `vX.Y`, push `main` and the tag, `gh release create vX.Y --verify-tag --notes-file` with the APK and `tree-X.Y.zip` under GitHub's names (dots). Release bodies show every line break: one line per bullet. `gh` is signed in under WSL only; push with `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push` |
 | `app/src/com/jack/pordual/` | `MainActivity` (host: screens, Presentation, input, menu `Host`, panel `LinkBridge` = `window.Native`), `Native` (JNI), `ScreenView`, `Ds` (keys, config bits), `Keymap` (0.21: which key does which of the functions, 18 since 0.23 with FAST FORWARD, 19 since 0.24 with REWIND; 0.23: the COMBO KEY and the combos, 4 since 0.24; plain Java, tested on the PC's JVM) |
 | `app/assets/link/` | The panel: `por.js` (decodes the ROM: text, items, DNA, skills, quests, room entity lists; files by path; palettes; the 8 px font; bestiary pictures; sub-weapon sprite frames; conversations and dialogue portraits, 0.18), `art.js` (the game's menu pieces: frame, plates, text box and its back button, font; the portraits as canvases), `app.js` (the canvas UI). Look and sources: `docs/panel-art.md` |
 | `app/assets/menu/` | Launcher and pause menu (plain HTML) |
@@ -32,6 +32,8 @@ quest checklist, drops by area).
 | `tests/menutest.py` | The launcher's SETTINGS page in headless Chromium with a stand-in Host: SCREENS cycles, BORDERS only in WIDE; CONTROLLER BUTTONS (0.21): the rows, pad moves, waiting, swap and cancel messages, reset, back, and the layout at four window sizes; 0.23: 22 rows, the COMBOS column (moves, wait message, refused key, new COMBO KEY), the layout while a combo waits at five sizes; 0.24: SETTINGS > REWIND ON / OFF and its pref, 24 rows (REWIND NONE, the L3 & X combo) |
 | `tests/keymap/` (0.21) | `keymap.sh` compiles `Keymap.java` + `Ds.java` + `KeymapTest.java` against `android.jar` (`--release 8`), runs them on the plain JVM (the KeyEvent constants are inlined), then `menutest.py`. Run it in place (it finds the project from its own path): `wsl -e bash '<por-dual>/tests/keymap/keymap.sh'`. Checks: defaults = 0.20's keys, swaps, refusals (BACK), pref round trip and bad prefs, an older pref growing new functions, a 20000-step fuzz; 0.23: keyless FAST FORWARD, the combos' swaps, refusals and pref, the fuzz over every row |
 | `tests/fastforward/ff.sh` (0.23) | Fast forward on and off mid-game in the driver (`ff 0|1` = `nds_apply_config` with bit 29) from the 1000% save, against a plain run of the same walk: memory at three points, the pictures after, frame counts. About 30 s. Run in place |
+| `tests/tabtap/tabtap.sh` (0.26) | The panel's tabs under real pointer events (`tabtap.py`, linktest's mock with `Native.tabSize`): the Duo's densities (2.0 lower, 2.31 top), four layouts' panel sizes, three TAB SIZEs, two saves; DROPS scrolled to its end; grid taps over each band, wobbles, drags, a card picked with a 5 dp wobble, nothing between the bands and the lists. Screenshots (game art) to `~/por-work/tabtap`. About 2 minutes. Hooks: `__test.hits()`, `state()`, `scroll(key, v)` |
+| `tests/tabhit/tabhit.sh` (0.25) | The pull tab's tap area: `TabBox.java` + `TabHitTest.java` on the plain JVM (no android.jar). Checks the tab drawn exactly as 0.24 did, the tap area holding it, 48 dp or more, short of the panel's edge, inside the pane, over the Duo's measured displays, the slide's steps and a sweep of sizes and densities. A second. Run in place: `wsl -e bash '<por-dual>/tests/tabhit/tabhit.sh'` |
 | `tests/rewind/rewind.sh` (0.24) | REWIND in the driver (`rewind on every mb`, `rwhold 0\|1`, `rwinfo`; `POR_RW_VERIFY=1` makes the core check each step's rebuilt state against the one taken, `POR_RW_WHERE=1` prints `rwdiff` lines for a load-then-save that differs; both `POR_HOST` only) from the 1000% save: runs A/B rewound past different walks must replay alike (memory, then memory and pictures 200 frames on), C inside its walk must differ, REWIND ON idle = a plain run, D an 8 MB budget (drops, the oldest, a slot load clears, OFF frees). About 15 minutes, work in `~/por-work/rewind`. Run in place |
 | `tests/edges/` | Room edges and borders (0.4): walks, the stop-point and on/off checks, the border renders (`README.md`) |
 | `tests/roomscan/` (0.15) | Every room of every area in WIDE with the DEV build (warp, hold, pan; 806 rooms, about 5 min on the PC), each wide picture checked against the game's screen and against the room's other screens (`sidetruth.py`), contact sheets to `..\Renders\roomscan-0.14`. `README.md`; results and faults: `docs/roomscan.md`. Rerun after any change to `wide3d.c`, `line.c` or `obj.c` |
@@ -142,10 +144,30 @@ quest checklist, drops by area).
 - Not a git repo; no commits or pushes without the user's go-ahead.
 
 ## Open issues / next steps
-00000000000. **0.24 (REWIND, built into the core) is built, not on a device** (Dec 4; the user: "No rewind support in
-   core?", then "Yes, build rewind"). L3 & X held, a REWIND row in CONTROLLER BUTTONS (no key at first), SETTINGS >
-   REWIND ON / OFF (ON). PC tests pass (`tests/rewind`, `tests/keymap`). The Duo and the Konkr have 0.22; install is
-   the user's call. On a device: the hold and its messages, the sound muting and coming back, the cost of a state take
+0000000000000. **0.26 (the panel's tabs easier to hit, SETTINGS > TAB SIZE) is built, not installed** (Dec 4; the user:
+   "The navigation tabs on top (MASTERY, QUESTS, DROPS, and TALK are too hard to click when in a tab. For example
+   scrolling down in DROPS tab makes hitting the others hard, and instead it scrolls up in drop. Increase the sizing a
+   little and touch target. Have option like shantae where you can selet tab size"). The cause: a DROPS card scrolled
+   up past the list kept its whole hit box over the tabs, and won (cards were pushed after the tabs). `clipHit` cuts
+   list hits to their view; tab bands are `top` hits, found first, acting on pointerdown (`drag = {done: true}` so the
+   pointerup does nothing); the tap slop is 8 CSS px (was 3 page px); bands at least 48 dp (`bandH`). TAB SIZE: pref
+   `tabSize` 0-2, `Native.tabSize()`, plate heights `TAB_H = [20, 26, 32]` (16 before), `ART.plate(..., h)` stretches
+   the column's row 7 between its top and bottom 8 rows. The Link takes the page as it is at its next build (NORMAL, no
+   setting; it has no `tabSize`). PC: `tests/tabtap/tabtap.sh`, textcheck at each size, menutest, tabhit. On a device:
+   scroll DROPS down and tap each tab, in WIDE (lower display), ORIGINAL (top) and the drawer; each TAB SIZE.
+000000000000. **0.25 (the pull tab's bigger tap area) is built, not installed** (Dec 4; the user: "Let's increase the
+   touch target on the slide out tab so its easier to hit"; the Duo has 0.24, the Konkr 0.22). `TabBox.java` (plain
+   Java) gives the tab view an unseen margin, 40 dp left and 16 dp above and below, at least 48 dp each way, never past
+   the panel's edge; `TabView` draws the tab at 0.24's size at an offset inside it, clipped as before. The density is
+   the tab's own display's (`getDisplay().getRealMetrics`). PC: `tests/tabhit/tabhit.sh` passes. On a device: tap
+   just left of the tab, above and below it, shut and open, in WIDE, ORIGINAL and WIDE SINGLE SCREEN; that the open
+   panel's left edge still takes its own taps; that the tab looks as before. The Link and the Guide draw the same tab
+   in their own overlay windows (`LinkService`, `GuideService`) with the old size and take taps only on it.
+00000000000. **0.24 (REWIND, built into the core) is built, published on GitHub and installed on the Duo, not yet played on it** (Dec 4; the user:
+   "No rewind support in core?", then "Yes, build rewind"; then "Push as a new release on github":
+   https://github.com/Nihilspire/Castlevania-PoR-Dual/releases/tag/v0.24, the same APK, checked by download). L3 & X held, a REWIND row in CONTROLLER BUTTONS (no key at first), SETTINGS >
+   REWIND ON / OFF (ON). PC tests pass (`tests/rewind`, `tests/keymap`). On the Duo since Dec 4 ("Duo only": `adb install
+   -r` over 0.22, saves kept, it started on the user's file with no crash); the Konkr keeps 0.22. On a device: the hold and its messages, the sound muting and coming back, the cost of a state take
    (expected ~2 ms) and of a step (a JIT flush each), how far back 64 MB reaches, rewinding with FF on, and the release
    after the menu opens mid-hold. Also 0.23's list below.
 0000000000. **0.23 (combos from Secret of Mana, fast forward back as a toggle, all remappable) is built, not on a
@@ -158,9 +180,9 @@ quest checklist, drops by area).
    still the 0.22 post.
 000000000. **0.22 is published on GitHub** (Dec 3, the user's "Go ahead and publish the inital release. Only include
    DUAL for now"): https://github.com/Nihilspire/Castlevania-PoR-Dual/releases/tag/v0.22, the same APK as on the
-   Duo (checked by download). The Link and Guide aren't in the repo or the release. Test scripts in the public copy
-   still have absolute paths under the user's Windows folder (`tests/textcheck/*.sh`, CLAUDE.md); worth making
-   relative before the next push.
+   Duo (checked by download). The Link and Guide aren't in the repo or the release. The test scripts' absolute paths
+   were made relative for v0.24 (to the script's own folder; old scratchpad inputs as `${SCRATCH:-/tmp}`); this
+   CLAUDE.md still names the playbook by its Windows path.
 00000000. **0.22 (THE END card in the bad ending says THE BAD ENDING; the user's "Yes, fix it") is on the Duo**
    (installed Dec 3 over 0.19 with `adb install -r`: versionName 0.22, saves kept, started with no crash, the
    launcher seen on the top display; nothing played). It carries 0.21's and 0.20's untried checks below.
