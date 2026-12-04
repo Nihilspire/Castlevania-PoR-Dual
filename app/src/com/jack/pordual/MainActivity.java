@@ -1,0 +1,911 @@
+package com.jack.pordual;
+
+import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.app.Presentation;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.hardware.display.DisplayManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Base64;
+import android.view.Choreographer;
+import android.view.Display;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.RandomAccessFile;
+import java.nio.IntBuffer;
+import java.security.MessageDigest;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+/** Portrait of Ruin Dual: the game (the DS lower screen, where it's played) on this display, the DS upper screen
+ *  (map and status) with the Link page sliding over it on the second display. */
+public class MainActivity extends Activity {
+    static final String VERSION = "0.22";
+    static final int PICK_ROM = 7;
+    static final int SLOT_AUTO = 8, SLOT_QUICK = 7;   // core state slots; the player's are 1-4
+    /** SCREENS (0.6, the user's three): ORIGINAL as on the DS (the map on the top display, the game on the
+     *  lower one, 4:3), SWAPPED (the game on top, 4:3), WIDE (the game on top at 16:9, docs/widescreen.md).
+     *  Portrait of Ruin is played on the DS's lower screen.
+     *  DOMINUS (0.9 as SINGLE SCREEN, named for the Dominus Collection's layout the user asked for):
+     *  everything on the main display, the game on the left at 4:3, the Link panel always open at the top
+     *  right (L2 does nothing), the DS's other screen (map and status) below it; a second display stays black.
+     *  R2 swaps the DS screens (0.10, the user's): ORIGINAL and SWAPPED into each other; in WIDE and DOMINUS
+     *  the `swap` pref (WIDE: the game at 16:9 on the lower display, the map on top; DOMINUS: the map large
+     *  on the left, the game in its place). Picking a mode in SETTINGS clears `swap`.
+     *  WIDE SINGLE SCREEN (0.11, the user's): one display, the game at 16:9 filling it; L2 or the pull tab
+     *  slides in the Link panel alone, DOMINUS's column wide and the display's height (0.12, the user's: 0.11
+     *  had the map under it); R2 swaps the game for the map, filling the display (0.12, the user's: "the
+     *  second screen is covered there by R2").
+     *  In DOMINUS and the drawer the panel draws at 3x (Native.minScale), the size of the lower display's. */
+    static final int SCREEN_ORIGINAL = 0, SCREEN_SWAPPED = 1, SCREEN_WIDE = 2, SCREEN_DOMINUS = 3, SCREEN_WIDE_SINGLE = 4;
+    static final int WIDE_EXTRA = 43;   // 16:9: 342 x 192 (the core also takes 16 for 3:2)
+
+    int screenMode() {
+        if (prefs.contains("screenMode")) return Math.max(0, Math.min(4, prefs.getInt("screenMode", SCREEN_WIDE)));
+        // from 0.3-0.5: WIDESCREEN OFF kept the game on top at 4:3
+        if (prefs.contains("wideMode") && prefs.getInt("wideMode", 1) == 0) return SCREEN_SWAPPED;
+        return SCREEN_WIDE;
+    }
+
+    /** R2's swap in WIDE, DOMINUS and WIDE SINGLE SCREEN (ORIGINAL and SWAPPED are each other's swap). */
+    boolean swapped() {
+        int m = screenMode();
+        return (m == SCREEN_WIDE || m == SCREEN_DOMINUS || m == SCREEN_WIDE_SINGLE) && prefs.getBoolean("swap", false);
+    }
+
+    /** The game on the lower display, when there is a second display to put it on: ORIGINAL, WIDE swapped. */
+    boolean gameBelow() {
+        int m = screenMode();
+        return presentation != null && (m == SCREEN_ORIGINAL || (m == SCREEN_WIDE && swapped()));
+    }
+
+    boolean dominus() { return screenMode() == SCREEN_DOMINUS; }
+    boolean wideSingle() { return screenMode() == SCREEN_WIDE_SINGLE; }
+    /** All on the main display (DOMINUS, WIDE SINGLE SCREEN): lowPane stays empty. */
+    boolean oneDisplay() { return dominus() || wideSingle(); }
+    boolean wideRender() { int m = screenMode(); return m == SCREEN_WIDE || m == SCREEN_WIDE_SINGLE; }
+
+    /** R2: the DS screens trade places (in WIDE SINGLE SCREEN the map takes the game's place). */
+    void swapScreens() {
+        int m = screenMode();
+        if (m == SCREEN_ORIGINAL || m == SCREEN_SWAPPED)
+            prefs.edit().putInt("screenMode", m == SCREEN_ORIGINAL ? SCREEN_SWAPPED : SCREEN_ORIGINAL).apply();
+        else
+            prefs.edit().putBoolean("swap", !prefs.getBoolean("swap", false)).apply();
+        arrangeViews();
+    }
+
+    /** DOMINUS on a w x h window: { game, panel, map } as left, top, right, bottom. The game gets 60% of
+     *  the width at most (4:3, as tall as fits: 1152 x 864 of the Duo's 1920 x 1080, 4.5x; 0.9-0.10 gave it
+     *  two thirds, 5x, and the panel a column too narrow to read at 3x), the column on its right the rest;
+     *  the map at its bottom at a whole multiple of 192 rows up to 36% of the height (384, 2x, there), the
+     *  panel above it (768 x 696: a 256 x 232 page at 3x). Swapped, the game and the map trade rectangles.
+     *  WIDE SINGLE SCREEN's drawer is this column. */
+    static int[][] dominusRects(int w, int h) {
+        int gw = Math.min(h * 4 / 3, w * 3 / 5);
+        int cw = w - gw;
+        int fit = Math.min(cw * 3 / 4, h * 36 / 100);
+        int mh = fit >= 192 ? (fit / 192) * 192 : fit;
+        return new int[][] { { 0, 0, gw, h }, { gw, 0, w, h - mh }, { gw, h - mh, w, h } };
+    }
+
+    /** BORDERS beside one-screen rooms and full-screen pages (0.4, the user's pick from renders to come):
+     *  the core's styles 3 gilded frame, 1 stone with a gold edge, 4 the room mirrored and dimmed. */
+    static final int[] BORDER_STYLE = { 3, 1, 4 };
+    int borderMode() { return Math.max(0, Math.min(BORDER_STYLE.length - 1, prefs.getInt("borderMode", 0))); }
+
+    final Handler ui = new Handler(Looper.getMainLooper());
+    SharedPreferences prefs;
+    File romFile, stateDir;
+
+    /** topPane: the main (top) display, with the menu over it; lowPane: the second (lower) display, or beside
+     *  the game on one display. The game, the map and the Link panel go in them by SCREENS (arrangeViews). */
+    Pane topPane, lowPane;
+    ScreenView game, map;
+    WebView menu, link;
+    View tab;
+    Presentation presentation;
+    DisplayManager displays;
+
+    volatile boolean running;      // the core's loop is up
+    boolean started, menuOpen = true, panelOpen;
+    float panelT;                  // 0 shut, 1 open
+    Thread emuThread;
+
+    int keyBits, axisBits, touchX, touchY;
+    boolean touchDown;
+    final int[] gameBuf = new int[(256 + 2 * 64) * 192], mapBuf = new int[256 * 192], info = new int[2];
+
+    // ------------------------------------------------------------------ lifecycle
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        prefs = getSharedPreferences("pordual", MODE_PRIVATE);
+        keys.load(prefs.getString("keyBinds", ""));
+        romFile = new File(getFilesDir(), "rom.nds");
+        stateDir = new File(getFilesDir(), "User/savestates");
+        installSystemFiles();
+        // API level > 28 makes the core use ASharedMemory for its memory mirrors (its /dev/ashmem path is for old Android).
+        Native.init(getFilesDir().getAbsolutePath(), Math.max(29, Build.VERSION.SDK_INT));
+
+        game = new ScreenView(this);
+        game.touch = new ScreenView.Touch() { public void touch(boolean d, int x, int y) { touchDown = d; touchX = x; touchY = y; } };
+        map = new ScreenView(this);
+        menu = web("file:///android_asset/menu/index.html", new Host(), "Host");
+        link = web("file:///android_asset/link/index.html", new LinkBridge(), "Native");
+        tab = new TabView(this);
+        tab.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { setPanel(!panelOpen); } });
+
+        topPane = new Pane(this);
+        lowPane = new Pane(this);
+        topPane.addView(menu);
+        for (View v : new View[] { topPane, lowPane, game, map, menu, link, tab }) v.setDefaultFocusHighlightEnabled(false);
+
+        displays = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
+        displays.registerDisplayListener(new DisplayManager.DisplayListener() {
+            public void onDisplayAdded(int id) { layoutScreens(); }
+            public void onDisplayRemoved(int id) { layoutScreens(); }
+            public void onDisplayChanged(int id) { lowPane.requestLayout(); topPane.requestLayout(); }
+        }, ui);
+        layoutScreens();
+        applySettings();
+        Choreographer.getInstance().postFrameCallback(frameLoop);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        immersive();
+        if (started && !menuOpen) Native.pause(false);
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        if (running) {
+            Native.stateSave(SLOT_AUTO);   // CONTINUE comes back here
+            Native.pause(true);
+        }
+    }
+
+    @Override protected void onDestroy() {
+        if (presentation != null) presentation.dismiss();
+        if (running) Native.quit();
+        super.onDestroy();
+    }
+
+    @Override public void onWindowFocusChanged(boolean f) {
+        super.onWindowFocusChanged(f);
+        if (f) immersive();
+    }
+
+    void immersive() {
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+    }
+
+    /** The core's BIOS replacements (BSD-2-Clause, from SeedlessDS) and game database entry, from the APK. */
+    void installSystemFiles() {
+        String[][] files = { { "system/nds_bios_arm9_replacement.bin", "system/nds_bios_arm9_replacement.bin" },
+                             { "system/nds_bios_arm7_replacement.bin", "system/nds_bios_arm7_replacement.bin" },
+                             { "system/game_database.xml", "game_database.xml" } };
+        for (String[] f : files) {
+            File out = new File(getFilesDir(), f[1]);
+            if (out.exists() && prefs.getString("sysVersion", "").equals(VERSION)) continue;
+            out.getParentFile().mkdirs();
+            try (InputStream in = getAssets().open(f[0]); OutputStream o = new FileOutputStream(out)) {
+                byte[] buf = new byte[65536];
+                for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n);
+            } catch (Exception e) { /* the core falls back to its own BIOS handling */ }
+        }
+        prefs.edit().putString("sysVersion", VERSION).apply();
+    }
+
+    // ------------------------------------------------------------------ screens
+
+    /** With a second display, lowPane goes there; otherwise it sits beside topPane on the one display. */
+    void layoutScreens() {
+        Display target = null;
+        Display mine = getWindowManager().getDefaultDisplay();
+        for (Display d : displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION))
+            if (d.getDisplayId() != mine.getDisplayId()) { target = d; break; }
+        if (presentation != null && (target == null || presentation.getDisplay().getDisplayId() != target.getDisplayId())) {
+            if (lowPane.getParent() != null) ((ViewGroup) lowPane.getParent()).removeView(lowPane);
+            presentation.dismiss();
+            presentation = null;
+        }
+        if (presentation != null) {          // the same second display: keep its window
+            arrangeViews();
+            return;
+        }
+        if (lowPane.getParent() != null) ((ViewGroup) lowPane.getParent()).removeView(lowPane);
+        if (topPane.getParent() != null) ((ViewGroup) topPane.getParent()).removeView(topPane);
+        if (target != null) {
+            try {
+                presentation = new LowerPresentation(this, target);
+                // The lower display can be touched but never takes key focus, so the controller stays with the game.
+                presentation.getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+                presentation.setContentView(lowPane);
+                presentation.show();
+                setContentView(topPane);
+                arrangeViews();
+                return;
+            } catch (Exception e) {
+                presentation = null;
+                if (lowPane.getParent() != null) ((ViewGroup) lowPane.getParent()).removeView(lowPane);
+            }
+        }
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setBackgroundColor(0xFF000000);
+        row.addView(topPane, new LinearLayout.LayoutParams(0, -1, 2f));
+        row.addView(lowPane, new LinearLayout.LayoutParams(0, -1, 1f));
+        setContentView(row);
+        arrangeViews();
+    }
+
+    /** Puts the game and the map on their displays for SCREENS. The Link panel and its tab always go with the
+     *  map, so the panel never covers the game; the menu stays over the top display. DOMINUS puts all
+     *  three on the top display (Pane.onLayout places them) and leaves lowPane empty: on a second display
+     *  black, beside the game on one display hidden; WIDE SINGLE SCREEN the same, the panel and map in
+     *  the drawer. */
+    void arrangeViews() {
+        boolean one = oneDisplay();
+        boolean below = gameBelow();
+        ScreenView top = below ? map : game, low = below ? game : map;
+        Pane info = below || one ? topPane : lowPane;
+        Pane lowHome = one ? topPane : lowPane;
+        lowPane.setVisibility(one && presentation == null ? View.GONE : View.VISIBLE);
+        if (!(top.getParent() == topPane && low.getParent() == lowHome && link.getParent() == info)) {
+            for (View v : new View[] { game, map, link, tab })
+                if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
+            topPane.addView(top, 0);
+            int at = 1;
+            if (one) topPane.addView(low, at++); else lowPane.addView(low, 0);
+            if (info == lowPane) at = 1;
+            info.addView(link, at);
+            info.addView(tab, at + 1);
+        }
+        if (dominus() && panelOpen) { panelOpen = false; panelT = 0; if (slide != null) slide.cancel(); }
+        topPane.requestLayout();
+        lowPane.requestLayout();
+        evalLink("window.relayout&&relayout()");   // Native.minScale and fixed() follow the mode
+    }
+
+    /** The pane the Link panel is in. */
+    Pane infoPane() { return link.getParent() == topPane ? topPane : lowPane; }
+
+    final class LowerPresentation extends Presentation {
+        LowerPresentation(Context c, Display d) { super(c, d); }
+        @Override public boolean dispatchKeyEvent(KeyEvent e) { return MainActivity.this.dispatchKeyEvent(e); }
+        @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
+            return (e.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
+                    ? MainActivity.this.dispatchGenericMotionEvent(e) : super.dispatchGenericMotionEvent(e);
+        }
+        @Override public void onBackPressed() { MainActivity.this.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)); }
+    }
+
+    /** One display's view: a DS screen fills it; where the map is, the Link page slides in from the right over
+     *  most of it with the tab on its edge; on the top display the menu covers it all. */
+    final class Pane extends FrameLayout {
+        Pane(Context c) { super(c); setBackgroundColor(0xFF000000); }
+        int panelW() { return Math.max(1, (int) (getWidth() * 0.86f)); }
+        /** DOMINUS's top display: the game, the panel and the map side by side, the panel always shown. */
+        boolean split() { return this == topPane && dominus(); }
+        /** WIDE SINGLE SCREEN's top display: the game fills it, DOMINUS's column slides in over it. */
+        boolean drawer() { return this == topPane && wideSingle(); }
+        int[] rectOf(View v, int w, int h) {
+            int[][] r = dominusRects(w, h);
+            if (drawer()) {
+                // the panel alone, the column's width and the display's height; the game, or with R2 the
+                // map, fills the display under it
+                int dw = r[1][2] - r[1][0], x = (int) (w - dw * panelT);
+                if (v == link) return new int[] { x, 0, x + dw, h };
+                return new int[] { 0, 0, w, h };
+            }
+            boolean sw = swapped();
+            if (v == game) return r[sw ? 2 : 0];
+            if (v == link) return r[1];
+            if (v == map) return r[sw ? 0 : 2];
+            return new int[] { 0, 0, w, h };
+        }
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int w = r - l, h = b - t;
+            if (split()) {
+                for (int i = 0; i < getChildCount(); i++) {
+                    View v = getChildAt(i);
+                    if (v == tab) { tab.setVisibility(View.INVISIBLE); tab.layout(0, 0, 0, 0); continue; }
+                    int[] q = rectOf(v, w, h);
+                    v.layout(q[0], q[1], q[2], q[3]);
+                    if (v == link || v == map || v == game) v.setVisibility(View.VISIBLE);
+                }
+                return;
+            }
+            if (drawer()) {
+                int[] lq = rectOf(link, w, h);
+                boolean sw = swapped();
+                for (int i = 0; i < getChildCount(); i++) {
+                    View v = getChildAt(i);
+                    if (v == tab) {
+                        int th = Math.max(44, h / 7), tw = Math.max(22, th * 2 / 5);
+                        tab.layout(lq[0] - tw, (h - th) / 2, lq[0], (h + th) / 2);
+                        tab.setVisibility(started && !menuOpen ? View.VISIBLE : View.INVISIBLE);
+                        tab.invalidate();
+                        continue;
+                    }
+                    int[] q = rectOf(v, w, h);
+                    v.layout(q[0], q[1], q[2], q[3]);
+                    if (v == link) link.setVisibility(panelT > 0f ? View.VISIBLE : View.INVISIBLE);
+                    else if (v == game) game.setVisibility(sw ? View.INVISIBLE : View.VISIBLE);
+                    else if (v == map) map.setVisibility(sw ? View.VISIBLE : View.INVISIBLE);
+                }
+                return;
+            }
+            if (map.getParent() == this && map.getVisibility() != View.VISIBLE) map.setVisibility(View.VISIBLE);
+            if (game.getParent() == this && game.getVisibility() != View.VISIBLE) game.setVisibility(View.VISIBLE);
+            int pw = panelW();
+            int x = (int) (w - pw * panelT);
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                if (v == link) {
+                    link.layout(x, 0, x + pw, h);
+                    link.setVisibility(panelT > 0f ? View.VISIBLE : View.INVISIBLE);
+                } else if (v == tab) {
+                    int th = Math.max(44, h / 7), tw = Math.max(22, th * 2 / 5);
+                    tab.layout(x - tw, (h - th) / 2, x, (h + th) / 2);
+                    tab.setVisibility(started && !menuOpen ? View.VISIBLE : View.INVISIBLE);
+                    tab.invalidate();
+                } else {
+                    v.layout(0, 0, w, h);
+                }
+            }
+        }
+        @Override protected void onMeasure(int ws, int hs) {
+            setMeasuredDimension(MeasureSpec.getSize(ws), MeasureSpec.getSize(hs));
+            int w = getMeasuredWidth(), h = getMeasuredHeight();
+            boolean sp = split() || drawer();
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                if (v == tab) continue;      // placed by onLayout
+                int cw = v == link ? Math.max(1, (int) (w * 0.86f)) : w, ch = h;
+                if (sp) { int[] q = rectOf(v, w, h); cw = Math.max(1, q[2] - q[0]); ch = Math.max(1, q[3] - q[1]); }
+                v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY));
+            }
+        }
+    }
+
+    /** The panel's pull tab: a brown leather tab with a gilded double edge and gilt corner scrolls, and a gold
+     *  arrow (left when the panel is shut, right when open). Drawn, not taken from the game. */
+    final class TabView extends View {
+        final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Path body = new Path(), line = new Path();
+        final android.graphics.RectF r = new android.graphics.RectF();
+        TabView(Context c) { super(c); }
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight(), u = w / 16f, rad = w * 0.42f;
+            // body: rounded on the left (outer) side, square where it meets the panel
+            body.reset();
+            body.moveTo(w, 0); body.lineTo(rad, 0);
+            r.set(0, 0, rad * 2, rad * 2); body.arcTo(r, 270, -90);
+            body.lineTo(0, h - rad);
+            r.set(0, h - rad * 2, rad * 2, h); body.arcTo(r, 180, -90);
+            body.lineTo(w, h); body.close();
+            p.setStyle(Paint.Style.FILL);
+            p.setShader(new android.graphics.LinearGradient(0, 0, w, 0,
+                    new int[] { 0xFF2A140A, 0xFF5A3218, 0xFF6E4020, 0xFF3A1E0E }, new float[] { 0f, 0.35f, 0.6f, 1f },
+                    android.graphics.Shader.TileMode.CLAMP));
+            p.setAlpha(panelOpen ? 255 : 235);
+            c.drawPath(body, p);
+            p.setShader(null);
+            p.setAlpha(255);
+            // gilded double edge: a bright outer line, a darker inner one
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(u * 1.4f);
+            p.setColor(0xFFE2B95A);
+            c.drawPath(body, p);
+            float in = u * 2.6f;
+            line.reset();
+            line.moveTo(w, in); line.lineTo(rad, in);
+            r.set(in, in, rad * 2 - in, rad * 2 - in); line.arcTo(r, 270, -90);
+            line.lineTo(in, h - rad);
+            r.set(in, h - rad * 2 + in, rad * 2 - in, h - in); line.arcTo(r, 180, -90);
+            line.lineTo(w, h - in);
+            p.setStrokeWidth(u * 0.7f);
+            p.setColor(0xFF9A7428);
+            c.drawPath(line, p);
+            // gilt studs near the top and bottom: a diamond with a fine line to the edge
+            for (int k = 0; k < 2; k++) {
+                float cy0 = k == 0 ? h * 0.2f : h * 0.8f, sx = w * 0.56f, d = u * 2f;
+                Path dm = new Path();
+                dm.moveTo(sx, cy0 - d); dm.lineTo(sx + d, cy0); dm.lineTo(sx, cy0 + d); dm.lineTo(sx - d, cy0); dm.close();
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(0xFFE2B95A);
+                c.drawPath(dm, p);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(u * 0.5f);
+                p.setColor(0xFF9A7428);
+                c.drawLine(sx + d * 1.4f, cy0, w, cy0, p);
+                c.drawLine(sx - d * 1.4f, cy0, w * 0.3f, cy0, p);
+            }
+            // the arrow: gold with a dark edge
+            Path a = new Path();
+            float cx = w * 0.56f, cy = h / 2f, s = w * 0.2f;
+            if (panelOpen) { a.moveTo(cx - s, cy - s * 1.6f); a.lineTo(cx + s, cy); a.lineTo(cx - s, cy + s * 1.6f); }
+            else { a.moveTo(cx + s, cy - s * 1.6f); a.lineTo(cx - s, cy); a.lineTo(cx + s, cy + s * 1.6f); }
+            a.close();
+            p.setStyle(Paint.Style.FILL);
+            p.setShader(new android.graphics.LinearGradient(0, cy - s * 1.6f, 0, cy + s * 1.6f,
+                    0xFFFFE08A, 0xFFB8862E, android.graphics.Shader.TileMode.CLAMP));
+            c.drawPath(a, p);
+            p.setShader(null);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(u * 0.6f);
+            p.setColor(0xFF3A1E0E);
+            c.drawPath(a, p);
+        }
+    }
+
+    ValueAnimator slide;
+
+    void setPanel(boolean open) {
+        if (!started && open) return;
+        if (dominus()) return;   // always shown there; L2 does nothing
+        panelOpen = open;
+        if (slide != null) slide.cancel();
+        slide = ValueAnimator.ofFloat(panelT, open ? 1f : 0f);
+        slide.setDuration(260);
+        slide.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        slide.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            public void onAnimationUpdate(ValueAnimator a) { panelT = (Float) a.getAnimatedValue(); infoPane().requestLayout(); }
+        });
+        slide.start();
+        evalLink("window.onPanel&&onPanel(" + open + ")");
+    }
+
+    // ------------------------------------------------------------------ the core
+
+    final Choreographer.FrameCallback frameLoop = new Choreographer.FrameCallback() {
+        public void doFrame(long t) {
+            Choreographer.getInstance().postFrameCallback(this);
+            if (!running) return;
+            Native.input(menuOpen ? 0 : (keyBits | axisBits), touchDown && !menuOpen, touchX, touchY);
+            Native.frame(gameBuf, mapBuf, info);
+            int w = info[0];
+            game.extra = (w - 256) / 2;
+            game.shift = info[1];
+            game.set(gameBuf, w);
+            map.set(mapBuf, 256);
+        }
+    };
+
+    void startGame(final int slot) {
+        if (!romOk()) { evalMenu("window.say&&say('PICK YOUR PORTRAIT OF RUIN ROM FIRST')"); return; }
+        if (started) { closeMenu(); return; }
+        started = true;
+        running = true;
+        devUsed = false;
+        applySettings();
+        emuThread = new Thread(new Runnable() { public void run() {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY);
+            Native.run(romFile.getAbsolutePath(), slot, Ds.config(false, threads3d()));
+            running = false;
+            ui.post(new Runnable() { public void run() { started = false; openMenu(); } });
+        } }, "core");
+        emuThread.start();
+        closeMenu();
+    }
+
+    static int threads3d() {
+        int c = Runtime.getRuntime().availableProcessors();
+        return c >= 6 ? 4 : c >= 4 ? 3 : 2;
+    }
+
+    void applySettings() {
+        Native.wide(wideRender() ? WIDE_EXTRA : 0, 1);   // WIDE and WIDE SINGLE SCREEN 16:9, the rest 4:3
+        Native.border(BORDER_STYLE[borderMode()]);
+        game.smooth = prefs.getBoolean("smooth", false);
+        map.smooth = game.smooth;
+        if (topPane != null) arrangeViews();
+    }
+
+    void openMenu() {
+        menuOpen = true;
+        rebindTarget = -1;
+        keyBits = 0;
+        if (running) Native.pause(true);
+        if (panelOpen) { panelOpen = false; panelT = 0; }
+        menu.setVisibility(View.VISIBLE);
+        infoPane().requestLayout();
+        evalMenu("window.show&&show(" + started + ")");
+    }
+
+    void closeMenu() {
+        menuOpen = false;
+        rebindTarget = -1;
+        menu.setVisibility(View.GONE);
+        evalMenu("window.sleep&&sleep()");   // the launcher's night scene stops animating while hidden
+        infoPane().requestLayout();
+        if (running) Native.pause(false);
+        if (dominus()) evalLink("window.onPanel&&onPanel(true)");
+    }
+
+    // ------------------------------------------------------------------ input
+
+    /** Which key does what (SETTINGS > CONTROLLER BUTTONS, 0.21); the defaults are 0.1-0.20's fixed keys. */
+    final Keymap keys = new Keymap();
+    /** The function waiting for its new key (the menu's CONTROLLER BUTTONS page), or -1. */
+    volatile int rebindTarget = -1;
+    /** The key just bound: its release and repeats are swallowed, and a second press within 250 ms (a pad sending
+     *  a trigger as a key and as an axis) too, so it doesn't also work the menu. */
+    int swallowCode = -1;
+    long swallowUntil;
+    /** One-shot functions (menu, panel, swap, quick save and load): the last press, for the 250 ms rule. */
+    final long[] shotAt = new long[Keymap.COUNT];
+
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        int code = e.getKeyCode();
+        if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE)
+            return super.dispatchKeyEvent(e);
+        boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+        if (code == swallowCode) {
+            // held on after binding, its repeats mustn't work the menu either (a repeat of the new A would pick
+            // the row again and start another rebind)
+            if (!down) { swallowCode = -1; return true; }
+            if (e.getRepeatCount() > 0 || android.os.SystemClock.uptimeMillis() < swallowUntil) return true;
+            swallowCode = -1;
+        }
+        if (rebindTarget >= 0 && menuOpen) {
+            // the next key pressed is the function's; BACK (and Esc) cancel. The OK press that asked for it
+            // ends here too: its release comes after the page has asked.
+            if (down && e.getRepeatCount() == 0) {
+                if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) {
+                    rebindTarget = -1;
+                    swallow(code);
+                    evalMenu("window.onRebind&&onRebind(-1)");
+                } else capture(code);
+            }
+            return true;
+        }
+        int f = keys.function(code);
+        if (menuOpen) {
+            if (!down) return true;
+            String nav = null;
+            if (f == Keymap.UP) nav = "up"; else if (f == Keymap.DOWN) nav = "down";
+            else if (f == Keymap.LEFT) nav = "left"; else if (f == Keymap.RIGHT) nav = "right";
+            else if (f == Keymap.A || f == Keymap.START) nav = "ok";
+            else if (f == Keymap.B || f == Keymap.MENU || code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) nav = "back";
+            if (nav != null) evalMenu("window.pad&&pad('" + nav + "')");
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_BACK) {   // never bound: always the panel first, then the menu
+            if (down) { if (panelOpen) setPanel(false); else openMenu(); }
+            return true;
+        }
+        if (f < 0) return super.dispatchKeyEvent(e);
+        act(f, down, e.getRepeatCount());
+        return true;
+    }
+
+    void swallow(int code) { swallowCode = code; swallowUntil = android.os.SystemClock.uptimeMillis() + 250; }
+
+    /** The key pressed while CONTROLLER BUTTONS waits: bound, saved, the page told. */
+    void capture(int code) {
+        int f = rebindTarget;
+        rebindTarget = -1;
+        if (f < 0) return;
+        swallow(code);
+        keys.assign(code, f);
+        prefs.edit().putString("keyBinds", keys.save()).apply();
+        keyBits = 0;
+        evalMenu("window.onRebind&&onRebind(" + f + ")");
+    }
+
+    /** A function's key went down or up, in play. The DS buttons are held; the rest act once a press. */
+    void act(int f, boolean down, int repeat) {
+        if (f < Keymap.DS.length) {
+            int bit = Keymap.DS[f];
+            if (down) keyBits |= bit; else keyBits &= ~bit;
+            return;
+        }
+        if (!down || repeat != 0) return;
+        // a pad may send a trigger as a key and as an axis for one press: a second within 250 ms is that
+        long t = android.os.SystemClock.uptimeMillis();
+        if (t - shotAt[f] < 250) return;
+        shotAt[f] = t;
+        switch (f) {
+            case Keymap.MENU: if (panelOpen) setPanel(false); else openMenu(); break;
+            case Keymap.PANEL: setPanel(!panelOpen); break;          // nothing in DOMINUS (setPanel)
+            case Keymap.SWAP: swapScreens(); break;
+            case Keymap.QSAVE: Native.stateSave(SLOT_QUICK); break;
+            case Keymap.QLOAD:
+                if (new File(stateDir, "rom_" + SLOT_QUICK + ".dss").exists()) Native.stateLoad(SLOT_QUICK);
+                break;
+        }
+    }
+
+    /** The page's name for a key Keymap doesn't name. */
+    static final Keymap.Namer KEY_NAMER = new Keymap.Namer() {
+        public String name(int code) {
+            return KeyEvent.keyCodeToString(code).replace("KEYCODE_", "").replace('_', ' ');
+        }
+    };
+
+    boolean l2, r2;
+
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK || e.getAction() != MotionEvent.ACTION_MOVE)
+            return super.dispatchGenericMotionEvent(e);
+        float x = e.getAxisValue(MotionEvent.AXIS_HAT_X), y = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
+        float sx = e.getAxisValue(MotionEvent.AXIS_X), sy = e.getAxisValue(MotionEvent.AXIS_Y);
+        if (Math.abs(sx) > Math.abs(x)) x = sx;
+        if (Math.abs(sy) > Math.abs(y)) y = sy;
+        int b = 0;
+        if (x < -0.5f) b |= Ds.LEFT; else if (x > 0.5f) b |= Ds.RIGHT;
+        if (y < -0.5f) b |= Ds.UP; else if (y > 0.5f) b |= Ds.DOWN;
+        if (menuOpen) {
+            if (b != axisBits && b != 0) {
+                String nav = (b & Ds.UP) != 0 ? "up" : (b & Ds.DOWN) != 0 ? "down" : (b & Ds.LEFT) != 0 ? "left" : "right";
+                evalMenu("window.pad&&pad('" + nav + "')");
+            }
+            axisBits = b;
+        } else axisBits = b;
+        // Most pads report L2 and R2 as axes: they do what the L2 and R2 keys are bound to (0.21; by default
+        // the Link panel, nothing in DOMINUS, and the screen swap, 0.10). The stick and hat stay the D-pad.
+        boolean nl2 = Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)) > 0.5f;
+        boolean nr2 = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS)) > 0.5f;
+        if (rebindTarget >= 0 && menuOpen) {
+            if (nl2 && !l2) capture(KeyEvent.KEYCODE_BUTTON_L2);
+            else if (nr2 && !r2) capture(KeyEvent.KEYCODE_BUTTON_R2);
+        } else if (!menuOpen) {
+            if (nl2 != l2) { int f = keys.function(KeyEvent.KEYCODE_BUTTON_L2); if (f >= 0) act(f, nl2, 0); }
+            if (nr2 != r2) { int f = keys.function(KeyEvent.KEYCODE_BUTTON_R2); if (f >= 0) act(f, nr2, 0); }
+        }
+        l2 = nl2; r2 = nr2;
+        return true;
+    }
+
+    // ------------------------------------------------------------------ ROM
+
+    boolean romOk() { return romFile.length() == Ds.ROM_SIZE && prefs.getBoolean("romOk", false); }
+
+    void pickRom() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        try { startActivityForResult(i, PICK_ROM); } catch (Exception ex) {
+            Intent g = new Intent(Intent.ACTION_GET_CONTENT); g.setType("*/*"); g.addCategory(Intent.CATEGORY_OPENABLE);
+            try { startActivityForResult(g, PICK_ROM); } catch (Exception ignored) {}
+        }
+    }
+
+    /** Copied to a temporary file and checked (size, game code, SHA-1); a wrong file never replaces a good one. */
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != PICK_ROM || res != RESULT_OK || data == null || data.getData() == null) return;
+        final Uri uri = data.getData();
+        evalMenu("window.say&&say('CHECKING THE ROM...')");
+        new Thread(new Runnable() { public void run() {
+            String msg;
+            File tmp = new File(getFilesDir(), "rom.nds.tmp");
+            try (InputStream in = getContentResolver().openInputStream(uri); OutputStream o = new FileOutputStream(tmp)) {
+                MessageDigest sha = MessageDigest.getInstance("SHA-1");
+                byte[] buf = new byte[1 << 16];
+                byte[] head = new byte[16];
+                long n = 0;
+                for (int r; (r = in.read(buf)) > 0; ) {
+                    if (n < 16) System.arraycopy(buf, 0, head, (int) n, (int) Math.min(16 - n, r));
+                    o.write(buf, 0, r); sha.update(buf, 0, r); n += r;
+                }
+                String code = new String(head, 12, 4, "US-ASCII");
+                StringBuilder hex = new StringBuilder();
+                for (byte x : sha.digest()) hex.append(String.format("%02x", x));
+                if (!Ds.GAME_CODE.equals(code) || n != Ds.ROM_SIZE) {
+                    tmp.delete();
+                    msg = "NOT PORTRAIT OF RUIN (USA): THAT FILE IS " + (code.matches("[A-Z0-9]{4}") ? code : "NOT A DS ROM");
+                } else {
+                    if (romFile.exists() && !romFile.delete()) throw new Exception("can't replace");
+                    if (!tmp.renameTo(romFile)) throw new Exception("rename");
+                    boolean exact = Ds.ROM_SHA1.equals(hex.toString());
+                    prefs.edit().putBoolean("romOk", true).putBoolean("romExact", exact).apply();
+                    msg = exact ? "ROM READY" : "ROM READY (A DIFFERENT DUMP: SOME PANEL DATA MAY BE OFF)";
+                }
+            } catch (Exception ex) {
+                tmp.delete();
+                msg = "COULD NOT READ THAT FILE";
+            }
+            final String m = msg;
+            ui.post(new Runnable() { public void run() { evalMenu("window.say&&say(" + JSONObject.quote(m) + ");window.refresh&&refresh()"); evalLink("window.romChanged&&romChanged()"); } });
+        } }).start();
+    }
+
+    String romB64(int off, int len) {
+        if (!romOk() || off < 0 || len <= 0 || len > (8 << 20)) return "";
+        try (RandomAccessFile f = new RandomAccessFile(romFile, "r")) {
+            if (off >= f.length()) return "";
+            byte[] b = new byte[(int) Math.min(len, f.length() - off)];
+            f.seek(off);
+            f.readFully(b);
+            return Base64.encodeToString(b, Base64.NO_WRAP);
+        } catch (Exception e) { return ""; }
+    }
+
+    // ------------------------------------------------------------------ save states (the player's slots 1-4)
+
+    JSONArray slotsJson() throws Exception {
+        JSONArray a = new JSONArray();
+        SimpleDateFormat fmt = new SimpleDateFormat("MMM d HH:mm", Locale.US);
+        for (int n = 1; n <= 4; n++) {
+            File f = new File(stateDir, "rom_" + n + ".dss");
+            JSONObject o = new JSONObject();
+            o.put("n", n);
+            o.put("used", f.exists());
+            o.put("date", f.exists() ? fmt.format(new Date(f.lastModified())).toUpperCase(Locale.US) : "EMPTY");
+            a.put(o);
+        }
+        return a;
+    }
+
+    String thumb(int n) {
+        if (!new File(stateDir, "rom_" + n + ".dss").exists()) return "";
+        int[] px = new int[256 * 192];
+        if (!Native.stateShot(n, px)) return "";
+        Bitmap bm = Bitmap.createBitmap(256, 192, Bitmap.Config.ARGB_8888);
+        bm.copyPixelsFromBuffer(IntBuffer.wrap(px));
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        bm.compress(Bitmap.CompressFormat.PNG, 100, bo);
+        return "data:image/png;base64," + Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP);
+    }
+
+    // ------------------------------------------------------------------ pages
+
+    private WebView web(String url, Object bridge, String name) {
+        WebView w = new WebView(this);
+        WebSettings s = w.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setTextZoom(100);
+        w.setBackgroundColor(0xFF000000);
+        w.setWebViewClient(new WebViewClient() {
+            @Override public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail d) {
+                view.reload();
+                return true;
+            }
+        });
+        w.setWebChromeClient(new WebChromeClient());
+        w.setVerticalScrollBarEnabled(false);
+        w.setHorizontalScrollBarEnabled(false);
+        w.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        w.setFocusable(false);
+        w.setFocusableInTouchMode(false);
+        w.setLongClickable(false);
+        w.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { return true; } });
+        w.addJavascriptInterface(bridge, name);
+        w.loadUrl(url);
+        return w;
+    }
+
+    void evalMenu(final String js) { ui.post(new Runnable() { public void run() { menu.evaluateJavascript(js, null); } }); }
+    void evalLink(final String js) { ui.post(new Runnable() { public void run() { link.evaluateJavascript(js, null); } }); }
+
+    /** window.Host for the launcher and pause menu (assets/menu). */
+    final class Host {
+        @JavascriptInterface public String info() {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("version", VERSION);
+                o.put("rom", romOk());
+                o.put("romExact", prefs.getBoolean("romExact", false));
+                o.put("started", started);
+                o.put("canContinue", new File(stateDir, "rom_" + SLOT_AUTO + ".dss").exists() && romOk());
+                o.put("slots", slotsJson());
+                o.put("screenMode", screenMode());
+                o.put("borderMode", borderMode());
+                o.put("smooth", prefs.getBoolean("smooth", false));
+                o.put("second", presentation != null);
+                o.put("dominus", dominus());
+                o.put("wideSingle", wideSingle());
+                o.put("swap", swapped());
+                return o.toString();
+            } catch (Exception e) { return "{}"; }
+        }
+        @JavascriptInterface public void pickRom() { ui.post(new Runnable() { public void run() { MainActivity.this.pickRom(); } }); }
+        @JavascriptInterface public void start(final boolean cont) { ui.post(new Runnable() { public void run() { startGame(cont ? SLOT_AUTO : -1); } }); }
+        @JavascriptInterface public void resume() { ui.post(new Runnable() { public void run() { if (started) closeMenu(); } }); }
+        @JavascriptInterface public void save(final int n) { if (running) Native.stateSave(n); }
+        @JavascriptInterface public void load(final int n) {
+            ui.post(new Runnable() { public void run() {
+                if (!new File(stateDir, "rom_" + n + ".dss").exists()) return;
+                if (running) { Native.stateLoad(n); closeMenu(); } else startGame(n);
+            } });
+        }
+        @JavascriptInterface public boolean busy() { return Native.stateBusy(); }
+        @JavascriptInterface public String thumb(int n) { return MainActivity.this.thumb(n); }
+        @JavascriptInterface public void set(String k, boolean v) {
+            prefs.edit().putBoolean(k, v).apply();
+            ui.post(new Runnable() { public void run() { applySettings(); } });
+        }
+        @JavascriptInterface public void setInt(String k, int v) {
+            SharedPreferences.Editor ed = prefs.edit().putInt(k, v);
+            if ("screenMode".equals(k)) ed.putBoolean("swap", false);   // a mode picked in SETTINGS comes plain
+            ed.apply();
+            ui.post(new Runnable() { public void run() { applySettings(); } });
+        }
+        @JavascriptInterface public void panel() { ui.post(new Runnable() { public void run() { closeMenu(); setPanel(true); } }); }
+        @JavascriptInterface public void quit() {
+            ui.post(new Runnable() { public void run() { if (running) { Native.stateSave(SLOT_AUTO); Native.pause(false); Native.quit(); } } });
+        }
+        @JavascriptInterface public void exitApp() { ui.post(new Runnable() { public void run() { finish(); } }); }
+        /** SETTINGS > CONTROLLER BUTTONS (0.21): the functions in order with their keys; wait for function i's
+         *  next key (window.onRebind(i) when it's bound, onRebind(-1) when BACK cancels); stop waiting; the
+         *  defaults back. */
+        @JavascriptInterface public String binds() { return keys.describe(KEY_NAMER); }
+        @JavascriptInterface public void rebind(int i) { if (i >= 0 && i < Keymap.COUNT) rebindTarget = i; }
+        @JavascriptInterface public void cancelRebind() { rebindTarget = -1; }
+        @JavascriptInterface public void resetBinds() {
+            keys.defaults();
+            prefs.edit().remove("keyBinds").apply();
+        }
+    }
+
+    /** window.Native for the Link page (assets/link). */
+    final class LinkBridge {
+        @JavascriptInterface public String ram(int addr, int len) {
+            if (!running) return "";
+            byte[] b = Native.ram(addr, len);
+            StringBuilder s = new StringBuilder(b.length * 2);
+            for (byte x : b) { s.append(Character.forDigit((x >> 4) & 15, 16)); s.append(Character.forDigit(x & 15, 16)); }
+            return s.toString();
+        }
+        @JavascriptInterface public String rom(int off, int len) { return romB64(off, len); }
+        @JavascriptInterface public boolean romReady() { return romOk(); }
+        @JavascriptInterface public boolean playing() { return running && !menuOpen; }
+        @JavascriptInterface public boolean dual() { return true; }
+        @JavascriptInterface public String version() { return VERSION; }
+        @JavascriptInterface public void panel(final boolean open) { ui.post(new Runnable() { public void run() { setPanel(open); } }); }
+        /** The page's smallest pixel scale: 3 in DOMINUS and the WIDE SINGLE SCREEN drawer (a 768-px column on
+         *  the Duo's 1920 x 1080, ~400 ppi like its lower display, where the panel draws at 3x by width). */
+        @JavascriptInterface public int minScale() { return oneDisplay() ? 3 : 0; }
+        /** The panel can't be shut (DOMINUS): no back button in its text box. */
+        @JavascriptInterface public boolean fixed() { return dominus(); }
+        /** THE END card's mark (0.16): a DEV option was on in this game. Always false in the release. */
+        @JavascriptInterface public boolean devUsed() { return devUsed; }
+    }
+
+    /** Set by the DEV build only (tools/make_dev_app.py): GOD or PHASE on at any time since the game started. */
+    boolean devUsed;
+}

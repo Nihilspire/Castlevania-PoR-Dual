@@ -1,0 +1,42 @@
+wide 43
+edges 1
+load 1
+run 30
+tap T 4
+run 40
+vdump /home/nihilspire/por-work/theme/v_main.bin
+shot /home/nihilspire/por-work/theme/s_main
+tap D 4
+tap D 4
+tap D 4
+run 6
+tap A 4
+run 40
+vdump /home/nihilspire/por-work/theme/v_config.bin
+shot /home/nihilspire/por-work/theme/s_config
+tap B 4
+run 30
+tap D 4
+tap D 4
+tap D 4
+run 6
+tap A 4
+run 40
+vdump /home/nihilspire/por-work/theme/v_guides.bin
+shot /home/nihilspire/por-work/theme/s_guides
+tap A 4
+run 60
+vdump /home/nihilspire/por-work/theme/v_guide1.bin
+shot /home/nihilspire/por-work/theme/s_guide1
+tap D 4
+run 20
+shot /home/nihilspire/por-work/theme/s_guide1b
+tap B 4
+run 30
+tap D 4
+run 6
+tap A 4
+run 60
+vdump /home/nihilspire/por-work/theme/v_guide2.bin
+shot /home/nihilspire/por-work/theme/s_guide2
+quit

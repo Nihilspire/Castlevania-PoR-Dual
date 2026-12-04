@@ -1,0 +1,12 @@
+tools/*.keystore*
+*.jks
+*.pass
+*.apk
+*.idsig
+*.nds
+*.dsv
+*.dss
+*.bin
+*.ppm
+out/
+__pycache__/

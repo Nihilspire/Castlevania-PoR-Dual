@@ -1,0 +1,97 @@
+# tests/sizzle: the showcase ("shizzle") reel
+
+The house reel format (`Dual Playbook\11-showcase-reel.md`): the game on a Retroid Pocket Duo's top screen,
+the lower screen as the Dual draws it.
+
+- **2026-12-03 titled reel (0.19), the current `clips.py`:** every feature in 13 clips of 10-12 s (`n`), each
+  file named for what it shows, the user's approved titles in the band (`TITLES`). 11 is in Astarte's fight
+  (`ASTARTE`: Sandy Grave 3:0:12, her beaten bit cleared by `setup` before the warp), where TALK plays the
+  fight's own talk. 02 and 07 were there too in the first titled cut; the user: "02 and 07 should not be in the
+  boss room. Pick another scene", so 02 is Forest of Doom 7:0:9 and 07 the Buried Chamber 0:2:16 (its DROPS list
+  scrolled to the three enemies on screen). 12 turns back before Dark Academy's right end (below). New since the 12-02 reel: the launcher and SETTINGS (`launch`), the pause
+  menu's save states (`pause`, `slots`), the TALK tab (`seed`), THE END card from the real ending (`src`,
+  `load`, `pre`, `pokes`), and TALK in the panel's tour.
+- **2026-12-03 more GIFs (0.20), `MORE` in `clips.py`:** the user's "some more sizzle of the topics, gifs only".
+  The same 13 features again in other places, mostly with the other character, filmed with 0.20's driver; GIFs
+  only (`reel.py gif`), with the same `TITLES`. `SIZZLE_SET=more` in the environment makes `MORE` the `CLIPS`
+  every script reads (and `VERSION` 0.20); its frames go to their own work folder (`WORK=~/por-work/reel-more`
+  for `film.sh`, `--work ~/por-work/reel-more` for `reel.py`). New keys there: `saveto` (01: the launcher's LOAD
+  of a state saved in the clip's room), `prestate` + `pause_load` (12: the pause menu's LOAD of a state saved in
+  another room before the take), slot pictures by name (`('01', 'slot3')`, the shot `game.py` took as it saved).
+- **2026-12-03 untitled cut:** the same with `TITLES = {}` (a blank band) and 02, 07, 11 in their earlier rooms
+  (Sandy Grave's sunset, the Entrance, Dark Academy), described in that folder's README.
+- **2026-12-02 reel (0.15):** nine 10 s clips with the user's band titles. Its `clips.py` is gone; its titles
+  are in its README.
+
+Jonathan plays the clips with `who` 'J' (X, this save's switch button, before filming). The Screen modes and
+Borders clips carry a caption naming the SCREENS mode / BORDERS style (`caption`, drawn by `compose.py`, not
+by the app).
+
+Everything runs in WSL. Frames, fonts and renders are game art: they stay in `~/por-work/reel` and in
+the project folder's `Sizzle reel renders <date>\` and `Renders\`, never in chat, a page or a repo.
+
+| File | What |
+|---|---|
+| `clips.py` | What happens in each clip, film frame by film frame (30 a second): room, start, keys held and pressed, SCREENS layout, border style, the panel's taps, drags, tab and L2. The made-up save values. `TITLES` (the band's words, the user's pick) and `SUBTITLE` |
+| `game.py K` | Clip K's game in the desktop driver (`tests/roomscan/run.sh`, the DEV build: GOD and PHASE on so nothing interrupts the take): per film frame the wide picture and both DS screens, every 4th frame the RAM the panel reads. `~/por-work/reel/K/raw` |
+| `panel.py K` | The real panel page (`app/assets/link`) in headless Chromium on Playwright's stepped clock, its `Native` answering from that moment's RAM and the ROM; views `low` (1100 x 960, the lower display), `dom` (DOMINUS's column, 768 x 696) and `drawer` (WIDE SINGLE SCREEN, 768 x 1080). `K/panel`, `events.json` (open/shut, fingers) |
+| `menu.py K` | The launcher / pause menu (`app/assets/menu`, the night castle included) at 1920 x 1080 on the stepped clock, keys as `MainActivity` sends them (`pad`), a stand-in `Host` (0.19, the clip's save slots and their pictures from other clips' game screens, a SAVE taking the paused game's screen). Checks the launcher's CONTINUE / the RESUME falls on the frame the clip expects. `K/menu/m%04d.png`, `calls.json` |
+| `compose.py K` | The two displays as `MainActivity` lays them out for each SCREENS mode (and R2's swap), the panel sliding as `setPanel` does, the tab (`tests/tabpreview.html`), fingers; the menu over the top display, the lower one black before CONTINUE, the game held still under the pause menu. `frames/K/g%04d.png` (1920 x 1080), `l%04d.png` (1280 x 960), `meta.json` |
+| `film.sh STEP [K...]` | `game`, `panel`, `menu`, `compose` or `all`, seven clips at a time (all 13: about 6 min) |
+| `font.py` | The game's 8 px font from the ROM (the panel's own `por.js`) as a sheet for the band titles |
+| `reel.py STEP OUT [K...] [--work DIR]` | Writes `config.json` and runs `duo_reel.py`: `sheet` (contact sheets), `make` (MP4, GIF, still per clip; two at a time, since four x264 encodes of this frame ran WSL out of memory), `gif` (the GIF alone per clip, four at a time), `reel` (title card, cross-fades, overview), `all` |
+| `duo_reel.py` | The playbook's `templates/showcase/duo_reel.py`; clips are `[k, title, name]` here so the band can be blank before the titles are picked |
+
+## Making it again
+
+```
+bash tests/sizzle/film.sh all            # or: game / panel / compose, and clip numbers
+python3 tests/sizzle/reel.py sheet "<project>/Renders/sizzle-0.15"
+python3 tests/sizzle/reel.py all "<project>/Sizzle reel renders <date>"
+
+# the second takes (GIFs only)
+SIZZLE_SET=more WORK=~/por-work/reel-more bash tests/sizzle/film.sh all
+SIZZLE_SET=more python3 tests/sizzle/reel.py gif "<project>/Sizzle reel renders 2026-12-03 more GIFs" --work ~/por-work/reel-more
+```
+
+`compose.py` needs the band font in the work folder: `python3 tests/sizzle/font.py <work>` once for a new one.
+
+Needs `~/por-work/rom.nds`, `~/por-work/scan/root` (the 1000% save's state, from `tests/roomscan`),
+`~/por-work/dumps/save35480_keep.bin`, the DEV desktop driver, Playwright's Chromium, ffmpeg, gifsicle.
+
+## Made-up data (say so in the reel's README)
+
+Written over the 1000% Jonathan save before each clip (`clips.py`): Wind's quests part-way (19 of 37 done,
+four accepted, one ready, four offered, nine not offered yet), the items two quests need (Long Sword, Moldy
+Bread, Amanita, Spade, Heart), and SP part-way to mastery for five sub-weapons. Everything else is the save.
+Not in THE END's clip (`pokes` False): the card shows the save's own numbers after the ending
+`tests/endcard/mkending.py` played. The pause menu's slots 1 and 2 (dates, pictures from two other clips) are
+made up; slot 3 is saved in the clip.
+
+## What bit us
+
+- The driver's `where` room numbers don't change on a door; the meta pointer does.
+- A shop warning longer than three lines is cut by the text box: the first dummy data (quest items for
+  three more quests) did that. Real app limit, worth a fix.
+- In the WIDE SINGLE drawer the DROPS hint is cut after two lines ("at your LCK." lost); DOMINUS's column
+  has no back button, so the same hint fits there.
+- `clock.pause_at` needs a time after the page's own `Date.now()`.
+- Y is the attack in the 1000% save; B does nothing; X switches between Charlotte and Jonathan
+  (`0x02111F98`, the controlled player's entity: `0x020FCBE0` Charlotte, `0x020FCA80` Jonathan).
+- A hold that outlasts the walk runs the player into a wall at the room's end: stop short (the user saw it).
+- **Room ends can show app faults.** In the first titled cut, 12 walked on to Dark Academy 8:0:3's right end and a
+  black strip opened on the wide picture's right (the user: "the background runs out and its black background").
+  The game's own screen had none. Per-column matching of the game's screen against the wide picture
+  (`s*_bot.ppm` against `w*.ppm`) put the floor and end wall at offset 86 (moved the full 43) and the pillars and
+  walls at 43 (not moved). Keep clips mid-room unless the room end is the point, and check a take's raw frames
+  for side columns over 90% black that the game's screen lacks.
+- Picking a scene: enemies placed in a room come from its entity list (type 1, subtype = enemy id; meta +0x14,
+  `tests/parallax/ents.py`). DROPS lists the place's enemies by id with bosses (0x81 and up) left out. Card i's
+  middle is at page y 90 + 74 i less the scroll, and a drag scrolls the list by its length.
+- **A drag must start inside the scroll area** (low view: page y 56 to about 239, DROPS and the shop list alike;
+  where it ends doesn't matter). The second takes' first 07 and 09 started their drags at y 250-280, below it,
+  and nothing scrolled.
+- **TALK's speeches type out slowly** (Jonathan's three lines about 80 film frames): an A while one types may only
+  finish it, so space the A's and check the last frames are back in play (11's second take needed two re-timings).
+- **A LOAD into another room** (12's second take) gives one frame of black wide sides as the new room comes up
+  (driver output; not seen on a device).

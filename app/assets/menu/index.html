@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Portrait of Ruin Dual</title>
+<style>
+html,body{margin:0;height:100%;background:#0a0920;color:#f2f0ff;
+  font-family:"Trebuchet MS","DejaVu Sans",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+/* the night castle behind everything (scene.js, 0.14) */
+#scene{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;z-index:0}
+#wrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1}
+h1{margin:0;font-size:7vh;letter-spacing:.12em;color:#e8c15a;text-shadow:0 .3vh 0 #2a0c18,0 0 1.6vh rgba(10,6,24,.9)}
+h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight:normal;text-shadow:0 .25vh 0 #10081e}
+.list{display:flex;flex-direction:column;gap:1.2vh;min-width:42vh}
+.it{padding:1.3vh 3vh;border:.3vh solid #5b4fb8;background:rgba(14,10,36,.84);font-size:3.2vh;letter-spacing:.08em;text-align:center;cursor:pointer}
+.it.sel{border-color:#e8c15a;color:#e8c15a;background:rgba(52,36,110,.9)}
+.it.off{opacity:.38}
+#msg{margin-top:2.2vh;min-height:3vh;font-size:2.4vh;color:#b4a6ff;letter-spacing:.06em;text-align:center;max-width:80vw}
+#foot{position:absolute;bottom:1.5vh;left:0;right:0;text-align:center;font-size:1.9vh;color:#8a84b8;z-index:1;text-shadow:0 .2vh 0 #05030a}
+.slots{display:flex;gap:2vh;flex-wrap:wrap;justify-content:center;max-width:92vw}
+.card{border:.3vh solid #5b4fb8;background:rgba(20,22,70,.85);padding:1vh;width:30vh;text-align:center}
+.card.sel{border-color:#e8c15a}
+.card img,.card .pic{width:28vh;height:21vh;display:block;margin:0 auto .8vh;background:#05060f;image-rendering:pixelated}
+.card .pic{line-height:21vh;color:#4a4c78;font-size:2.4vh}
+.card .d{font-size:2vh;color:#b4a6ff;margin-bottom:.8vh}
+.card .b{display:flex;gap:1vh;justify-content:center}
+.card .b span{flex:1;padding:.8vh 0;border:.25vh solid #5b4fb8;font-size:2.4vh;cursor:pointer}
+.card .b span.sel{border-color:#e8c15a;color:#e8c15a}
+.card .b span.arm{background:#7a2030;border-color:#e0605a;color:#fff}
+.card .b span.off{opacity:.35}
+/* SETTINGS > CONTROLLER BUTTONS (0.21): two columns of functions, each with its keys */
+.binds{display:grid;grid-template-columns:repeat(2,minmax(40vh,auto));grid-auto-flow:column;gap:.8vh 2.4vh}
+.bd{display:flex;justify-content:space-between;gap:2.4vh;padding:.75vh 1.8vh;border:.3vh solid #5b4fb8;
+  background:rgba(14,10,36,.84);font-size:2.5vh;letter-spacing:.06em;cursor:pointer;white-space:nowrap}
+.bd b{font-weight:normal;color:#c8bcff}
+.bd.sel{border-color:#e8c15a;color:#e8c15a;background:rgba(52,36,110,.9)}
+.bd.sel b{color:#e8c15a}
+.bd.wait{border-color:#e0605a;background:#3a1020;color:#fff}
+.bd.wait b{color:#fff}
+.list.row{flex-direction:row;justify-content:center;gap:2.4vh;margin-top:1.6vh;min-width:0}
+.list.row .it{font-size:2.6vh;padding:1vh 2.6vh}
+</style></head>
+<body><div id="wrap"></div><div id="foot"></div>
+<script src="scene.js"></script>
+<script>
+/* Launcher and pause menu. Controller: window.pad('up'|'down'|'left'|'right'|'ok'|'back'). */
+(function(){
+  var H = window.Host, wrap = document.getElementById('wrap'), foot = document.getElementById('foot');
+  var page = 'main', sel = 0, info = {}, msg = '', arm = null, armTimer = 0, slotSel = 0, slotBtn = 0;
+  // CONTROLLER BUTTONS (0.21): the functions and their keys from the app; the row waiting for a key, or -1
+  var binds = [], waiting = -1;
+  function I(){ try { info = JSON.parse(H.info()); } catch(e) { info = {}; } }
+  function loadBinds(){ try { binds = JSON.parse(H.binds()) || []; } catch(e) { binds = []; } }
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function keysOf(b){ return b.keys && b.keys.length ? b.keys.join(' · ') : 'NONE'; }
+  function openButtons(){ loadBinds(); waiting = -1; msg = ''; page = 'buttons'; sel = 0; render(); }
+  function stopWaiting(){ if (waiting >= 0) { waiting = -1; if (H.cancelRebind) H.cancelRebind(); } }
+  /** Back to SETTINGS, on its CONTROLLER BUTTONS row. */
+  function leaveButtons(){
+    stopWaiting(); msg = ''; page = 'settings';
+    var a = items(); sel = 0;
+    for (var i = 0; i < a.length; i++) if (a[i][0] === 'CONTROLLER BUTTONS') sel = i;
+    render();
+  }
+  /** The buttons page's rows: the functions, then BACK TO DEFAULTS and BACK. */
+  function buttonsAct(){
+    var n = binds.length;
+    if (sel < n) { waiting = sel; msg = ''; H.rebind(sel); render(); }
+    else if (sel === n) { stopWaiting(); H.resetBinds(); loadBinds(); msg = 'DEFAULT BUTTONS BACK'; render(); }
+    else leaveButtons();
+  }
+  function buttonsPad(k){
+    var n = binds.length, total = n + 2, half = Math.ceil(n / 2);
+    if (k === 'ok') { buttonsAct(); return; }
+    if (k === 'back') { if (waiting >= 0) { stopWaiting(); render(); } else leaveButtons(); return; }
+    stopWaiting();
+    if (k === 'up') sel = (sel + total - 1) % total;
+    else if (k === 'down') sel = (sel + 1) % total;
+    else if (k === 'right') { if (sel < half && sel + half < n) sel += half; else if (sel === n) sel = n + 1; }
+    else if (k === 'left') { if (sel >= half && sel < n) sel -= half; else if (sel === n + 1) sel = n; }
+    render();
+  }
+  /** The app bound function i to the key pressed (i -1: BACK cancelled). */
+  window.onRebind = function(i){
+    waiting = -1; loadBinds();
+    msg = i >= 0 && binds[i] ? binds[i].name + ': ' + keysOf(binds[i]) : 'NOT CHANGED';
+    render();
+  };
+  function items(){
+    if (page === 'main') {
+      var a = [];
+      if (info.started) { a.push(['RESUME', function(){ H.resume(); }]); if (!info.dominus) a.push(['LINK PANEL', function(){ H.panel(); }]); }
+      else {
+        if (info.canContinue) a.push(['CONTINUE', function(){ H.start(true); }]);
+        a.push(['START GAME', function(){ H.start(false); }, !info.rom]);
+      }
+      a.push(['SAVE STATES', function(){ page = 'states'; slotSel = 0; slotBtn = info.started ? 0 : 1; render(); }]);
+      if (!info.started) a.push([info.rom ? 'CHANGE ROM' : 'PICK ROM', function(){ H.pickRom(); }]);
+      a.push(['SETTINGS', function(){ page = 'settings'; sel = 0; render(); }]);
+      if (info.started) a.push(['QUIT TO TITLE', function(){ H.quit(); }]);
+      else a.push(['EXIT', function(){ H.exitApp(); }]);
+      return a;
+    }
+    if (page === 'settings') {
+      // SCREENS: ORIGINAL the DS's own (map on top, the game below, 4:3), SWAPPED (the game on top, 4:3),
+      // WIDE (the game on top at 16:9), DOMINUS (one display: the game left, the panel top right, the map
+      // below it), WIDE SINGLE SCREEN (one display: the game at 16:9, the panel in a drawer; R2 shows the
+      // map instead of the game). R2 swaps the DS screens in play: in WIDE, DOMINUS and WIDE SINGLE SCREEN
+      // that shows here; picking a mode here clears it. BORDERS only matter in the two WIDE modes.
+      var mode = info.screenMode === undefined ? 2 : info.screenMode;
+      var name = ['ORIGINAL', 'SWAPPED', 'WIDE', 'DOMINUS', 'WIDE SINGLE SCREEN'][mode];
+      if (info.swap) name += mode === 2 ? ', GAME BELOW' : mode === 3 ? ', MAP LEFT' : ', MAP SHOWN';
+      var s = [['SCREENS: ' + name, function(){ H.setInt('screenMode', (mode + 1) % 5); I(); render(); }]];
+      if (mode === 2 || mode === 4) s.push(['BORDERS: ' + ['GILDED FRAME', 'STONE', 'ROOM MIRRORED'][info.borderMode || 0], function(){ H.setInt('borderMode', ((info.borderMode || 0) + 1) % 3); I(); render(); }]);
+      s.push(['SMOOTH PICTURE: ' + (info.smooth ? 'ON' : 'OFF'), function(){ H.set('smooth', !info.smooth); I(); render(); }]);
+      if (H.binds) s.push(['CONTROLLER BUTTONS', openButtons]);
+      s.push(['BACK', function(){ page = 'main'; sel = 0; render(); }]);
+      return s;
+    }
+    return [];
+  }
+  function render(){
+    I();
+    var html = '<h1>PORTRAIT OF RUIN</h1><h2>DUAL</h2>';
+    if (page === 'states') {
+      html += '<div class="slots">';
+      (info.slots || []).forEach(function(s, i){
+        var thumb = s.used ? H.thumb(s.n) : '';
+        html += '<div class="card' + (i === slotSel ? ' sel' : '') + '">' +
+          (thumb ? '<img src="' + thumb + '">' : '<div class="pic">' + (s.used ? 'SLOT ' + s.n : 'EMPTY') + '</div>') +
+          '<div class="d">SLOT ' + s.n + ' · ' + s.date + '</div><div class="b">' +
+          btn('SAVE', i, 0, !info.started) + btn('LOAD', i, 1, !s.used) + '</div></div>';
+      });
+      html += '</div><div id="msg">' + (arm ? 'PRESS AGAIN TO ' + (arm.b ? 'LOAD' : 'SAVE OVER') + ' SLOT ' + (arm.i + 1) : 'B: BACK') + '</div>';
+    } else if (page === 'buttons') {
+      var n = binds.length, half = Math.ceil(n / 2);
+      html += '<div class="binds" style="grid-template-rows:repeat(' + half + ',auto)">' + binds.map(function(b, i){
+        return '<div class="bd' + (i === sel ? ' sel' : '') + (i === waiting ? ' wait' : '') + '" data-i="' + i + '"><span>' +
+          esc(b.name) + '</span><b>' + (i === waiting ? 'PRESS A BUTTON' : esc(keysOf(b))) + '</b></div>';
+      }).join('') + '</div>';
+      html += '<div class="list row">' + ['BACK TO DEFAULTS', 'BACK'].map(function(t, k){
+        return '<div class="it' + (n + k === sel ? ' sel' : '') + '" data-i="' + (n + k) + '">' + t + '</div>';
+      }).join('') + '</div>';
+      html += '<div id="msg">' + (waiting >= 0 && binds[waiting] ? 'PRESS THE BUTTON FOR ' + esc(binds[waiting].name) + ' · BACK CANCELS'
+        : esc(msg || 'PICK ONE, THEN PRESS ITS NEW BUTTON · A BUTTON ALREADY IN USE SWAPS')) + '</div>';
+    } else {
+      var a = items();
+      if (sel >= a.length) sel = a.length - 1;
+      html += '<div class="list">' + a.map(function(it, i){ return '<div class="it' + (i === sel ? ' sel' : '') + (it[2] ? ' off' : '') + '" data-i="' + i + '">' + it[0] + '</div>'; }).join('') + '</div>';
+      html += '<div id="msg">' + (msg || (!info.rom ? 'PICK YOUR OWN PORTRAIT OF RUIN (USA) .NDS FILE' : '')) + '</div>';
+    }
+    wrap.innerHTML = html;
+    foot.textContent = 'v' + info.version + ' · SeedlessDS core (GPL-3.0, from DraStic) · ' + (info.second ? 'TWO SCREENS' : 'ONE SCREEN');
+    Array.prototype.forEach.call(document.querySelectorAll('.it, .bd'), function(el){ el.onclick = function(){ sel = +el.dataset.i; act(); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('.b span'), function(el){ el.onclick = function(){ slotSel = +el.dataset.i; slotBtn = +el.dataset.b; act(); }; });
+  }
+  function btn(label, i, b, off){
+    var cls = (i === slotSel && b === slotBtn ? ' sel' : '') + (arm && arm.i === i && arm.b === b ? ' arm' : '') + (off ? ' off' : '');
+    return '<span class="' + cls + '" data-i="' + i + '" data-b="' + b + '">' + (arm && arm.i === i && arm.b === b ? 'SURE?' : label) + '</span>';
+  }
+  function act(){
+    if (page === 'states') {
+      var s = (info.slots || [])[slotSel];
+      if (!s) return;
+      var isLoad = slotBtn === 1;
+      if (isLoad ? !s.used : !info.started) return;
+      var needSure = isLoad || s.used;
+      if (needSure && !(arm && arm.i === slotSel && arm.b === slotBtn)) {
+        arm = { i: slotSel, b: slotBtn }; clearTimeout(armTimer);
+        armTimer = setTimeout(function(){ arm = null; render(); }, 3000); render(); return;
+      }
+      arm = null;
+      if (isLoad) H.load(s.n); else { H.save(s.n); setTimeout(render, 600); setTimeout(render, 1500); }
+      render();
+      return;
+    }
+    if (page === 'buttons') { buttonsAct(); return; }
+    var a = items(), it = a[sel];
+    if (it && !it[2]) it[1]();
+  }
+  window.pad = function(k){
+    if (page === 'states') {
+      var n = (info.slots || []).length;
+      if (k === 'left') { if (slotBtn > 0) slotBtn--; else if (slotSel > 0) { slotSel--; slotBtn = 1; } }
+      else if (k === 'right') { if (slotBtn < 1) slotBtn++; else if (slotSel < n - 1) { slotSel++; slotBtn = 0; } }
+      else if (k === 'up') slotSel = Math.max(0, slotSel - 2);
+      else if (k === 'down') slotSel = Math.min(n - 1, slotSel + 2);
+      else if (k === 'ok') { act(); return; }
+      else if (k === 'back') { if (arm) arm = null; else { page = 'main'; sel = 0; } }
+      if (k !== 'ok') { if (arm && (arm.i !== slotSel || arm.b !== slotBtn)) arm = null; }
+      render(); return;
+    }
+    if (page === 'buttons') { buttonsPad(k); return; }
+    var a = items();
+    if (k === 'up') sel = (sel + a.length - 1) % a.length;
+    else if (k === 'down') sel = (sel + 1) % a.length;
+    else if (k === 'ok') { act(); return; }
+    else if (k === 'back') { if (page !== 'main') { page = 'main'; sel = 0; } else if (info.started) { H.resume(); return; } }
+    render();
+  };
+  window.say = function(m){ msg = m; render(); };
+  window.refresh = function(){ render(); };
+  window.show = function(){ stopWaiting(); page = 'main'; sel = 0; msg = ''; arm = null; render(); if (window.sceneWake) sceneWake(); };
+  window.sleep = function(){ if (window.sceneSleep) sceneSleep(); };   // the app hides the menu (play)
+  render();
+})();
+</script></body></html>

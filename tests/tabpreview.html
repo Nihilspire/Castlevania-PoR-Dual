@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Panel tab preview</title>
+<style>body{margin:0;background:#141020}canvas{display:block}</style></head>
+<body><canvas id="c" width="420" height="260"></canvas>
+<script>
+/* MainActivity.TabView's drawing, ported line for line, to preview the pull tab at the Duo's lower
+ * display size (1080 tall: 154 x 61 px), shut (left) and open (right), over a dark panel edge. */
+function tab(cx, x0, y0, w, h, open) {
+  var u = w / 16, rad = w * 0.42;
+  cx.save(); cx.translate(x0, y0);
+  function body() {
+    cx.beginPath(); cx.moveTo(w, 0); cx.lineTo(rad, 0);
+    cx.arc(rad, rad, rad, 1.5 * Math.PI, Math.PI, true);
+    cx.lineTo(0, h - rad);
+    cx.arc(rad, h - rad, rad, Math.PI, 0.5 * Math.PI, true);
+    cx.lineTo(w, h); cx.closePath();
+  }
+  var g = cx.createLinearGradient(0, 0, w, 0);
+  g.addColorStop(0, '#2A140A'); g.addColorStop(0.35, '#5A3218'); g.addColorStop(0.6, '#6E4020'); g.addColorStop(1, '#3A1E0E');
+  body(); cx.globalAlpha = open ? 1 : 235 / 255; cx.fillStyle = g; cx.fill(); cx.globalAlpha = 1;
+  cx.lineWidth = u * 1.4; cx.strokeStyle = '#E2B95A'; body(); cx.stroke();
+  var inn = u * 2.6, ri = rad - inn;
+  cx.beginPath(); cx.moveTo(w, inn); cx.lineTo(rad, inn);
+  cx.arc(rad, rad, ri, 1.5 * Math.PI, Math.PI, true);
+  cx.lineTo(inn, h - rad);
+  cx.arc(rad, h - rad, ri, Math.PI, 0.5 * Math.PI, true);
+  cx.lineTo(w, h - inn);
+  cx.lineWidth = u * 0.7; cx.strokeStyle = '#9A7428'; cx.stroke();
+  for (var k = 0; k < 2; k++) {
+    var cy0 = k === 0 ? h * 0.2 : h * 0.8, sx = w * 0.56, d = u * 2;
+    cx.beginPath(); cx.moveTo(sx, cy0 - d); cx.lineTo(sx + d, cy0); cx.lineTo(sx, cy0 + d); cx.lineTo(sx - d, cy0); cx.closePath();
+    cx.fillStyle = '#E2B95A'; cx.fill();
+    cx.lineWidth = u * 0.5; cx.strokeStyle = '#9A7428';
+    cx.beginPath(); cx.moveTo(sx + d * 1.4, cy0); cx.lineTo(w, cy0); cx.moveTo(sx - d * 1.4, cy0); cx.lineTo(w * 0.3, cy0); cx.stroke();
+  }
+  var cxx = w * 0.56, cy = h / 2, s = w * 0.2;
+  cx.beginPath();
+  if (open) { cx.moveTo(cxx - s, cy - s * 1.6); cx.lineTo(cxx + s, cy); cx.lineTo(cxx - s, cy + s * 1.6); }
+  else { cx.moveTo(cxx + s, cy - s * 1.6); cx.lineTo(cxx - s, cy); cx.lineTo(cxx + s, cy + s * 1.6); }
+  cx.closePath();
+  var ga = cx.createLinearGradient(0, cy - s * 1.6, 0, cy + s * 1.6);
+  ga.addColorStop(0, '#FFE08A'); ga.addColorStop(1, '#B8862E');
+  cx.fillStyle = ga; cx.fill();
+  cx.lineWidth = u * 0.6; cx.strokeStyle = '#3A1E0E'; cx.stroke();
+  cx.restore();
+}
+var q = {};
+location.search.replace(/[?&](\w+)=([^&]*)/g, function (m, k, v) { q[k] = v; });
+var el = document.getElementById('c'), c = el.getContext('2d');
+if (q.w) {
+  // ?w=54&h=137&open=0: one tab at that size on a transparent canvas (for composing screenshots)
+  document.body.style.background = 'transparent';
+  el.width = +q.w; el.height = +q.h;
+  tab(c, 0, 0, +q.w, +q.h, q.open === '1');
+} else {
+  c.fillStyle = '#1c1830'; c.fillRect(120, 0, 90, 260); c.fillRect(330, 0, 90, 260);
+  tab(c, 59, 50, 61, 154, false);
+  tab(c, 269, 50, 61, 154, true);
+}
+</script></body></html>

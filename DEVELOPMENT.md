@@ -1,0 +1,578 @@
+# Portrait of Ruin Dual 0.22
+
+*Castlevania: Portrait of Ruin* (DS, USA) as a Dual: the game you play and the DS's other screen (the
+map and status), each on its own display, with a **slide-out panel** over the map of things the game
+keeps to itself: sub-weapon mastery, Wind's quests, and enemy drops with their real chances.
+
+**Emulator:** **SeedlessDS** by SapphireRhodonite (GPL-3.0-or-later), its core *SeedlessDS-Core*
+reconstructed from **DraStic** r2.6.0.4a (original authors including Exophase), built from source
+here (app @ `97b71ac`, core @ `ef1a4ba`, our changes in `native/seedless-dual.patch`). Full credits:
+[CREDITS.md](CREDITS.md). Because the core is GPL, the source zip goes with any APK that's shared.
+
+**Nothing from the game ships.** You pick your own ROM (USA, `ACBE`); every name, number and table
+on the panel is read from it while the app runs.
+
+This README is for building and testing. The page for players (what it does, what's needed, install, known
+issues) is [RELEASE.md](RELEASE.md), a draft until a release.
+
+## Screens
+
+SETTINGS > SCREENS (two displays: Retroid Pocket Duo, AYN Thor):
+
+| SCREENS | Top / main display | Lower / second display |
+|---|---|---|
+| **ORIGINAL** | The map and status (the DS upper screen), with the panel sliding over it | The game, 4:3, as on the DS (Portrait of Ruin is played on its lower screen) |
+| **SWAPPED** | The game, 4:3 | The map and status, with the panel |
+| **WIDE** (default) | The game at 16:9 (below) | The map and status, with the panel |
+| **DOMINUS** | All on one display, as the Dominus Collection does: the game on the left at 4:3 (1152 x 864 on the Duo), the panel always open at the top right, the map and status below it | Black |
+| **WIDE SINGLE SCREEN** | All on one display: the game at 16:9 filling it; L2 or the pull tab slides in the panel; R2 shows the map and status instead of the game | Black |
+
+**R2 swaps the screens** in play: ORIGINAL and SWAPPED turn into each other; WIDE puts the game (still
+16:9) on the lower display and the map with the panel on top; DOMINUS puts the map large on the left
+and the game in its place at the bottom right; WIDE SINGLE SCREEN shows the map in the game's place.
+Press again to go back. SETTINGS shows it ("WIDE, GAME BELOW", "DOMINUS, MAP LEFT", "WIDE SINGLE
+SCREEN, MAP SHOWN"); picking a mode there starts it unswapped.
+
+The panel always slides over the map, never over the game, but in the two one-display modes: in DOMINUS
+it doesn't slide (it's always there, and L2 and LINK PANEL do nothing), in WIDE SINGLE SCREEN it slides
+over the right of the picture, the display's height. There the panel draws at 3x, the size it has on
+the Duo's lower display. The menu shows on the top display. On one display the game
+takes two thirds of the width with the map and panel beside it (ORIGINAL and SWAPPED are the same
+there, at 4:3). Touches on the game picture go to the DS touch screen, wherever it is.
+
+## Controls
+
+| Pad | Does |
+|---|---|
+| D-pad, left stick | D-pad |
+| A, B, X, Y, L1, R1, Start, Select | The DS buttons of the same names (SeedlessDS's default mapping) |
+| L2 | Slide the panel in or out (nothing in DOMINUS, where it's always out) |
+| R2 | Swap the screens (above). Fast forward, R2 until 0.9, has no button now |
+| L3 / R3 | Quick save / quick load (a hidden slot, not one of the four) |
+| Back, Mode | Pause menu (Back shuts the panel first if it's out) |
+
+These are the defaults. **SETTINGS > CONTROLLER BUTTONS** (0.21; in the launcher and the pause menu) changes any of
+them: pick a row (UP to SELECT, PAUSE MENU, LINK PANEL, SWAP SCREENS, QUICK SAVE, QUICK LOAD), then press its new
+button. A button already in use swaps with the old one, so nothing is left without a button; a keyboard key is
+added beside the pad's. BACK isn't bound: it always opens the menu, goes back and cancels a change. BACK TO DEFAULTS
+puts these back. Triggers that a pad sends as axes count as L2 and R2; the left stick and the hat stay the D-pad.
+The menu follows the new buttons (A and START pick, B and PAUSE MENU go back). Stored in the `keyBinds` pref
+(`Keymap.java`).
+
+## The panel
+
+Dressed in the game's own pause-menu art, read from your ROM: the GUIDES pages' ornate silver frame on
+its dark fill, the title plates (one per tab), the text box with the game's back button, the 8 px
+font, the enemy card's colours and the bestiary's own enemy pictures ([docs/panel-art.md](docs/panel-art.md)).
+
+- **MASTERY:** each sub-weapon you own (of the 23 that can be mastered), its SP against what the ROM
+  says mastering takes, a bar, MASTERED in gold, the equipped one highlighted. **BEST HERE** names the
+  enemy in your area worth the most SP (doubled per Master Ring worn) and each row says how many such
+  kills are left.
+- **QUESTS:** Wind's 37 quests with the game's own status (offered, accepted, ready, done), the quest's
+  own text, a guide hint for where to go, what it needs with **how many you hold** and **which enemies
+  drop each item, where they live and the chance at your LCK**, kill and SP progress where a quest
+  counts them, and the reward. The two items that exist once (the Long Sword and Moldy Bread, for
+  Poison vs. Poison) say **KEEP IT**, and the quest gets a red ! in the list while you hold one.
+- **In a shop** the panel opens itself on **YOUR ITEMS**: everything you hold with its count, red for
+  the one-of-a-kind quest items, gold for anything an unfinished quest needs, white for the rest, and
+  a warning in the text box ("DON'T SELL ..."). Leaving the shop shuts it again; a tab tapped there
+  goes back to the tabs.
+- **DROPS:** every kind of enemy placed in the area you're in (from the ROM's room data), how many
+  you've killed, EXP, SP, and both drops with the game's own drop chance at your current LCK
+  (`((base + rings) × (100 + LCK × 1.92)) / (256 − rings × 4)`, capped at 50%). Each enemy is a card
+  with everything the game's own enemy page shows: its bestiary picture (dimmed until you've killed
+  one), number, name, kills, HP, EXP, SP, both drops with their chance, its weaknesses and
+  resistances. Tap a card for its description. When you move to a new area the cards turn over to
+  the new area's enemies.
+- **TALK** (0.18): what the pause menu's TALK command would say right now, as a script: each line with who says it
+  and the game's own portrait of them as they say it, Charlotte's on the left (turned to face the text) and
+  Jonathan's on the right. The panel picks the talk the way the game does:
+  - first it unlocks or locks talks by the sub-weapons and spells you own, two items and the story so far;
+  - then it plays the talk the room or fight sets, if there is one ("THIS PLACE'S OWN");
+  - otherwise the first unlocked talk you haven't heard ("A NEW ONE");
+  - once all are heard, the game picks one heard before at random ("ONE HEARD BEFORE"). The tab shows one of those,
+    picked again when you change rooms, open the panel or tap TALK.
+
+  Only that talk is shown; HEARD and NEW count the talks. The tab has no text box: its page runs to the bottom.
+
+It slides in from the map display's right edge (the brown and gilded tab, or L2); the text box's back button (on
+TALK, the same button in the page's corner), Back or L2 close it.
+
+### THE END card
+
+The card opens itself when the ending starts (the epilogue, then through the credits). It shows the run's numbers
+as the game keeps them:
+- the play time;
+- MAP RATE, as the pause screen shows it (tap it for each of the ten maps);
+- quests done;
+- bosses beaten;
+- sub-weapons mastered;
+- enemy kinds and kills;
+- level, EXP and gold;
+- the characters and difficulty;
+- how the run ended.
+
+Below them:
+- a field to sign with a finger, with the date and time beside it;
+- **CLEAR**, **SAVE**, **CARDS** (the signed cards, read-only) and **CLOSE**.
+
+A CLOSE holds until that ending is over. Once an ending has been seen, a **THE END** tab sits beside the others, so a
+missed card can come back. Saved cards stay on the device, 30 at most.
+
+The DEV app adds a red line, "DEV GOD MODE / PHASE USED", when either was on.
+
+## Widescreen
+
+SCREENS: WIDE: **16:9 (342 x 192)**. The DS's 256 in the middle exactly as the game draws it, and 43
+more pixels of the game's own picture each side: the room (drawn by the DS 3D engine), the 2D layers
+and sprites. (The core also does 3:2, 288 x 192, which 0.2-0.5 offered; the app no longer does.)
+
+**At a room's start and end the picture stops at the room's edge**, as a wide game's camera would: the
+view is drawn from where a wide camera would stand, every room layer moved by its own scroll speed so
+the far ones don't slide, pickups lying in the room moving with it, the HUD left where it is. **Rooms only one screen wide** (save and warp rooms,
+shafts) and **pages outside play** (title, file select, pause, shop and quest menus) get a border either
+side: SETTINGS > BORDERS, GILDED FRAME, STONE or ROOM MIRRORED. How it works and how it was checked:
+[docs/widescreen.md](docs/widescreen.md).
+
+## Launcher and menus
+
+CONTINUE (back where you left off; the app saves there when it goes to the background), START GAME,
+SAVE STATES (four slots, a picture each, SAVE and LOAD, press again to confirm), CHANGE ROM, SETTINGS
+(SCREENS ORIGINAL / SWAPPED / WIDE, BORDERS GILDED FRAME / STONE / ROOM MIRRORED in WIDE, SMOOTH
+PICTURE, CONTROLLER BUTTONS), EXIT. In play the pause menu has RESUME, LINK PANEL, SAVE
+STATES, SETTINGS, QUIT TO TITLE.
+
+## Build
+
+Windows with WSL (Ubuntu). No Gradle, no NDK: clang against the family's bionic stub sysroot.
+```bash
+bash tools/setup_toolchain.sh          # once: core worktree + patch, zlib, sysroot, stub libs
+bash tools/build_native.sh host        # desktop driver (aarch64, runs under qemu-aarch64)
+bash tools/build_apk.sh                # ../Portrait of Ruin Dual X.Y.apk, signed, ROM-checked
+python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip (no key, no ROM)
+```
+
+## Test
+
+- `tools/drive.sh script.txt [root]`: the desktop driver under qemu (commands in `native/drive.c`).
+- `python3 tests/linktest.py rom.nds ram.bin outprefix`: the panel in headless Chromium with the
+  real ROM and a RAM dump; fails on any page error.
+- `tests/endcard/`: THE END card against the real ending (`mkending.py` plays it in the driver, `endtest.py`
+  feeds the page its dumps); `README.md` there.
+- `tests/keymap/keymap.sh`: CONTROLLER BUTTONS. `Keymap.java` on the plain JVM (`KeymapTest.java`), then
+  `tests/menutest.py` (the launcher's SETTINGS and the buttons page in headless Chromium). A few seconds.
+
+## Changes
+
+### 0.22 (2026-12-03)
+- **THE END card in the bad ending says THE BAD ENDING** (the user's "Verify the end card appears in the bad
+  ending", then "Yes, fix it").
+  - **Before:** in 0.16-0.21 the card opened in the bad ending, but it was headed DRACULA DEFEATED. The card took
+    any ending in area 12 for the good one, and the bad ending plays its scene in area 12 too.
+  - **The ending is now told by the game's own flag:** story bit 15, which its scene sets (`RAM-MAP.md`).
+  - **The heading is now THE BAD ENDING.** It was "BRAUNER DEFEATED: THE BAD ENDING", which was never shown and was
+    wrong: in the bad ending the sisters are beaten, not Brauner.
+  - **If the flag shows a poll after the card opened,** an open card that isn't saved turns to the bad ending. A
+    saved card never changes.
+- Found by playing the bad ending in the desktop driver for the first time (`tests/endcard/mkbadending.py`):
+  - Stella and Loretta are beaten without being freed;
+  - a scene plays in their room, then one in area 12;
+  - then GAME OVER, with no credits.
+
+**Tested on the PC:** `tests/endcard/endtest.py`.
+- **`bad`, on the bad ending's 16 dumps:**
+  - the card opens at the area-12 scene, says THE BAD ENDING (in the heading drawn too), and has no texts meeting;
+  - it isn't up before and is gone after GAME OVER;
+  - the flag a poll late turns an open card bad but not a saved one;
+  - no page errors. 11 of 11 pass.
+- **The good ending's 52 dumps** (states, live, four sizes): all pass, still DRACULA DEFEATED.
+- `badorder.py`: the game sets the flag on the frame the area becomes 12.
+- **The APKs:** only the page and the version differ from 0.21. The libraries are byte-identical, and the release
+  library has no DEV code.
+
+**Not tested:**
+- on the Duo;
+- with a file that really took the bad path: the run starts from a finished save with the sisters' flags put back.
+
+### 0.21 (2026-12-03)
+- **SETTINGS > CONTROLLER BUTTONS: change any button** (the user's ask: "Let's include a remap buttons option in
+  the launcher"). Seventeen rows: the twelve DS buttons, then PAUSE MENU, LINK PANEL, SWAP SCREENS, QUICK SAVE and
+  QUICK LOAD, each with its buttons. Pick one, press its new button. The playbook's rules (05 "Controls"): a button
+  already in use swaps with the one it replaces; a keyboard key goes beside the pad's; BACK TO DEFAULTS. The
+  defaults are exactly 0.20's fixed buttons. It's in the launcher's SETTINGS and the pause menu's.
+  - BACK is never bound: it always opens the menu, goes back, and cancels a change.
+  - Triggers sent as axes are L2 and R2 (most pads); the stick and hat stay the D-pad.
+  - The menu follows the new buttons. PAUSE MENU now also leaves the pause menu (0.20's Mode did nothing there).
+  - The bound button's release and repeats are swallowed, so holding it doesn't pick the row again.
+
+**Tested on the PC:** `tests/keymap/keymap.sh`:
+- `KeymapTest.java`: the defaults are 0.20's 19 keys; a used button swaps (B onto A, L2 onto QUICK SAVE); an unused
+  pad button replaces; a keyboard key goes beside; BACK, bad rows and key 0 are refused; the pref round-trips and
+  eight unreadable prefs give the defaults; an older pref gets new functions' defaults only where free; the page's
+  list; 20000 random rebinds leave no function without a button and never bind BACK. PASS.
+- `menutest.py`: CONTROLLER BUTTONS above BACK in SETTINGS (launcher and pause menu); the 17 rows in order with their
+  buttons; pad moves over the two columns; a pick or a tap asks the app and the row waits; the swap shown after;
+  BACK's cancel shows NOT CHANGED; a pad move and `show()` stop a wait; BACK TO DEFAULTS; back to SETTINGS on its
+  row; at 1920 x 1080, 960 x 540, 1024 x 768 and 640 x 480 every row fits, none meets another, none is cut off. PASS.
+- The release library has no DEV code; the APKs hold no ROM pieces; the DEV app's rows still go in.
+
+**Not tested:** on the Duo (the key capture, triggers as axes, the menu following new buttons). The Java input code
+only compiles on the PC; there's no Android on the desktop driver.
+
+### 0.20 (2026-12-03)
+- **WIDE: no black strip at Dark Academy's room ends** (the user's report from the 0.19 showcase reel's clip 12:
+  "the background runs out and its black background"). At a room's end the wide picture moved the floor and end
+  wall but left the grey walls and pillars, which are 3D models in perspective, so about 29 px of the side went
+  black. The factor they move by was never learnt there: they come in two batches a frame, and 0.11-0.19 took one
+  sample a batch and needed three. Now a sample per run, and a room starts with the factor learnt in another room
+  of its sector, so a room entered through its end door is right from its first frame.
+- **WIDE: far layers no longer run out at a right end** (Forest of Doom 7:1:3, 7:2:11, 7:2:16, 7:2:17: the last 10
+  px black, found by the recheck). Such a layer is mirrored at the end of its tiles, as at left ends since 0.15.
+
+**Tested on the PC:** see `docs/widescreen.md` "0.20" and `docs/roomscan.md` "0.20".
+- 8:0:3's right end, the game's camera held exactly at the wide camera's stop point and then nearer the end: the
+  walls and pillars match the game's own frame in all 256 columns (0.19: none), nothing black.
+- Every room the scans flagged black at an end (37 rooms in Forest of Doom and Dark Academy, both ends, every
+  screen row; 90 ends), column by column against the game's own screens: 0.19 had columns black where the game's
+  screen isn't at 27 ends, 0.20 at none.
+- The room scan again (806 rooms): shots flagged black 83 to 38 against 0.15's run, nothing else changed but one
+  `truth` shot; the rest are dark places or a room entered at its very end before its sector's walls were seen.
+- Regressions: the game's screens with room edges on and off 88 of 88 identical; the Entrance walk 90 of 90 wide
+  frames identical to 0.19's; the Change Cube in place 21 of 21; City of Haze's houses as in 0.11; the release
+  library has no DEV code; no ROM pieces in the APKs.
+
+**On the Duo:** not installed (0.19 is there).
+
+### 0.19 (2026-12-02)
+- **The panel's tabs all have the plain plate** (the user's report from the Duo: in ORIGINAL, "two are ornate and
+  two normal. switch all to normal"). `ART.plate` drops the scroll ends only where a label is too long for them, so
+  at ORIGINAL's page (412 page pixels across, 99 a tab) MASTERY and QUESTS were plain and DROPS and TALK ornate,
+  since 0.18 added the fourth tab. The tab row now always asks for the plain plate. The other three sizes were all
+  plain already, so only ORIGINAL changes.
+
+**Tested on the PC:**
+- each tab plate's look at the four panel sizes (a wrapper on `ART.plate`): all plain, where 0.18 gave DROPS and
+  TALK the ends at ORIGINAL's size;
+- `tests/textcheck/textcheck.sh`: three dumps, four sizes, every tab: 0 faults in 12 runs;
+- the release library has no DEV code, the DEV one has; the APKs hold no ROM pieces.
+
+**On the Duo:** installed Dec 2 over 0.18 (saves kept); it starts with no crash. The tab row not yet seen there.
+
+### 0.18 (2026-12-02)
+- **A TALK tab on the panel** (the user's ask: "pull what the current room talk command says and list it, like a
+  dialogue tab"). It shows what the pause menu's TALK would say now, line by line with who says it. Then, on the
+  user's word: only that talk, no list of those heard before and no text box; when the game would pick at random,
+  one of those it picks from, picked again on a room change, the panel opening or a tap on TALK; and each speaker's
+  portrait on their lines, Jonathan's on the right and Charlotte's on the left.
+  - The talks are the game's text 0x714-0x747, read from your ROM.
+  - The pick follows the game's own code (arm9 0x02038D20, run when TALK is chosen):
+    - it unlocks or locks some talks by sub-weapons and spells owned, two items and story flags;
+    - then it plays the talk the room or fight has set (0x02122BE6);
+    - else the first unlocked talk not yet heard;
+    - else one heard before, at random.
+  - Each talk has a byte at 0x02111ED4: bit 0 unlocked, bit 1 heard.
+  - The portraits are the game's own, read from your ROM: the text's PORTRAIT code indexes a table at arm9
+    0x020E03DC naming `/sc/f_<name>.dat` (128 x 128, a byte a pixel, row by row), with one 256-colour palette at
+    0x022C5860 in overlay 7 (`docs/panel-art.md`). The faces all look left, so Charlotte's is mirrored.
+  - Where the game splits a sentence over two text boxes, the tab runs it on instead of starting a new line.
+- **Held items read right for equipment.** The game keeps a block of counts per kind of item: consumables
+  0x02111BF8, weapons 0x02111C2C, body 0x02111C54, head 0x02111C74, legs 0x02111C88, accessories 0x02111C98 (its
+  own count read, ov0 0x021E45A4). 0.14-0.17 read one run by item number, right for consumables only. So in 0.14 to
+  0.17 these were wrong:
+  - the shop view's list of weapons, armour and accessories;
+  - QUESTS' HAVE line for equipment (the Long Sword, the three Nun's pieces, the Thick Glasses);
+  - the shop warning for the Long Sword.
+
+**Tested (PC):** `tests/talk/talk.sh`. Six cases in the desktop driver, each a RAM dump and then TALK picked in the
+pause menu (its fifth row). In each the page named the talk the game then played (the one whose heard bit came on),
+with the same talks unlocked:
+- the 1000% save as it was: the first talk;
+- with that one heard: the next;
+- everything heard and one story flag cleared: the talk that needs an accessory held, which only the new item read
+  gets right;
+- a room's own talk set: that one, though others were new;
+- everything heard: one at random (the game marked nothing new); the tab showed one of the eleven heard;
+- a new game in the forest.
+
+In every case each speech's portrait loads, Jonathan's exactly on his lines.
+
+Also passed:
+- `tests/talk/textcheck.sh`: the text check on the tab at the four panel sizes, with THE END's tab too (five tabs): no
+  text meets another or a portrait (the check learned portraits in 0.18);
+- `tests/textcheck/items7.sh`: the shop dump lists the Long Sword, Moldy Bread and Amanita as held and marked, and the
+  1000% save's kinds held per sort match the game's blocks;
+- the earlier checks: the text check (three dumps, four sizes, every tab), THE END's tab and card tests, and the
+  Link's block list (13 blocks).
+- The release library has no DEV code; the APKs hold no ROM pieces.
+
+**On the Duo:** installed Dec 2 over 0.16 (saves kept); it starts with no crash. Not yet seen on the screen.
+
+**Not tested:**
+- the TALK tab and the portraits on the Duo's display;
+- the other modes (Richter, Sisters, Old Axe Armor), which may have no TALK.
+
+### 0.17 (2026-12-02)
+- **CONTINUE, START GAME or a state loaded after QUIT TO TITLE no longer crashes the app** (the user's report on
+  0.16; the bug was there since 0.1).
+  - QUIT TO TITLE ends the game with the core tearing itself down. Among other things, it destroys its video
+    output's lock and frees its picture memory.
+  - Only creating the core builds those again. SeedlessDS does that before every game; the Dual did it once, when
+    the app started.
+  - So the second game in one run of the app locked a destroyed lock at its first frame, and Android stopped the app.
+  - Now each game after the first creates the core again (`native/porjni.c`).
+- Also, a quit now stops the picture and RAM reads of the UI and the Link panel before the teardown starts. They
+  could otherwise read memory the core was freeing.
+
+**Tested (PC):** `tests/restart/restart.sh`. The driver's new `restart N` does what the app does at QUIT TO TITLE
+then CONTINUE, from the 1000% save:
+- **The 0.16 way:** the video context is freed and destroyed after the quit, and the second game crashes in the
+  driver too (segfault).
+- **With the fix:**
+  - the context is built again;
+  - the game comes back where QUIT left off (play time exact) with both screens drawn, and takes input.
+
+The release library has no DEV code. **Not yet tried on the Duo.**
+
+### 0.16 (2026-12-02)
+- **THE END card** (the Dual Playbook's end report; the user's go-ahead): the panel opens itself through the ending
+  and its credits, with the run's numbers read from RAM, a finger signature with the date and time, and CLEAR, SAVE,
+  CARDS and CLOSE. Details are under "The panel" above.
+- The Link page (`linkapp/ra.js`) now also asks RetroArch for the held-items block. It was missing since 0.14, and
+  the Link's build check stopped on it. The card fills in its numbers on the next poll there, since RetroArch answers
+  a new block a round late.
+
+**Tested (PC):** `tests/endcard` (`README.md` there).
+- The real ending was played in the desktop driver from the 1000% save: Dracula beaten, then the epilogue, credits,
+  logos and title, with 52 RAM dumps fed to the page:
+  - the card opened once, at the epilogue, stayed through the credits and was gone after;
+  - every number matched the game's own (play time, level, EXP, gold and MAP RATE were also checked against the
+    pause screens of five saves).
+- Each behaviour above passed, as did the Link's late answer.
+- At the four panel sizes:
+  - the field is at least 528x168 CSS px, with the date beside it and all buttons in view;
+  - no two texts meet.
+- Regression checks:
+  - the text check with and without the tab;
+  - the menu test;
+  - the Link test (8 of 8);
+  - the release library is byte-identical to 0.15's, with no DEV code in it.
+
+Renders: `..\Renders\endcard-0.16`. **Not on a device yet.** The bad ending and the other modes' endings are
+untested.
+
+### 0.15 (2026-12-02)
+- **Every room checked in WIDE** (`tests/roomscan`, `docs/roomscan.md`): 806 rooms with a DEV build. Far layers
+  narrower than the wide picture are now mirrored into the sides:
+  - Sandy Grave's sunset;
+  - the vortex in Nation of Fools and Burnt Paradise;
+  - Forgotten City's sky;
+  - parallax layers at a room's end.
+- **The DEV APK** (`tools/build_dev_apk.sh`): its own app beside the release, with SETTINGS > DEV GOD MODE and DEV
+  PHASE. The release library has none of it.
+
+### 0.14 (2026-12-02)
+- **Quest item warnings** (the user's pick from the research's complaints: quests need items you can
+  sell or use up, and two exist once): QUESTS shows how many of each you hold, KEEP IT under the Long
+  Sword and Moldy Bread, a red ! in the list. **In a shop the panel opens itself** on your items, each
+  marked keep (red), quest (gold) or free to sell, with the warning; it shuts again when you leave.
+- **The launcher's night castle** (the user's ask, after Shantae Dual's night city): a pixel-art scene
+  drawn in code behind the menu (a castle on a crag before a full moon, lit windows, bats, mist, a
+  graveyard), slowly moving, stopped while the menu is hidden. Now the family's standard launcher
+  backdrop (the Dual Playbook, 05 "Launcher: the pixel-scene backdrop").
+- **A new app icon** in the family's format: adaptive, a gilded painting round a moonlit castle with
+  DUAL beneath, a monochrome layer for themed icons (`tools/make_icon.py`; the Link gets the same with
+  LINK on its next build).
+
+**Tested (PC):** owned item counts read as the game's own USE ITEM page shows them; the shop view and
+warnings at all four panel sizes with a new game holding the Long Sword and Moldy Bread and with the
+1000% save; the text check across every tab and quest (no overlaps); the launcher in headless Chromium at
+16:9 and 4:3 (moving, asleep when hidden, no errors); the menu test. Renders: `..\Renders\shop-0.14`,
+`..\Renders\launcher-0.14`. **Not on a device yet**; the shop flag (game state 8) is DSVEdit's documented
+value, not yet seen in a real shop on the PC.
+
+### 0.13 (2026-12-01)
+- **The game's true colours** (the user's report: the players' portraits bluish, not as on a DS). Every
+  picture the DS draws in 3D (the rooms, the players, enemies, the HUD portraits) had red and blue
+  swapped: Jonathan's red coat and blond hair came out blue, Charlotte's blue outfit red, the night forest
+  orange. The palettes in the DS's memory were right; the emulator core put its 3D picture into the
+  screen with its colour bytes the wrong way round. The 2D picture (map, HUD bars, menus) was right.
+  Fixed in the core (`gpu2d/compose.c`); display capture untouched.
+
+**Tested (PC):** Jonathan's pixels against his palette in the ROM: 414 of 799 matched only with red and
+blue swapped in 0.12, now 414 as they are (the rest is the forest behind him); a room texture the same
+(951 as is, 0 swapped). The game's own screens with room edges on and off: 88 of 88 identical; the
+Change Cube in place 21 of 21; time as before. Before/after: `..\Renders\colour-0.13`. **Not on a
+device yet.**
+
+### 0.12 (2026-12-01)
+- **No overlapping text on the panel** (the user's report, from the Duo's lower display): MASTERY's
+  counts ran into "BEST HERE" and each row's SP count into its kills. The counts and the best SP here go
+  on two lines when they'd meet; each sub-weapon has its name and SP on one line, the bar and the kills
+  left on the next.
+- **WIDE SINGLE SCREEN's drawer is the panel alone**, the display's height (the user's word: the map is
+  R2's); **R2 there shows the map in the game's place**, and again the game.
+
+**Tested (PC):** a new check records every text the panel draws and fails when two meet
+(`tests/textcheck`): it finds both of the user's overlaps in 0.11's panel, and none in 0.12's at all four
+panel sizes with three saves, every tab and every quest's page (12 runs). The menu test; WIDE SINGLE
+SCREEN composed shut, open and with the map (`..\Renders\dominus-0.12`). **Not on a device yet.**
+
+### 0.11 (2026-12-01)
+- **DOMINUS's panel is readable** (the user's report): it draws at 3x, as on the Duo's lower display, in
+  a compact layout (plain tab plates, a 2-line text box, no back button since it can't shut). To give
+  it room the game is 4.5x (1152 x 864) instead of 5x, the map 2x under the panel.
+- **SCREENS > WIDE SINGLE SCREEN** (the user's ask): the game at 16:9 filling the main display; L2 or
+  the pull tab slides in a column with the panel (3x) over the map. R2 does nothing there.
+- **Far backgrounds fill the wide picture** (the user's report: City of Haze's sky behind the buildings
+  stopped short of the sides). The game draws such skies as a few flat 3D quads covering exactly the DS
+  screen at the far plane; the sides now continue them (mirrored at the screen's edge) and they no longer
+  move with the room at its ends. In the same rooms, the houses drawn in 3D perspective now move with
+  the room at its ends instead of sliding (`docs/widescreen.md` "0.11").
+
+**Tested (PC):** the menu (all five SCREENS), the panel at 3x in DOMINUS's column and the drawer from
+the 1000% save, both layouts composed from real frames (`..\Renders\dominus-0.11`). City of Haze's sky
+fills both sides mid-room and holds at a room's end (`..\Renders\parallax-0.11`); areas 5 and 7's
+backdrops fill too. The game's own screens identical with room edges on and off; the Entrance walk and
+the Change Cube as in 0.10. **Not on a device yet.**
+
+### 0.10 (2026-12-01)
+- **SCREENS: ORIGINAL, SWAPPED, WIDE, DOMINUS** (the user's list): 0.9's SINGLE SCREEN is now DOMINUS.
+- **R2 swaps the screens** in every mode (the user's ask; it was fast forward, which has no button now).
+  ORIGINAL and SWAPPED turn into each other; WIDE: the game to the lower display at 16:9, the map and
+  panel on top; DOMINUS: the map large on the left, the game at the bottom right. SETTINGS shows the
+  swap and picking a mode clears it.
+- **L2 does nothing in DOMINUS** (the panel is always out there).
+- A trigger that a pad sends as a key and as an axis for one press counts once (it would have toggled
+  twice, so L2 might have seemed to do nothing on such a pad).
+
+**Tested (PC):** the menu (all four SCREENS, the swap shown and cleared, BORDERS only in WIDE, LINK PANEL
+only outside DOMINUS); the panel at DOMINUS's 640 x 600 from two saves; DOMINUS and DOMINUS swapped
+composed from real frames (`tests/dominus`, renders in `..\Renders\dominus-0.10`). The APK holds the
+new code and no fast forward. **Not on a device yet**: the swap moves views between the two displays'
+windows mid-game, as SCREENS did since 0.6, never yet seen on the Duo.
+
+### 0.9 (2026-12-01)
+- **SETTINGS > SCREENS > SINGLE SCREEN** (renamed DOMINUS in 0.10; the user's ask, after the Dominus Collection's single-screen
+  mode): everything on the main display. The game on the left at 4:3, the Link panel at the top right,
+  always open, the DS's other screen (map and status) below it. On the Duo's 1920 x 1080 top display:
+  the game 1280 x 960 (exactly 5x), the panel 640 x 600, the map 640 x 480; the lower display black.
+  On a one-display device it fills the screen. The pause menu drops LINK PANEL there.
+- The panel draws at 2x in a column that narrow (a page of 300-480 of its pixels across), so the game's
+  font stays readable; other sizes as before.
+
+**Tested (PC):** the menu (SCREENS cycles all four, BORDERS only in WIDE, LINK PANEL only outside
+SINGLE SCREEN); the panel at 640 x 600 from the 1000% save and a new game, every tab, no page errors;
+the whole display composed from real frames (`tests/single`, renders in `..\Renders\single-0.9`). The
+APK holds the new layout code. **Not on a device yet.**
+
+### 0.8 (2026-12-01)
+- **Pickups stay on their spot at a room's start and end** (the user's report: in the Entrance the
+  Change Cube slid off its pedestal as you walked right). The game draws pickups lying in a room as
+  2D sprites; 0.4-0.7 left every sprite where the game put it, like the HUD, so while the wide picture
+  stopped at the room's edge the cube was off by up to 43 px. Sprites of priority 1-3 (pickups) now
+  move with the room; priority 0 (HUD, message boxes) stays put.
+
+**Tested (PC):** in the cube room, walking right, left and right again: the cube where the room puts it
+in 21 of 21 shots (as 0.7: off by the shift, 6 to 20 px, in 7 of them). The Entrance walk again: 70 of
+90 wide shots identical to before, the other 20 differ only where the cube moved. The game's own
+screens with room edges on and off: 88 of 88 identical; wide shots away from a room's ends 12 of 12;
+time as before. **Not on a device yet.**
+
+### 0.7 (2026-12-01)
+- **The panel in the game's own pause-menu look** (the user's ask, from the CONFIG page: ornate
+  silver, dark, white text): the GUIDES pages' ornate frame and dark fill, the title plates as tabs, the
+  text box with the game's back button, the game's 8 px font. All read from your ROM at run time.
+- **DROPS as cards:** each enemy in your area gets a card with everything the game's enemy page shows,
+  with the bestiary's own picture (dimmed until you've killed one), drops with your chance, weaknesses
+  and resistances; tap for its description; a new area turns the cards over. (The ENEMIES tab tried
+  first was folded into this at the user's word.)
+- **MASTERY:** only the sub-weapons you own, each with its own picture: a frame of its in-game effect
+  sprite (the game's menus have no icon per sub-weapon), its mastered look once mastered.
+- **A smaller pull tab**, brown leather with a gilded edge.
+
+**Tested (PC):** the panel in headless Chromium from the real ROM and the 1000% save's and a new game's
+RAM, at the Duo's lower display (two columns) and in ORIGINAL mode on the top display (one column):
+every tab, a picked card, a change of area mid-turn, no page errors. The 23 sub-weapon pictures are
+pixel-identical to the reference decoder's (`research/por-sprites.md` 4.6); all 155 enemy pictures
+decode. The tab previewed from the same drawing code (`tests/tabpreview.html`). **Not on a device yet.**
+
+### 0.6 (2026-11-30)
+- **SCREENS: ORIGINAL, SWAPPED, WIDE** (the user's three), in place of WIDESCREEN. ORIGINAL is the
+  DS's own layout: the map on the top display and the game on the lower one, 4:3. SWAPPED puts the game
+  on top at 4:3, WIDE on top at 16:9 (the default; a 0.3-0.5 WIDESCREEN OFF becomes SWAPPED). The Link
+  panel and its tab go with the map, so in ORIGINAL they're on the top display. BORDERS shows only in WIDE.
+- The second display's window is kept when another display comes or goes (before, a new one was made
+  over the old).
+
+**Tested:** the settings page in headless Chromium (`tests/menutest.py`: SCREENS cycles, BORDERS only
+in WIDE, the pref written); the APK builds. **Moving the pictures between the displays is not tested:
+it needs the Duo.**
+
+### 0.5 (2026-11-30)
+- **The pause menu never repeats at the sides** (the user's report from 0.3). 0.4 already bordered it,
+  but its first frame fading in from black still showed the menu wrapping round; a page's sides are now
+  always the border or black. Every pause page checked: the menu, Use Item, Suspend, Config, Talk.
+
+**Tested (PC):** the pause menu opened, each page entered and left, closed, frame by frame at 16:9 and
+3:2 in the 1000% save and at 16:9 in a new game: no side repeats in any of 378 frames (the border, the
+room or black). The game's own screens still byte-identical with room edges on and off (88 of 88).
+**0.4 was never installed** (built an hour before; this replaces it).
+
+### 0.4 (2026-11-30)
+- **Room starts and ends:** the wide picture stops at the room's edge instead of showing nothing past
+  it. Near an end the picture is drawn from where a wide game's camera would stand: each room layer
+  moved by its own scroll speed (to the whole pixel, so a far sky doesn't waver), the player and enemies
+  with the room, the HUD where it is. Touches on the picture follow.
+- **Borders** beside rooms one screen wide and beside pages outside play (title, file select, pause,
+  shop and quest menus, whose sides showed their own art wrapping round). SETTINGS > BORDERS: GILDED
+  FRAME (default for now), STONE, ROOM MIRRORED; renders of each in `..\Renders\edges-0.4`. The border
+  fades with the game and is left off around black screens.
+
+**Tested (PC, desktop driver):** at a room's end, every frame from the one the game drew with its
+camera exactly where a wide camera stops is identical to it but for the walking player (15 of 15);
+both ends and a room change look right; the game's own screens byte-identical with room edges on and
+off over a 616-frame walk (88 of 88, at 16:9 and at 3:2); wide frames away from room ends identical to
+0.3; under 2% more time under qemu. **Not on a device yet.**
+
+### 0.3 (2026-11-30)
+- **Installs now.** 0.2 failed with "not a valid package" (INSTALL_FAILED_INVALID_APK, "Failed to extract
+  native libraries"): the manifest asked for the library to stay inside the APK
+  (`extractNativeLibs="false"`), which this build's layout doesn't satisfy. The flag is gone.
+- **16:9** (342 x 192) as a setting: WIDESCREEN cycles OFF, 3:2, 16:9. 3:2 stays the default while it's
+  being playtested. The drawing-only patch is now worked out from the width (3 more tile columns left,
+  4 right at 16:9) and changes as the setting changes.
+
+**Tested:** on the PC: at 16:9, a 640-frame walk with both sides fully drawn in all 16 frames, the middle
+identical to the game's screen, the game's screens byte-identical with 16:9 on and off, and 11.7 s
+against 11.4 s off under qemu; switching 16:9, 3:2, off and 16:9 again mid-walk left the game's screens
+identical to never-on (12 of 12). **On the Retroid Pocket Duo:** installed over adb (with the ROM in
+`/sdcard/ROMs/NDS`), opens on both screens with no crash in the log; not played by Claude.
+
+### 0.2 (2026-11-30)
+**Never installed: 0.2 is not a valid package (see 0.3).**
+Widescreen at 3:2, on by default: 288 x 192, 16 px of the game's own picture each side of the DS
+screen. The rooms are 3D, so the core follows the game's 3D geometry twice more from a view 16 px to
+each side and draws only the polygons that reach each side's 16 columns; a three-instruction,
+drawing-only patch makes the game send one more tile column each side (put back when wide is off).
+The 2D layers and sprites past the edge come from the side passes added in 0.1.
+
+**Tested (PC only):** a 640-frame walk from the new game through the forest and the castle entrance:
+both sides fully drawn in every captured frame (16 of 16 and 14 of 14 in two runs), the wide picture's
+middle 256 columns identical to the game's own screen, and the game's own screens byte-identical with
+wide on and off (the patch and side passes change nothing the game shows). The extra cost under qemu
+is about 2% (11.6 s for 640 frames, 11.4 s off). **Not on a device yet**: speed there is unmeasured.
+
+### 0.1 (2026-11-30)
+First build. SeedlessDS-Core built without Gradle or the NDK, with a plain-`.nds` ROM reader, no
+Wi-Fi, and a fixed save-state rename (the core's posix file layer never renamed the finished state).
+Game on the top display, DS upper screen and the slide-out panel (MASTERY, QUESTS, DROPS) on the
+second display, a menu with four save slots, CONTINUE, fast forward, quick save. Widescreen
+machinery in the core (2D layers and sprites), off: the 3D-drawn rooms aren't widened yet.
+
+**Tested:** on the PC only. The core boots the ROM, loads the user's four saves (converted from the
+Action Replay files), plays a new game from the title to the forest, saves and loads states (desktop
+driver under qemu-aarch64). The panel, drawn in headless Chromium from the real ROM and RAM dumps of
+a 1000% save in Master's Keep and a new game at the Entrance: every tab, no page errors. The APK
+builds, signs, and has no ROM bytes in it. **Not yet run on a device**: the Android host, sound,
+speed, the second display and the panel's slide are untested.

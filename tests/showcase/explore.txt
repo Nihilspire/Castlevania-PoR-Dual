@@ -1,0 +1,25 @@
+wide 43
+edges 1
+border 3
+load 1
+run 20
+room start
+run 60 R
+room r60
+run 20 RB
+run 40 R
+room r120
+run 20 RB
+run 60 R
+room r200
+wshot /home/nihilspire/por-work/show/e1.ppm
+run 120 L
+room l120
+run 20 LB
+run 60 L
+room l200
+run 20 UB
+run 40 L
+room l260
+wshot /home/nihilspire/por-work/show/e2.ppm
+quit

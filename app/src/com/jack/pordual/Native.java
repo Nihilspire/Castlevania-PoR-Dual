@@ -1,0 +1,26 @@
+package com.jack.pordual;
+
+/** JNI over SeedlessDS-Core (native/porjni.c). run() blocks on the emulation thread until quit(). */
+final class Native {
+    static { System.loadLibrary("pordual"); }
+
+    static native boolean init(String root, int apiLevel);
+    static native boolean run(String romPath, int stateSlot, long config);
+    static native void quit();
+    static native void pause(boolean paused);
+    static native void applyConfig(long bits);
+    static native void volume(int level);
+    /** keys: bit 0 up, 1 down, 2 left, 3 right, 4 A, 5 B, 6 X, 7 Y, 8 L, 9 R, 10 start, 11 select. */
+    static native void input(int keys, boolean touch, int x, int y);
+    /** extra pixels each side of the play screen (0 = off); screen 1 = the DS lower screen. */
+    static native void wide(int extra, int screen);
+    /** Border style beside one-screen rooms and full-screen pages (core styles: 1 stone, 3 gilded, 4 room mirrored). */
+    static native void border(int style);
+    /** game: play screen (up to (256+2*64)*192), other: DS upper screen 256*192, info[0] = game width. */
+    static native int frame(int[] game, int[] other, int[] info);
+    static native byte[] ram(int addr, int len);
+    static native void stateSave(int slot);
+    static native void stateLoad(int slot);
+    static native boolean stateBusy();
+    static native boolean stateShot(int slot, int[] out);
+}

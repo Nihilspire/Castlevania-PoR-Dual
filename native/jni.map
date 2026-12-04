@@ -1,0 +1,1 @@
+{ global: Java_com_jack_pordual_*; local: *; };

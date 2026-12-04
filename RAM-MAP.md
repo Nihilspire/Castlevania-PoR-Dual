@@ -1,0 +1,87 @@
+# Portrait of Ruin (USA, ACBE) RAM map: what this app reads
+
+Fuller references: `..\research\por-rom-format.md` (DSVEdit's formats and RAM map, with citations) and
+`..\research\por-research-notes.md` (mastery, quests, drops). `..\Ram addresses.txt` is the
+RetroAchievements notes for the **EU** release: its addresses are +0x3520 from these.
+
+"Seen" = read in the desktop driver this session, from the user's 1000% save (Master's Keep) and a
+new game (Entrance), and checked against what the game shows or the ROM's own tables.
+
+| Address | Size | What | How established |
+|---|---|---|---|
+| 0x020F6284 | u8 | Game state: 0x02 in play, 0x05 title, 0x07 pause, 0x08 a shop, 0x09 the quest menu, 0x0B logos, 0x0C credits, 0x12 file menus; +1 a sub-state (credits: 1, 2, 3) | DSVEdit RAM map (`research\por-rom-format.md`); seen 0x12 at the file menu, 0x02 in play. The shop view (0.14) keys on 0x08. 0.16: seen through the real ending in the driver (`tests/endcard`): play, epilogue (2 in area 12), credits 0x0C, logos 0x0B, title 5. 0.20: **0x06 GAME OVER** (sub 2, 3), seen at the end of the bad ending (`tests/endcard` `mkbadending.py`): its scene in area 12 (state 2), then 6, logos, title; no credits |
+| 0x02111768 | u32 | Current room metadata pointer (arm9) | DSVEdit; seen; matched to the ROM's room lists to name the place (Master's Keep, Entrance) |
+| 0x02111785 | u8 | Current area (0 = castle; 12 = the endings: the epilogue after Dracula, and the bad ending's scene) | DSVEdit; seen 0 in both. 0.16: 12 from the epilogue through the credits to the title. 0.20: 12 in the bad ending too, from its scene through GAME OVER to the title |
+| 0x02111BF8 | 0xC0 | Owned items: a 4-bit count per item, low nibble first, **a block per kind**: consumables (96) 0x02111BF8, weapons (73) 0x02111C2C, body (58) 0x02111C54, head (38) 0x02111C74, legs (29) 0x02111C88, accessories (42) 0x02111C98; each by its index in its own table | 0.18: the game's own count read (ov0 0x021E45A4, given global id + 1: 0x021E4860 the kind, 0x021E47E0 the index) reads these bases; the padding after the consumables and the weapons is 0 in both saves; TALK's accessory check (0x129) came out as the game's in `tests/talk`. **0.14-0.17 read one run by global id**: right for consumables only (the 0.14 check was the USE ITEM page: Potion 9, High Potion 9, ...); equipment was 8+ places off. Unused "---" entries can show a count |
+| 0x02111BB0 / B4 | u32 x2 | Story flags (DSVEdit "event flags"): bit n is event n, the var_a of a room's event object. TALK reads 0x02111BB0 & 0x40000000 and 0x02111BB4 & 0x08 / 0x10 / 0x20. **0x02111BB0, the sisters (0.20):** bits 14 and 16 the scenes in their room 0:11:1 (before the fight; after it on the good path, they're freed); **bit 15 the bad ending's scene**, set on the frame the area becomes 12 until GAME OVER (clear through the good ending's epilogue: 0xC03F7FFE; THE END card tells the endings apart by it since 0.22); **bit 31 picks the path** after their fight: set, freed (object 0xA4, event 16), clear, the bad ending (0xA3, event 15) | 0.18: arm9 0x02038D20; the 1000% save holds 0xC00F7FFE / 0x000000F8. 0.20: 0xA3's and 0xA4's create code (overlay as loaded, 0x022E91F4 / 0x022E8DB4; the special-object create table 0x0221D908, an entry per subtype) tests G + 0x1B940 & 0x80000000 (G = [0x020CA580] = 0x020F6270); the bad ending played in the driver with bit 31 cleared, the good path with it set, Sanctuary owned or not (`tests/endcard`). At GAME OVER the game put the word back to its value before the fight, plus bit 22. What sets bit 31 in a new game not found |
+| 0x02111BF0 | u32 | More flags; TALK reads & 2 | 0.18: arm9 0x02038D20 (G + 0x1B980) |
+| 0x02111ED4 + i | u8 x52 | TALK's talk 0x714 + i: bit 0 unlocked, bit 1 heard (G + 0x1BC64) | 0.18: arm9 0x02033638 reads, 0x020336A4 sets heard, 0x0203377C / 0x02033710 unlock / lock; seen in the driver, the game writing them as `tests/talk` predicts. All 0 in the user's saves (TALK never used) |
+| 0x02122BE6 | u16 | The talk the room or fight sets for TALK (G + 0x2C976), 0 for none; TALK plays it before any other (outside 0x714-0x747: 0x71B) | 0.18: written by boss and room overlays; seen 0x716 in a new game's Entrance; poked 0x72D, TALK played 0x72D |
+| 0x02111A6C | 0x38 | Owned skills: a 4-bit count per skill index 0-107 (the skill table's order), 8 to a 32-bit word, low nibble first; non-zero = owned | 0.7: overlay 0 `0x02215B2C` sets, `0x02215B88` reads, `0x02214F34` adds clamping 0-9; arm9 `0x02048810` gives a skill (a sub-weapon not owned gets 1). Seen: all 23 masterable sub-weapons owned at 1000%, none at new game (skill 92 owned there) |
+| 0x02111AAC | 0x24 | Bestiary "killed at least once" bits | DSVEdit (read, not shown yet) |
+| 0x02111CB8 + 2i | u16 | Sub-weapon i's SP: `& 0x1FFF` SP, `& 0x8000` mastered | DSVEdit; seen: all 23 mastered at 1000%, 0 at new game |
+| 0x02111D76 + 2i | u16 | Kills of enemy i | DSVEdit; seen (Zombie 189, Bat 80 at 1000%) |
+| 0x02111EAC + i | u8 | Quest i: 01 offered, 02 accepted, 04 ready, 08 done | DSVEdit; seen all 37 done at 1000% |
+| 0x0211217C | u16 x7 | Jonathan's equipment: weapon, sub-weapon, body, head, legs, accessory 1, 2 (local indexes, 0 none) | DSVEdit; seen sub-weapon 0x0C (Cross) at 1000%, all 0 but weapon and body at new game |
+| 0x02111FE0 | u16 | Jonathan's LCK with gear | Action Replay codes (research notes); seen 78 at 1000%, 3 at new game |
+| 0x02112030 | u16 | Charlotte's LCK with gear | Derived offset; seen 86 at 1000% |
+| 0x020FCAB0 / B4 | s32 20.12 | Player 1 X / Y | DSVEdit; seen moving with the pad |
+| 0x0211216C / 6E | u16 | HP / max HP (shared by both players) | 0.15 DEV: GOD holds the first at the second in play; the driver's `where` prints both |
+| 0x02111F98 | u32 | The controlled player's entity (else player 1 at 0x020FCA80); entity +0x30 / +0x34 X / Y (20.12), +0x3C / +0x40 velocity | 0.15 DEV: `hold` writes these each frame; the scan's camera followed it in every room |
+| 0x020CA580 | u32 | The game object G (0x020F6270); G+0x1C..0x1F transition bytes, G+0x1B000+0x7C2 / 7C3 sector / room and +0x7C4 / 7C6 X / Y of the next room | 0.15 DEV: the driver's `warp` writes what TeleportPlayer (0x02032D90) and TriggerRoomTransition (0x02032CF4) write (`native/drive.c`); every area reached |
+| 0x02111A32 / 33 | u8 | Current sector / room | 0.15: `where`; matched the warp's target in all 806 rooms |
+| 0x02111744 | u8 | 6 while a room transition runs | 0.15: `settle` waits for it |
+| 0x02112458 + 0x70i | 0x70 x4 | The room's layers as `DrawTiles` (0x02003314) reads them; base `[0x020F6270] + 0x1C1E8` | Disassembly and RAM dumps (0.4); seen in the Entrance (4 layers: rates 1, 1, 0.75, 0.25), the forest (768 wide, rates 1, 0.5), the Master's Keep save room (256 x 192) |
+
+## The run's numbers (0.16, THE END card)
+
+Each was checked against the game's own pause screens from several sources:
+- the 1000% save;
+- saves 16524 and 21719 (save 18639 is an empty file);
+- a new game;
+- the 1000% save with its map bits poked to 987.00%.
+
+The ending was played through in the desktop driver (`tests/endcard/README.md`).
+
+| Address | Size | What | How established |
+|---|---|---|---|
+| 0x0211174C | u32 | Global flags: 0x80000000 an event (talk) running, 0x2 a boss fight, 0x08000000 not in a game | 0.16: the Throne Room talk holds 0x80000000 until the fight; seen 0x00040006 as the fight starts |
+| 0x021119DC | u32 | Bosses beaten: bits 1-16 Dullahan to Death, 17 Dracula, 18 set after True Dracula. A finished file holds 0x00F9FFFE: Dracula's bit is cleared after the credits | 0.16: 0x00FFFFFE right after the fight, reset about 13,860 frames after it (late in the epilogue, just before the credits). The card counts bits 1-16. 0.20: **bit 14 = Stella and Loretta** (cleared, the 1000% save's fight in 0:11:1 came back; `tests/endcard/badwarp.py`); put back to its value before the fight at the bad ending's GAME OVER |
+| 0x021119E0 | u32 | Play time in frames (60 a second) | 0.16: the pause screen's TIME on five saves |
+| 0x02111F51 | u8 | Mode: 0 Jonathan & Charlotte, 1 Richter, 2 the Sisters, 3 Old Axe Armor, 4 Boss Rush, 5 the shop | 0.16: 0 on the saves checked; the other values are from DSVEdit's names, not seen |
+| 0x02111F55 | u8 | Difficulty: 1 hard | 0.16: 1 on the 1000% save (a hard-mode file) |
+| 0x02112168 | u8 | Level, shared by the pair (the pause screen's LV); 0x021121D4 reads 0 | 0.16: five saves |
+| 0x021121C0 / C4 | u32 | EXP / gold | 0.16: five saves |
+| 0x02111794 .. 0x0211196D | 2 bits a tile | Explored map tiles, a list per map: Castle 0x02111794, Haze 0x021118AC, 13th Street 0x021118D6, Sandy Grave 0x021118F8, Forgotten City 0x02111922, Nation of Fools 0x02111812, Burnt Paradise 0x02111844, Forest of Doom 0x0211186C, Dark Academy 0x02111890, Nest of Evil 0x0211194E; a tile counts with either bit set | MapGetPercentExplored (arm9 `0x02032DF0`) |
+
+MAP RATE is the game's own formula (MapGetPercentExplored, arm9 `0x02032DF0`):
+- for each map, the tiles with either bit set ×1000 ÷ that map's tile count, rounded down;
+- the tile counts are a u16 table at arm9 `0x020BF914`: 498, 161, 130, 163, 175, 193, 156, 136, 110, 124;
+- the total is the sum of the ten maps (10000 = 1000.00%).
+
+The pause screen showed 987.00% for the poked save, and the card's sum agreed.
+
+Room layer struct (used by the core for room edges, `gpu3d/wide3d.c`):
+
+| Offset | Size | What |
+|---|---|---|
+| +0x00 | u32 | Layer data pointer (0 = layer unused); its byte 0 = width in screens, byte 1 = height in screens |
+| +0x08 / +0x0C | s32 20.12 | X / Y: minus the layer's scroll (`DrawTiles` takes x / 4096 rounded toward zero) |
+| +0x10 | u32 | Z for the layer's quads (through 0x02010B64) |
+| +0x14 / +0x18 | s32 20.12 | X / Y scroll rate (0x1000 = with the camera; seen 0xC00, 0x800, 0x400) |
+| +0x38 / +0x3A | u16 | Width / height in pixels |
+| +0x54 | u32 | Polygon ID of the layer's quads (seen 14-17) |
+| +0x58 | u32 | Alpha (0x1F) |
+| +0x5C | u16 | Polygon attribute bits; `DrawTiles` ORs in 0xC2 |
+
+Polygon attribute light bits as tags (the game draws nothing lit): 2 room layers, 1 player, enemies and
+effects, 0 the HUD drawn in 3D. The play screen's OAM: priority 0 the HUD and message boxes; priority
+1 pickups lying in the room (the Change Cube: 16x16, tiles 16/18, palettes 11/13, its 9-bit x past
+255 when it's right of the screen). Seen over the forest, the Entrance and the 1000% save's Master's
+Keep walk (`tests/edges/oamall.py`).
+
+Code (overlay 0, for the DEV build's GOD and PHASE, `docs/roomscan.md`): ApplyDamageToPlayer at
+`0x0220837C` (first words `push {r4-r6,lr}; ldr r2,[pc,#0x108]`), its HP subtraction at `0x02208418`
+(`sub r2,r2,r4`). Found from DSVEdit's notes on CalcDamageToPlayer's callers.
+
+The panel uses the higher of the two LCKs for drop chances (the controlled character isn't read yet).

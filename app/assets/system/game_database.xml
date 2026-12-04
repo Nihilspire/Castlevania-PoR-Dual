@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<database>
+    <cartridge title='ACBE'>
+    <slot1>
+      <rom name='rom' size='0x04000000' crc32='0' id='45424341' title='' />
+      <save name='save' size='0x10000' type='EEPROM' />
+    </slot1>
+  </cartridge>
+  <cartridge title='ACBJ'>
+    <slot1>
+      <rom name='rom' size='0x04000000' crc32='0' id='4a424341' title='' />
+      <save name='save' size='0x10000' type='EEPROM' />
+    </slot1>
+  </cartridge>
+  <cartridge title='ACBP'>
+    <slot1>
+      <rom name='rom' size='0x04000000' crc32='0' id='50424341' title='' />
+      <save name='save' size='0x10000' type='EEPROM' />
+    </slot1>
+  </cartridge>
+</database>

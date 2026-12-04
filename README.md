@@ -1,0 +1,123 @@
+# Portrait of Ruin Dual 0.22 - Initial Release
+
+*Castlevania: Portrait of Ruin* (Nintendo DS, USA) companion application: A guide panel slides out over the screen with information taken from the running game's RAM addresses. It shows what the game keeps to itself or allows for easier access to the information:
+Sub-weapon mastery, what each of Wind's quests needs and where to find it, and every enemy's drops with your real chance of getting them, a dialogue log and some more improvements (Like widescreen support).
+
+
+## Ai Assisted?
+- Feel free to skip if you feel strongly about the topic. Initial RAM mapping and code was done with assistance of Claude's `Opus 5.5` model. Code is open source so feel free to human it up if you want to.
+
+An unofficial fan project for Android. You need your own copy of the game: nothing from the game comes with the app.
+
+## What it does
+- **Widescreen:** the game draws at 16:9, with more of the room at each side instead of black bars. Enemies and items display properly in the expanded space. One-screen rooms, narrow rooms and menus get a changeable border.
+- **Five screen layouts,** Original, Swapped, Wide Rendering, Wide Rendering Single screen and Dominus
+- **MASTERY:** each sub-weapon you own, its SP against what mastering it takes, and the enemy in the current area worth the most
+  SP.
+- **QUESTS:** all 37 of Wind's quests with their status, what each one needs, how many you hold, which enemies drop
+  it, where they live and your chance at your current LCK.
+- **DROPS:** every kind of enemy in the area you're in, as a card like the game's own enemy page: picture, HP, EXP,
+  SP, weaknesses, and both drops with the chance at your LCK. The cards turn over when you enter a new area and only display enemies in the current area.
+- **TALK:** what the pause menu's TALK would say right now, line by line, with each speaker's portrait. Allows you to see the current room's dialogue without menuing.
+- **Important Item Check:** A panel opens on your items and warns you before you sell one a quest needs, or one you can only
+  get once.
+- **THE END:** When the credits roll, a card with your run in numbers (time, map rate, quests, bosses, mastery, kills,
+  level) appears that you can sign with a finger and keep.
+- **Save states:** Four slots, each with a picture, plus a quick save and CONTINUE.
+
+
+## What you need
+- **Android 8.0 or newer**, 64-bit (arm64-v8a).
+- **Two screens** for the two-screen layouts. Playtested with the Retroid Pocket Duo and Microsoft Surface Duo. On one-screen devices, use DOMINUS or WIDE
+  SINGLE SCREEN (see Screens).
+- **Your own *Castlevania: Portrait of Ruin* (USA) game file:** a plain `.nds` file, not zipped, 64 MB.
+  SHA-1 `382602e3615b2282eead584014125e71b5b0f033`. The app checks the file when you pick it. Other regions aren't
+  accepted. A different dump of the USA game is accepted with a warning that some panel numbers may be off.
+
+## Install
+1. Download `Portrait.of.Ruin.Dual.0.22.apk` from the Assets of
+   [the latest release](https://github.com/Nihilspire/Castlevania-PoR-Dual/releases/latest).
+2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
+   browser or file manager).
+3. Start **Portrait of Ruin Dual** and choose **PICK ROM**, then pick your game file. The app keeps its own copy
+   (64 MB), so the file can stay where it is.
+4. Choose **START GAME**.
+
+**Updating:** install the new APK over the old one.
+**Uninstalling deletes your saves and save states.** They can't be exported yet, and Android's backup doesn't
+include them.
+
+## Screens
+SETTINGS > SCREENS. WIDE is the default.
+
+| SCREENS | Main screen | Second screen |
+|---|---|---|
+| **ORIGINAL** | The map on upper screen and game on lower, with the panel slide out button | The game, 4:3, as on the DS (this game is played on the DS's lower screen) |
+| **SWAPPED** | The game, 4:3 | The map on lower screen and game on upper, with the panel slide out button |
+| **WIDE** | The game at 16:9, puts game screen on top one | The map and status, with the panel |
+| **DOMINUS** | All on one screen: the game on the left at 4:3, the panel always open at the top right, the map below it | Formatted like the Castlevania Dominus Collection |
+| **WIDE SINGLE SCREEN** | All on one screen: the game at 16:9; L2 slides the panel in from the right | R2 swaps the current displayed screen|
+
+**R2 swaps the screens** while you play: ORIGINAL and SWAPPED turn into each other; WIDE puts the game on the second
+screen and the map on the main one; DOMINUS puts the map large on the left; WIDE SINGLE SCREEN shows the map in the
+game's place. Press R2 again to go back.
+
+## Controls
+| Button | Does |
+|---|---|
+| D-pad, left stick | D-pad |
+| A, B, X, Y, L1, R1, Start, Select | The DS buttons of the same names |
+| L2 | Slide the panel in or out (in DOMINUS it's always out) |
+| R2 | Swap the screens |
+| L3 / R3 | Quick save / quick load |
+| Back, Mode | Pause menu (Back closes the panel first if it's out) |
+
+Touches on the game picture go to the DS touch screen, wherever the picture is. Buttons can be mapped in SETTINGS >
+CONTROLLER BUTTONS (see Settings).
+
+## The panel
+Open it with L2 or the tab on the edge of the map screen. Close it with another tap, Back button or L2. Tap a tab on the top of the panel to
+switch: **MASTERY**, **QUESTS**, **DROPS**, **TALK** (described above). Tap an enemy card in DROPS for its
+description, and a quest in QUESTS for its details. After you've seen an ending, a **THE END** tab brings the card
+back. Signed cards are kept on the device (up to 30).
+
+## Settings
+- **SCREENS:** ORIGINAL, SWAPPED, WIDE, DOMINUS, WIDE SINGLE SCREEN. Default WIDE.
+- **BORDERS** (WIDE and WIDE SINGLE SCREEN): GILDED FRAME, STONE or ROOM MIRRORED, for rooms one screen wide and for
+  menus. Default GILDED FRAME.
+- **SMOOTH PICTURE:** ON or OFF. Default OFF.
+- **CONTROLLER BUTTONS:** every DS button plus PAUSE MENU, LINK PANEL, SWAP SCREENS, QUICK SAVE and QUICK LOAD. Pick
+  one, then press its new button; a button already in use swaps with it. BACK always opens the menu and cancels a
+  change. BACK TO DEFAULTS puts the table above back.
+
+## Saves
+- **The game's own save** (at the save statues) is kept in the app.
+- **CONTINUE** starts where you left off: the app saves your place when it goes to the background.
+- **SAVE STATES:** four slots, each with a picture and the date. Press SAVE or LOAD, then again to confirm.
+- **Quick save and load** (L3 / R3) use a separate slot.
+- Pause menu: RESUME, LINK PANEL (not in DOMINUS, where the panel is always open), SAVE STATES, SETTINGS, QUIT TO
+  TITLE.
+
+
+## Known issues
+- No wireless: the DS's local wireless features are left out of this build. Low importance.
+- WIDE, at a few room ends: the first room of an area, entered at its very end, can show a thin black strip at the
+  side until the view moves. One Forest of Doom room's scenery doesn't quite line up at its end.
+- The panel is made for the main game with Jonathan and Charlotte. The Richter, Sisters and Old Axe Armor modes
+  haven't been checked.
+
+## Source and licence
+Portrait of Ruin Dual is free software under the GNU General Public License, version 3 or later (`LICENSE`). The
+source for this version is this repository, and `Portrait.of.Ruin.Dual.0.22.source.zip` beside the APK.
+`DEVELOPMENT.md` says how to build it.
+
+## Credits
+- **Emulation:** SeedlessDS by SapphireRhodonite (GPL-3.0-or-later,
+  https://github.com/SapphireRhodonite/SeedlessDS). Its core, SeedlessDS-Core, is reconstructed from DraStic
+  r2.6.0.4a, whose original authors include Exophase; it isn't an official DraStic release.
+- **Within the core:** replacement BIOS files (BSD-2-Clause), game database entries from melonDS (GPL-3.0-or-later),
+  Lua 5.3 (MIT).
+- **Game data formats** from LagoLunatic's DSVEdit (https://github.com/LagoLunatic/DSVEdit) and its RAM map.
+- **Quest hints** from the Castlevania Wiki and the GameFAQs guides by Nyst and Crypt.
+
+*Castlevania* is a trademark of Konami. This project isn't affiliated with or endorsed by Konami or Nintendo.
