@@ -7,6 +7,11 @@ pause menu has LINK PANEL except in DOMINUS (the panel is always shown there). 0
 BUTTONS: the functions in order with their keys, pad moves over two columns, a pick asks the app (Host.rebind)
 and the row waits, onRebind shows the new keys or NOT CHANGED, a pad move or show() stops a wait, BACK TO
 DEFAULTS, back to SETTINGS on its row; the page fits and nothing meets or is cut off at four window sizes.
+0.23: FAST FORWARD (NONE at first) and a third column, COMBOS: the COMBO KEY and the three combos as "L3 & L1",
+pad moves into and out of it, a combo row's wait message, a refused key (onRebind(-2)), a new COMBO KEY shown on
+every combo; the layout while a combo waits at five sizes (the Konkr's 960x640 too). 0.24: REWIND, a fourth
+combo (L3 & X) and a function with no key at first (19 functions: 10 and 9 in the first two columns), and
+SETTINGS > REWIND: ON / OFF.
 Fails on any page error.
   python3 tests/menutest.py"""
 import json, os, sys
@@ -16,12 +21,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MENU = 'file://' + os.path.join(ROOT, 'app', 'assets', 'menu', 'index.html')
 
 STUB = """
-window.__prefs = {screenMode: 2, borderMode: 0, smooth: false, swap: false};
+window.__prefs = {screenMode: 2, borderMode: 0, smooth: false, swap: false, rewind: true};
 window.__started = false;
 window.Host = {
   info: function(){ var p = window.__prefs, m = p.screenMode;
         return JSON.stringify({version: '0.11', rom: true, started: window.__started,
-        canContinue: false, slots: [], screenMode: m, borderMode: p.borderMode, smooth: p.smooth, second: true,
+        canContinue: false, slots: [], screenMode: m, borderMode: p.borderMode, smooth: p.smooth, rewind: p.rewind, second: true,
         dominus: m === 3, wideSingle: m === 4, swap: (m === 2 || m === 3 || m === 4) && p.swap}); },
   setInt: function(k, v){ window.__prefs[k] = v; if (k === 'screenMode') window.__prefs.swap = false; },
   set: function(k, v){ window.__prefs[k] = v; },
@@ -37,17 +42,22 @@ window.__calls = [];
 window.__defaults = [['UP', ['D-PAD UP']], ['DOWN', ['D-PAD DOWN']], ['LEFT', ['D-PAD LEFT']], ['RIGHT', ['D-PAD RIGHT']],
   ['A', ['A']], ['B', ['B']], ['X', ['X']], ['Y', ['Y']], ['L', ['L1']], ['R', ['R1']], ['START', ['START', 'ENTER']],
   ['SELECT', ['SELECT']], ['PAUSE MENU', ['MODE', 'ESC']], ['LINK PANEL', ['L2']], ['SWAP SCREENS', ['R2']],
-  ['QUICK SAVE', ['L3']], ['QUICK LOAD', ['R3']]].map(function(r){ return {name: r[0], keys: r[1]}; });
+  ['QUICK SAVE', ['L3']], ['QUICK LOAD', ['R3']], ['FAST FORWARD', []], ['REWIND', []]].map(function(r){ return {name: r[0], keys: r[1]}; })
+  // 0.23: the COMBOS column, as Keymap.describe gives it
+  .concat([{name: 'COMBO KEY', head: 'COMBOS', keys: ['L3']}, {name: 'SAVE SLOT 1', keys: ['L3 & L1']},
+           {name: 'LOAD SLOT 1', keys: ['L3 & L2']}, {name: 'FAST FORWARD', keys: ['L3 & R1']},
+           {name: 'REWIND', keys: ['L3 & X']}]);
 window.__binds = JSON.parse(JSON.stringify(window.__defaults));
 """
 
 NAMES = ['UP', 'DOWN', 'LEFT', 'RIGHT', 'A', 'B', 'X', 'Y', 'L', 'R', 'START', 'SELECT',
-         'PAUSE MENU', 'LINK PANEL', 'SWAP SCREENS', 'QUICK SAVE', 'QUICK LOAD']
+         'PAUSE MENU', 'LINK PANEL', 'SWAP SCREENS', 'QUICK SAVE', 'QUICK LOAD', 'FAST FORWARD', 'REWIND',
+         'COMBO KEY', 'SAVE SLOT 1', 'LOAD SLOT 1', 'FAST FORWARD', 'REWIND']
 
 # every row and the message inside the window, no two boxes meeting, no text cut off in its box
 LAYOUT = """() => {
   const W = innerWidth, H = innerHeight, bad = [];
-  const els = [...document.querySelectorAll('.bd, .it, #msg, h1, h2')];
+  const els = [...document.querySelectorAll('.bd, .bh, .it, #msg, h1, h2')];
   const r = els.map(e => e.getBoundingClientRect());
   els.forEach((e, i) => {
     const b = r[i];
@@ -115,6 +125,21 @@ with sync_playwright() as p:
         pause[mode] = rows(page)
         print('pause (screenMode %d):' % mode, pause[mode])
 
+    # REWIND (0.24): SETTINGS > REWIND: ON / OFF, the pref the app reads
+    rw = {}
+    page.evaluate("window.__prefs.screenMode = 2; window.__prefs.rewind = true; window.__started = false; show(false)")
+    to_settings(page)
+    rw['rows'] = rows(page)
+    k = [i for i, r in enumerate(rw['rows']) if r.startswith('REWIND')]
+    if k:
+        for _ in range(k[0]):
+            page.evaluate("pad('down')")
+        page.evaluate("pad('ok')")
+        rw['off'] = (rows(page)[k[0]], page.evaluate("window.__prefs.rewind"))
+        page.evaluate("pad('ok')")
+        rw['on'] = (rows(page)[k[0]], page.evaluate("window.__prefs.rewind"))
+    print('rewind:', rw)
+
     # CONTROLLER BUTTONS (0.21), from the launcher's SETTINGS
     cb = {}
     page.evaluate("window.__prefs.screenMode = 2; window.__started = false; window.__calls = []; show(false)")
@@ -129,13 +154,44 @@ with sync_playwright() as p:
     cb['rows'] = bd_rows(page)
     cb['extra'] = rows(page)
     print('buttons:', [(r[0], r[1]) for r in cb['rows']], cb['extra'])
-    # pad: 17 rows, 9 in the first column (UP..L), 8 in the second (R..QUICK LOAD); right jumps a column,
-    # left comes back, down runs on from the first column's foot into the second's head
+    # pad: 19 functions (0.24), 10 in the first column (UP..R), 9 in the second (START..REWIND), then the
+    # COMBOS column (COMBO KEY and the four); right jumps a column, left comes back, down runs on from a
+    # column's foot into the next one's head
     page.evaluate("pad('right')"); cb['right'] = sel_text(page)
     page.evaluate("pad('left')"); cb['left'] = sel_text(page)
-    for _ in range(9):
+    for _ in range(10):
         page.evaluate("pad('down')")
-    cb['down9'] = sel_text(page)
+    cb['down10'] = sel_text(page)                                               # START, the second column's head
+    page.evaluate("pad('right')"); cb['right_combo'] = sel_text(page)            # START -> COMBO KEY
+    page.evaluate("pad('right')"); cb['right_end'] = sel_text(page)              # nothing past COMBOS
+    page.evaluate("pad('left')"); cb['left_combo'] = sel_text(page)              # back to START
+    for _ in range(8):
+        page.evaluate("pad('down')")
+    cb['rw_row'] = sel_text(page)                                                # REWIND (row 18)
+    page.evaluate("pad('right')"); cb['rw_right'] = sel_text(page)               # the last combo (row 23)
+    cb['rw_right_sel'] = page.evaluate("[...document.querySelectorAll('.bd')].findIndex(e => e.classList.contains('sel'))")
+    cb['combo_idle_msg'] = page.evaluate("document.getElementById('msg').textContent")
+    page.evaluate("pad('down')"); cb['after_combos'] = sel_text(page)           # BACK TO DEFAULTS
+    page.evaluate("pad('up'); pad('up'); pad('up'); pad('up')")                 # SAVE SLOT 1 (row 20)
+    cb['combo_picked'] = sel_text(page)
+    page.evaluate("window.__calls = []; pad('ok')")
+    cb['combo_calls'] = page.evaluate("window.__calls.slice()")
+    cb['combo_wait_msg'] = page.evaluate("document.getElementById('msg').textContent")
+    cb['combo_layout'] = {}
+    for w, h in ((1920, 1080), (960, 540), (1024, 768), (640, 480), (960, 640)):
+        page.set_viewport_size({'width': w, 'height': h})
+        cb['combo_layout']['%dx%d' % (w, h)] = page.evaluate(LAYOUT)
+    page.set_viewport_size({'width': 960, 'height': 540})
+    page.evaluate("onRebind(-2)")
+    cb['refused_msg'] = page.evaluate("document.getElementById('msg').textContent")
+    page.evaluate("window.__binds[19].keys = ['SELECT']; window.__binds[20].keys = ['SELECT & L1']; onRebind(19)")
+    cb['combo_key_msg'] = page.evaluate("document.getElementById('msg').textContent")
+    cb['combo_rows_after'] = [(r[0], r[1]) for r in bd_rows(page)[19:21]]
+    cb['heading'] = page.evaluate("[...document.querySelectorAll('.bh')].map(e => e.textContent)")
+    page.evaluate("window.__binds = JSON.parse(JSON.stringify(window.__defaults)); window.__calls = []; " +
+                  "while (document.querySelector('.bd.sel span') && document.querySelector('.bd.sel span').textContent !== 'UP' " +
+                  "|| !document.querySelector('.bd.sel')) pad('down')")
+    page.evaluate("onRebind(-1)")
     # pick A (row 4): the app is asked, the row waits
     page.evaluate("pad('left'); pad('down'); pad('down'); pad('down'); pad('down')")
     cb['picked'] = sel_text(page)
@@ -216,9 +272,31 @@ need(cb['before_back'], 'CONTROLLER BUTTONS just above BACK in SETTINGS: %s' % c
 need([r[0] for r in cb['rows']] == NAMES, 'the functions in order: %s' % [r[0] for r in cb['rows']])
 need(cb['rows'][10][1] == 'START · ENTER' and cb['rows'][12][1] == 'MODE · ESC', 'keys shown: %s' % cb['rows'][10:13])
 need(cb['extra'] == ['BACK TO DEFAULTS', 'BACK'], 'the two buttons under the list: %s' % cb['extra'])
-need(cb['right'] == 'R', 'right from UP goes to the second column (R): %s' % cb['right'])
+need(cb['right'] == 'START', 'right from UP goes to the second column (START): %s' % cb['right'])
 need(cb['left'] == 'UP', 'left comes back to UP: %s' % cb['left'])
-need(cb['down9'] == 'R', 'down 9 from UP is R: %s' % cb['down9'])
+need(cb['down10'] == 'START', 'down 10 from UP is START: %s' % cb['down10'])
+need(cb['right_combo'] == 'COMBO KEY' and cb['right_end'] == 'COMBO KEY' and cb['left_combo'] == 'START',
+     'right from START to COMBO KEY, no further, back to START: %s %s %s' % (cb['right_combo'], cb['right_end'], cb['left_combo']))
+need(cb['rw_row'] == 'REWIND' and cb['rw_right'] == 'REWIND' and cb['rw_right_sel'] == 23,
+     'REWIND (18), right to the REWIND combo (23): %s %s %s' % (cb['rw_row'], cb['rw_right'], cb['rw_right_sel']))
+need(cb['rows'][17][1] == 'NONE' and cb['rows'][18][1] == 'NONE', 'FAST FORWARD and REWIND show NONE: %s' % (cb['rows'][17:19],))
+need([(r[0], r[1]) for r in cb['rows'][19:]] == [('COMBO KEY', 'L3'), ('SAVE SLOT 1', 'L3 & L1'), ('LOAD SLOT 1', 'L3 & L2'),
+                                               ('FAST FORWARD', 'L3 & R1'), ('REWIND', 'L3 & X')], 'the combo rows: %s' % cb['rows'][19:])
+need('REWIND: ON' in rw['rows'] and rw['rows'].index('REWIND: ON') < rw['rows'].index('CONTROLLER BUTTONS'),
+     'SETTINGS has REWIND: ON above CONTROLLER BUTTONS: %s' % rw['rows'])
+need(rw.get('off') == ('REWIND: OFF', False) and rw.get('on') == ('REWIND: ON', True),
+     'REWIND turns off and on, the pref written: %s %s' % (rw.get('off'), rw.get('on')))
+need(cb['heading'] == ['COMBOS'], 'the COMBOS heading: %s' % cb['heading'])
+need('HOLD THE COMBO KEY' in cb['combo_idle_msg'], 'the message on a combo row: %s' % cb['combo_idle_msg'])
+need(cb['after_combos'] == 'BACK TO DEFAULTS', 'down from the last combo: %s' % cb['after_combos'])
+need(cb['combo_picked'] == 'SAVE SLOT 1' and cb['combo_calls'] == ['rebind 20'], 'a combo row asks for row 20: %s %s'
+     % (cb['combo_picked'], cb['combo_calls']))
+need(cb['combo_wait_msg'] == 'PRESS THE BUTTON TO USE WITH L3 FOR SAVE SLOT 1 · BACK CANCELS', 'the combo wait message: %s' % cb['combo_wait_msg'])
+for size, bad in cb['combo_layout'].items():
+    need(not bad, 'layout waiting on a combo at %s: %s' % (size, bad[:6]))
+need(cb['refused_msg'] == 'NOT CHANGED: THAT IS THE COMBO KEY', 'a refused combo key: %s' % cb['refused_msg'])
+need(cb['combo_key_msg'] == 'COMBO KEY: SELECT' and cb['combo_rows_after'] == [('COMBO KEY', 'SELECT'), ('SAVE SLOT 1', 'SELECT & L1')],
+     'a new COMBO KEY shown: %s %s' % (cb['combo_key_msg'], cb['combo_rows_after']))
 need(cb['picked'] == 'A', 'A picked: %s' % cb['picked'])
 need(cb['calls_ok'] == ['rebind 4'], 'ok asks the app for row 4: %s' % cb['calls_ok'])
 need(cb['waiting'][1] == 'PRESS A BUTTON' and 'wait' in cb['waiting'][2], 'the row waits: %s' % cb['waiting'])

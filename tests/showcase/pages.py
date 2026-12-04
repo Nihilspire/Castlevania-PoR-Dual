@@ -5,7 +5,7 @@ import base64, io, json, os
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-P = '/mnt/c/Users/Jackson/Desktop/Claude/DUAL LINK Projects/NDS/Portrait of Ruin/por-dual'
+P = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))   # por-dual
 OUT = os.path.expanduser('~/por-work/show/pages')
 CAP = os.path.expanduser('~/por-work/show/cap')
 os.makedirs(OUT, exist_ok=True)

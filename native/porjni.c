@@ -80,6 +80,7 @@ JNIEXPORT jboolean JNICALL J(run)(JNIEnv *env, jclass c, jstring rom, jint slot,
     o.config_bits = (uint64_t)config;
     o.state_slot = slot;
     ran = 1;
+    { extern void por_rewind_release(void); por_rewind_release(); }   /* nothing of the last game's REWIND */
     set_live(1);
     int ok = nds_load_rom(N, &o);
     set_live(0);
@@ -105,6 +106,35 @@ JNIEXPORT void JNICALL J(applyConfig)(JNIEnv *env, jclass c, jlong bits)
 {
     (void)env; (void)c;
     if (N) nds_apply_config(N, (uint64_t)bits);
+}
+
+/* REWIND (0.24, core/rewind.c): the setting (a state every `every` frames, the history's budget in MB), the
+ * key or combo held, and its numbers (12: states held, KB, a state's bytes, the last take's us, the mean us, the
+ * mean step's bytes, the budget, on, the last step: 1 back, 0 at the oldest, -1 nothing kept; rewinding, steps,
+ * takes). The core acts on them at its next frame boundary. */
+extern void por_rewind_set(int on, int every, int mb);
+extern void por_rewind_hold(int held);
+extern void por_rewind_info(int *o);
+
+JNIEXPORT void JNICALL J(rewind)(JNIEnv *env, jclass c, jboolean on, jint every, jint mb)
+{
+    (void)env; (void)c;
+    por_rewind_set(on ? 1 : 0, every, mb);
+}
+
+JNIEXPORT void JNICALL J(rewindHold)(JNIEnv *env, jclass c, jboolean held)
+{
+    (void)env; (void)c;
+    por_rewind_hold(held ? 1 : 0);
+}
+
+JNIEXPORT void JNICALL J(rewindInfo)(JNIEnv *env, jclass c, jintArray out)
+{
+    (void)c;
+    int o[12];
+    por_rewind_info(o);
+    jsize n = (*env)->GetArrayLength(env, out);
+    (*env)->SetIntArrayRegion(env, out, 0, n < 12 ? n : 12, (const jint *)o);
 }
 
 JNIEXPORT void JNICALL J(volume)(JNIEnv *env, jclass c, jint v)

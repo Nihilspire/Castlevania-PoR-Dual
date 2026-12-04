@@ -9,4 +9,4 @@ ROOT=~/por-work/save35480 bash run.sh px17_st2.txt -E POR_WIDE_PERSPK=1 > ~/por-
 grep -E '^persp' ~/por-work/px/px17_st2.log | head
 python3 refcheck.py ~/por-work/px/st2 30 15 29 2>/dev/null
 cd ~/por-work/px/st2
-python3 ~/por-work/show/up2.py /mnt/c/Users/Jackson/AppData/Local/Temp/claude/c0cd8efdba9e3a3b/084b24cf-bb46-4f88-b212-50518281f83f/scratchpad/st2.png f15.ppm f30.ppm
+python3 ~/por-work/show/up2.py ${SCRATCH:-/tmp}/st2.png f15.ppm f30.ppm

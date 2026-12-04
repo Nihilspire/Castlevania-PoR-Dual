@@ -2,7 +2,7 @@
 # 0.18: the panel's text check (tests/linktest.py --textcheck=1) on the TALK tab with talk.sh's dumps (a new talk with
 # eleven heard below it, the room's own talk, all heard so one at random), at the four panel sizes, with THE END's
 # tab in the row too (five tabs: the narrowest plates): no two texts meeting, none past the edge.
-P="/mnt/c/Users/Jackson/Desktop/Claude/DUAL LINK Projects/NDS/Portrait of Ruin/por-dual"
+P=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$P"
 O=${POR_WORK:-$HOME/por-work}/talk
 fail=0

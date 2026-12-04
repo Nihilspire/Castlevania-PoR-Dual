@@ -1,7 +1,7 @@
 #!/bin/bash
 # After the compose fix: Jonathan and the forest's top strip against their palettes again; the old
 # behaviour with POR_3D_RGB_AS_IS for comparison.
-S=/mnt/c/Users/Jackson/AppData/Local/Temp/claude/c0cd8efdba9e3a3b/084b24cf-bb46-4f88-b212-50518281f83f/scratchpad
+S=${SCRATCH:-/tmp}
 cd ~/.cache/por-dual-build && make -f native/Makefile TARGET=host host -j8 > ~/por-work/show/tint-build.log 2>&1 || { grep -E 'error' ~/por-work/show/tint-build.log | head; exit 1; }
 cat > ~/por-work/edge/tint9.txt <<EOF
 wide 43

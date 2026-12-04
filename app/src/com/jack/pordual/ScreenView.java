@@ -28,12 +28,38 @@ final class ScreenView extends View {
      *  picture column x is DS screen column x - extra + shift. */
     int shift;
     boolean smooth;
+    /** A short message over the top of the picture for 1.5 s (0.23: the combos, quick save and load, fast forward). */
+    private volatile String osd = "";
+    private volatile long osdUntil;
+    private final Paint osdText = new Paint(Paint.ANTI_ALIAS_FLAG), osdBox = new Paint();
 
     ScreenView(Context c) {
         super(c);
         setBackgroundColor(0xFF000000);
         paint.setFilterBitmap(false);
         setDefaultFocusHighlightEnabled(false);
+        osdText.setColor(0xFFE8C15A);              // the launcher's gold
+        osdText.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        osdText.setLetterSpacing(0.08f);
+        osdBox.setColor(0xC00A0920);               // the launcher's night blue
+    }
+
+    void showOsd(String text) {
+        osd = text;
+        osdUntil = android.os.SystemClock.uptimeMillis() + 1500;
+        postInvalidate();
+        postInvalidateDelayed(1550);               // gone even while no frame comes (paused)
+    }
+
+    private void drawOsd(Canvas c) {
+        String t = osd;
+        if (t.isEmpty() || android.os.SystemClock.uptimeMillis() >= osdUntil || dst.height() <= 0) return;
+        float px = dst.height() / 192f;            // one DS pixel
+        osdText.setTextSize(11 * px);
+        float tw = osdText.measureText(t), pad = 6 * px;
+        float cx = (dst.left + dst.right) / 2f, top = dst.top + 36 * px;
+        c.drawRect(cx - tw / 2f - pad, top, cx + tw / 2f + pad, top + 19 * px, osdBox);
+        c.drawText(t, cx - tw / 2f, top + 14 * px, osdText);
     }
 
     /** Copies w*192 RGBA pixels (0xAABBGGRR) in. UI thread. */
@@ -61,6 +87,7 @@ final class ScreenView extends View {
         place();
         paint.setFilterBitmap(smooth);
         c.drawBitmap(bmp, src, dst, paint);
+        drawOsd(c);
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {

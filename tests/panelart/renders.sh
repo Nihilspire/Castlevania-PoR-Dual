@@ -1,8 +1,8 @@
 #!/bin/bash
 # 0.7's panel pages into Renders/link-0.7: the 1000% save (two columns, the Duo's lower display),
 # a new game, ORIGINAL mode's one-column panel on the top display, a card turning over, the pull tab.
-P="/mnt/c/Users/Jackson/Desktop/Claude/DUAL LINK Projects/NDS/Portrait of Ruin/por-dual"
-R="/mnt/c/Users/Jackson/Desktop/Claude/DUAL LINK Projects/NDS/Portrait of Ruin/Renders/link-0.7"
+P=$(cd "$(dirname "$0")/../.." && pwd)
+R="$P/../Renders/link-0.7"
 mkdir -p "$R"
 rm -f "$R"/*.png
 cd "$P"

@@ -9,7 +9,7 @@ always builds with `-DPOR_DEV`).
 ## Setup (once)
 
 ```bash
-ln -s "/mnt/c/Users/Jackson/Desktop/Claude/DUAL LINK Projects/NDS/Portrait of Ruin/por-dual" ~/pd   # no spaces
+ln -s "/path/to/por-dual" ~/pd   # no spaces
 bash ~/pd/tests/roomscan/setup.sh                                     # ~/por-work/scan/root from the 1000% save
 python3 ~/pd/tests/roomscan/roomlist.py ~/por-work/rom.nds ~/por-work/scan/rooms.json   # 815 rooms
 ```

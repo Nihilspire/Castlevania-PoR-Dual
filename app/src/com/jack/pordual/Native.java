@@ -19,6 +19,13 @@ final class Native {
     /** game: play screen (up to (256+2*64)*192), other: DS upper screen 256*192, info[0] = game width. */
     static native int frame(int[] game, int[] other, int[] info);
     static native byte[] ram(int addr, int len);
+    /** REWIND (0.24, core/rewind.c): on, a state every `every` frames, the history's budget in MB; held; its numbers
+     *  into out (12): states held, KB, a state's bytes, the last take's us, the mean us, the mean step's bytes, the
+     *  budget, on, the last step (1 back, 0 at the oldest, -1 nothing kept), rewinding, steps, takes. The core acts
+     *  on them at its next frame boundary. */
+    static native void rewind(boolean on, int every, int mb);
+    static native void rewindHold(boolean held);
+    static native void rewindInfo(int[] out);
     static native void stateSave(int slot);
     static native void stateLoad(int slot);
     static native boolean stateBusy();

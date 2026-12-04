@@ -1,7 +1,7 @@
 #!/bin/bash
 # 0.16: the panel's text check (tests/linktest.py --textcheck=1) with THE END's tab in the row (an ending seen:
 # localStorage pd.ended), at the four panel sizes, on the 1000% save's dump: no two texts meeting, every tab.
-P="/mnt/c/Users/Jackson/Desktop/Claude/DUAL LINK Projects/NDS/Portrait of Ruin/por-dual"
+P=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$P"
 D=~/por-work/dumps
 mkdir -p ~/por-work/textcheck

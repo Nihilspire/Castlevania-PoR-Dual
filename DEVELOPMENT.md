@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.22
+# Portrait of Ruin Dual 0.24
 
 *Castlevania: Portrait of Ruin* (DS, USA) as a Dual: the game you play and the DS's other screen (the
 map and status), each on its own display, with a **slide-out panel** over the map of things the game
@@ -47,17 +47,43 @@ there, at 4:3). Touches on the game picture go to the DS touch screen, wherever 
 | D-pad, left stick | D-pad |
 | A, B, X, Y, L1, R1, Start, Select | The DS buttons of the same names (SeedlessDS's default mapping) |
 | L2 | Slide the panel in or out (nothing in DOMINUS, where it's always out) |
-| R2 | Swap the screens (above). Fast forward, R2 until 0.9, has no button now |
-| L3 / R3 | Quick save / quick load (a hidden slot, not one of the four) |
+| R2 | Swap the screens (above). Fast forward, R2 until 0.9, is a toggle on L3 & R1 since 0.23 |
+| L3 / R3 | Quick save / quick load (a hidden slot, not one of the four). Since 0.23 L3 saves when let go, and only if no combo was made while it was held |
 | Back, Mode | Pause menu (Back shuts the panel first if it's out) |
 
+**Combos** (0.23, as Secret of Mana Dual's; Dual Playbook 05 "Combos"): hold the COMBO KEY (L3) and press
+
+| Combo | Does |
+|---|---|
+| L3 & L1 | Save to slot 1 (the SAVE STATES page's first card), over what's there; says SAVED TO SLOT 1 |
+| L3 & L2 | Load slot 1; says LOADED SLOT 1, or SLOT 1 IS EMPTY |
+| L3 & R1 | Fast forward on or off (the core's, x2 with frames skipped); says FAST FORWARD or NORMAL SPEED |
+| L3 & X (held) | Rewind (0.24): the game runs backwards while both are held, at twice its speed; says REWIND, then NO FURTHER BACK at the oldest point kept. Let go to play on from there |
+
+While L3 is held those keys do only their combo (L1 doesn't also press the DS's L). The messages show for 1.5 s over
+the top of the game picture; quick save and load say QUICK SAVED, QUICK LOADED or NO QUICK SAVE YET too. A new game
+starts at normal speed.
+
+**Rewind** (0.24, `core/rewind.c` in the patch; Secret of Mana Dual's `somrewind.inc` brought to the DS core): while
+the setting is on (SETTINGS > REWIND, ON at first) the core keeps a state every 2 frames in memory, the newest whole and
+the older ones as the bytes that changed, 64 MB at most (over a minute of play; the oldest go first). Held, it loads
+one state back at each frame, so it runs at twice the game's speed, with the sound off and the DS getting no buttons or
+touch. A slot or quick load, a new game or REWIND OFF forget the history. The game's own save (the save statues'
+battery memory) isn't rewound. With REWIND OFF the combo says REWIND IS OFF and nothing is kept.
+
 These are the defaults. **SETTINGS > CONTROLLER BUTTONS** (0.21; in the launcher and the pause menu) changes any of
-them: pick a row (UP to SELECT, PAUSE MENU, LINK PANEL, SWAP SCREENS, QUICK SAVE, QUICK LOAD), then press its new
-button. A button already in use swaps with the old one, so nothing is left without a button; a keyboard key is
-added beside the pad's. BACK isn't bound: it always opens the menu, goes back and cancels a change. BACK TO DEFAULTS
-puts these back. Triggers that a pad sends as axes count as L2 and R2; the left stick and the hat stay the D-pad.
-The menu follows the new buttons (A and START pick, B and PAUSE MENU go back). Stored in the `keyBinds` pref
-(`Keymap.java`).
+them: pick a row (UP to SELECT, PAUSE MENU, LINK PANEL, SWAP SCREENS, QUICK SAVE, QUICK LOAD, FAST FORWARD, REWIND),
+then press its new button. A button already in use swaps with the old one; a keyboard key is added beside the pad's.
+FAST FORWARD (0.23) and REWIND (0.24, held) have no button of their own at first (every pad button is taken): giving
+one a button in use leaves that one's function with NONE. BACK isn't bound: it always opens the menu, goes back and cancels a change. BACK TO
+DEFAULTS puts these back, combos too. Triggers that a pad sends as axes count as L2 and R2; the left stick and the
+hat stay the D-pad. The menu follows the new buttons (A and START pick, B and PAUSE MENU go back). Stored in the
+`keyBinds` pref (`Keymap.java`).
+
+The page's third column, **COMBOS** (0.23), changes the COMBO KEY and each combo's other button: pick SAVE SLOT 1,
+press the button to use with L3. The COMBO KEY itself is refused there (a combo is two buttons); moving the COMBO KEY
+onto a combo's button swaps (the old COMBO KEY makes that combo). Stored in the `comboBinds` pref
+("comboKey|code:combo,...").
 
 ## The panel
 
@@ -140,7 +166,7 @@ side: SETTINGS > BORDERS, GILDED FRAME, STONE or ROOM MIRRORED. How it works and
 CONTINUE (back where you left off; the app saves there when it goes to the background), START GAME,
 SAVE STATES (four slots, a picture each, SAVE and LOAD, press again to confirm), CHANGE ROM, SETTINGS
 (SCREENS ORIGINAL / SWAPPED / WIDE, BORDERS GILDED FRAME / STONE / ROOM MIRRORED in WIDE, SMOOTH
-PICTURE, CONTROLLER BUTTONS), EXIT. In play the pause menu has RESUME, LINK PANEL, SAVE
+PICTURE, REWIND ON / OFF (0.24), CONTROLLER BUTTONS), EXIT. In play the pause menu has RESUME, LINK PANEL, SAVE
 STATES, SETTINGS, QUIT TO TITLE.
 
 ## Build
@@ -162,8 +188,83 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
   feeds the page its dumps); `README.md` there.
 - `tests/keymap/keymap.sh`: CONTROLLER BUTTONS. `Keymap.java` on the plain JVM (`KeymapTest.java`), then
   `tests/menutest.py` (the launcher's SETTINGS and the buttons page in headless Chromium). A few seconds.
+- `tests/fastforward/ff.sh` (0.23): fast forward turned on and off mid-game in the driver (`ff 0|1`), against a plain
+  run of the same walk: memory, pictures and frame counts. About 1 minute.
+- `tests/rewind/rewind.sh` (0.24): rewind in the driver (`rewind on every mb`, `rwhold 0|1`, `rwinfo`) from the 1000%
+  save: each step back landing on the state taken there (`POR_RW_VERIFY`), two different walks rewound past and
+  replayed alike, REWIND ON changing nothing, the budget, the oldest state, slot loads and OFF. About 15 minutes under
+  qemu; its work goes to `~/por-work/rewind`. Run in place.
 
 ## Changes
+
+### 0.24 (2026-12-04)
+- **Rewind** (the user: "Yes, build rewind", after "No rewind support in core?"): neither our core nor SeedlessDS had
+  any, so it's built into the core (`src/core/rewind.c`, in `native/seedless-dual.patch`), on Secret of Mana Dual's
+  pattern (`somrewind.inc`): the newest state kept whole, older ones XOR deltas (skip/length runs), a budget dropping the
+  oldest, a step loading one back with no state taken after it. Hold **L3 & X** (Secret of Mana's combo) or the
+  **REWIND** row's key (CONTROLLER BUTTONS, none at first). **SETTINGS > REWIND ON / OFF** (ON at first).
+  - A state every 2 frames, 64 MB of history: a state is 5.36 MB whole, a step about 28.5 KB as deltas, so over a minute
+    is kept. Going back runs at x2 (a state per frame).
+  - At the frame boundary (`frontend/input.c` `input_poll_and_pause`, where slot saves and loads happen): while held the
+    DS gets no buttons or touch and the sound is muted; let go, the game plays on from there.
+  - States taken for rewind skip the sections' CRC (`state_write_skip_crc`), and leave out the screens and the cart's
+    backup memory, so the game's own save isn't undone. Slot and quick loads and OFF clear it; a new game starts with
+    none (`por_rewind_release` in `Native.run`).
+  - Messages: REWIND, NO FURTHER BACK at the oldest state, REWIND IS OFF.
+  - Native: `Native.rewind(on, every, mb)`, `rewindHold`, `rewindInfo` (12 numbers: states, KB, last size and time,
+    hold state...); the driver's `rewind`, `rwhold`, `rwinfo`.
+
+**Tested on the PC:**
+- `tests/rewind/rewind.sh`. In the driver from the 1000% save:
+  - every step back (`POR_RW_VERIFY`): the state rebuilt from the deltas is the one taken there (hash);
+  - two different walks, rewound past, replay to the same memory just after and the same memory and pictures 200
+    frames on (a third, stopped inside its walk, differs, so the test can tell);
+  - REWIND ON with nothing held changes nothing against a plain run (memory at each point);
+  - a small budget (8 MB) drops the oldest and every step past the drops is still right, holding past the oldest stays
+    there, states are taken again after letting go, a slot load clears the history, OFF frees it.
+
+  A load followed by a save differs only in the sound's ADPCM decoder fields and some 2D latches, re-made on load:
+  slot loads do the same. A state take costs about 5 ms under qemu, with no change in the driver's frame rate. PASS.
+- `tests/keymap/keymap.sh`: REWIND keyless at 18, its combo L3 & X, 0.23's combo pref growing REWIND on X, the pref
+  round trip and the fuzz with the new rows; `menutest.py`: SETTINGS > REWIND turning off and on (the pref written), the
+  24 rows (REWIND NONE, the L3 & X combo row), pad moves to and from it. PASS.
+- The release library has no debug strings (`rwdiff`, `POR_RW_VERIFY`) and exports the three new JNI calls; the APKs
+  hold no ROM pieces.
+
+**Not tested:** on a device: the key handling, the sound muting and coming back, the messages, what a state costs on the
+Duo and the Konkr (a JIT flush with each step back), and how far back 64 MB goes there.
+
+### 0.23 (2026-12-04)
+- **Combos, from Secret of Mana Dual** (the user: "Check Secret of mana for the hotkey button combo code. See if we
+  can bring over thoses ( Fast forward toggle, etc.) Also make it so its remappable"). Hold L3, then L1 saves slot 1,
+  L2 loads it, R1 turns fast forward on or off (Controls, above). Secret of Mana's fourth, L3 & X REWIND, isn't here:
+  the DS core has no rewind.
+  - **Fast forward is back**, as a toggle: the core's own (`Ds.config` bit 29, x2 with frames skipped), set with
+    `Native.applyConfig` the moment it's toggled. It had been on R2 until 0.9.
+  - **L3 alone still quick saves**, when it's let go with no combo made.
+  - **FAST FORWARD** is also a row of its own in CONTROLLER BUTTONS (no button at first).
+  - **Messages** over the game picture for the combos, fast forward and the quick keys (`ScreenView.showOsd`).
+- **All remappable** (CONTROLLER BUTTONS' new COMBOS column), and written into the Dual Playbook as the standard
+  (05 "Remapping: CONTROLLER BUTTONS" and "Combos"; the user: "Add the combo standarad and remappable controls to the
+  playbook").
+
+**Tested on the PC:**
+- `tests/keymap/keymap.sh`. `KeymapTest.java`: FAST FORWARD keyless at 17; the combo defaults; a combo given a free
+  key, another combo's key (swap), the COMBO KEY moved onto a combo's key (swap) or a free key; the COMBO KEY refused as
+  a combo's key; BACK, key 0 and bad rows refused; the combo pref's round trip, nine unreadable ones, dropped entries,
+  defaults filled in; 0.22's button pref loads as it was; a later version's function or combo dropped alone; BACK TO
+  DEFAULTS resets the combos; 20000 random rebinds over every row (no combo ever without a key, the COMBO KEY never a
+  combo's, BACK never bound). `menutest.py`: the 22 rows, FAST FORWARD NONE, the COMBOS column and heading, pad moves
+  into and out of it, a combo row's messages, a refused key, a new COMBO KEY shown on every combo, the layout while a
+  combo waits at five sizes (the Konkr's 960 x 640 too). PASS.
+- `tests/fastforward/ff.sh`: from the 1000% save, a walk with fast forward on for 500 frames and off again, against
+  the same walk without: memory identical at three points, the wide and both DS pictures identical after, frame
+  counts the same; the fast stretch took 6.0 s against 8.4 s in the driver (frames skipped). PASS.
+- The release library is unchanged from 0.22 (only the Java, the menu page and the driver changed); the APKs hold no
+  ROM pieces.
+
+**Not tested:** on a device: the key handling (Java, no Android on the PC), the real x2 pace and its sound, the
+messages' look. A message is drawn on the game picture, so in WIDE SINGLE SCREEN with the map shown (R2) it isn't seen.
 
 ### 0.22 (2026-12-03)
 - **THE END card in the bad ending says THE BAD ENDING** (the user's "Verify the end card appears in the bad

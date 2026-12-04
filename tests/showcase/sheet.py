@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """sheet.py out.png N1 N2 ...: showcase shots (by number) side by side, scaled down, for checking."""
-import glob, sys
+import glob, os, sys
 from PIL import Image
-R = '/mnt/c/Users/Jackson/Desktop/Claude/DUAL LINK Projects/NDS/Portrait of Ruin/Renders/showcase-0.7'
+# the project's Renders folder, beside por-dual
+R = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', 'Renders', 'showcase-0.7'))
 ims = []
 for n in sys.argv[2:]:
     f = sorted(glob.glob('%s/%02d *.png' % (R, int(n))))[0]
