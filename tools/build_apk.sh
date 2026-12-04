@@ -31,6 +31,7 @@ cp "$SD/LICENSE" "$A/licenses/GPL-3.0.txt"
 cp "$SD/app/src/main/assets/licenses/BIOS-BSD-2-Clause.txt" "$A/licenses/"
 cp "$SD/app/src/main/assets/licenses/Lua-MIT.txt" "$A/licenses/"
 cp "$SD/app/src/main/assets/licenses/melonDS-game-database.txt" "$A/licenses/"
+cp "$ROOT/native/rcheevos/LICENSE" "$A/licenses/rcheevos-MIT.txt"   # 0.28: RetroAchievements
 cp "$ROOT/CREDITS.md" "$A/licenses/CREDITS.md"
 
 # the native library

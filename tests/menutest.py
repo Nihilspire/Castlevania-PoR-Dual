@@ -11,23 +11,54 @@ DEFAULTS, back to SETTINGS on its row; the page fits and nothing meets or is cut
 pad moves into and out of it, a combo row's wait message, a refused key (onRebind(-2)), a new COMBO KEY shown on
 every combo; the layout while a combo waits at five sizes (the Konkr's 960x640 too). 0.24: REWIND, a fourth
 combo (L3 & X) and a function with no key at first (19 functions: 10 and 9 in the first two columns), and
-SETTINGS > REWIND: ON / OFF.
+SETTINGS > REWIND: ON / OFF. 0.28: SETTINGS > RETROACHIEVEMENTS (above CONTROLLER BUTTONS): its page's rows
+(ON / OFF, LOG IN or LOG OUT, BACK), what each asks the app, LOG IN off while a login is under way, the lines under
+it (who, the set, the USA ROM, a failed login, what's sent), the layout at five sizes, back to SETTINGS on its row.
+0.29: ACHIEVEMENTS (the launcher's and pause menu's row and SETTINGS > RETROACHIEVEMENTS', only with a set loaded):
+88 made-up achievements in rc_client's groups, each row's points, description and status line (date, progress and
+its bar, missable / progression / win, rarity (0.31: only once unlocked), unsupported), text shown as text, pad moves by row and group with each
+row in view, BACK and wrapping, a finger's scroll and tap, a refresh reading the list again, back where it was
+opened, no list, the layout at five sizes; RA's pictures (made-up PNGs here): a badge per row, grey while locked, a
+plain square for none or for one that isn't the app's own file, the game's icon, rows kept through pad moves.
 Fails on any page error.
   python3 tests/menutest.py"""
-import json, os, sys
+import json, os, struct, sys, tempfile, zlib
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MENU = 'file://' + os.path.join(ROOT, 'app', 'assets', 'menu', 'index.html')
 
+
+def make_png(path, rgb):
+    """A made-up 64 x 64 picture (a lit corner on a colour), standing in for an RA badge."""
+    raw = b''.join(b'\x00' + b''.join(bytes((min(255, c + (x + y) * 2) for c in rgb)) for x in range(64))
+                   for y in range(64))
+    chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+    with open(path, 'wb') as f:
+        f.write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 64, 64, 8, 2, 0, 0, 0))
+                + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
+
+
+PICS = tempfile.mkdtemp(prefix='menutest-pics-')
+for n, rgb in (('b_1.png', (150, 40, 60)), ('b_2.png', (40, 90, 150)), ('g_1.png', (60, 40, 120))):
+    make_png(os.path.join(PICS, n), rgb)
+PICS_JS = 'window.__pics = %s;' % json.dumps(['file://' + os.path.join(PICS, n) for n in ('b_1.png', 'b_2.png', 'g_1.png')])
+
 STUB = """
 window.__prefs = {screenMode: 2, borderMode: 0, smooth: false, swap: false, rewind: true, tabSize: 0};
 window.__started = false;
+window.__rom = true; window.__region = 'USA';   // 0.27: the release in (USA or EUROPE)
 window.Host = {
   info: function(){ var p = window.__prefs, m = p.screenMode;
-        return JSON.stringify({version: '0.11', rom: true, started: window.__started,
+        return JSON.stringify({version: '0.11', rom: window.__rom, romRegion: window.__region, started: window.__started,
         canContinue: false, slots: [], screenMode: m, borderMode: p.borderMode, smooth: p.smooth, rewind: p.rewind, tabSize: p.tabSize, second: true,
-        dominus: m === 3, wideSingle: m === 4, swap: (m === 2 || m === 3 || m === 4) && p.swap}); },
+        dominus: m === 3, wideSingle: m === 4, swap: (m === 2 || m === 3 || m === 4) && p.swap, ra: window.__ra}); },
+  // RETROACHIEVEMENTS (0.28): the app answers with refresh() once it has acted (the test calls it)
+  raOn: function(v){ window.__calls.push('raOn ' + v); window.__ra.on = v; },
+  raLogin: function(){ window.__calls.push('raLogin'); },
+  raLogout: function(){ window.__calls.push('raLogout'); },
+  // ACHIEVEMENTS (0.29): the list as Ra.achievementsJson gives it
+  raList: function(){ return JSON.stringify(window.__list); },
   setInt: function(k, v){ window.__prefs[k] = v; if (k === 'screenMode') window.__prefs.swap = false; },
   set: function(k, v){ window.__prefs[k] = v; },
   start: function(){}, pickRom: function(){}, resume: function(){}, save: function(){}, load: function(){},
@@ -39,7 +70,8 @@ window.Host = {
   resetBinds: function(){ window.__calls.push('reset'); window.__binds = JSON.parse(JSON.stringify(window.__defaults)); }
 };
 window.__calls = [];
-window.__defaults = [['UP', ['D-PAD UP']], ['DOWN', ['D-PAD DOWN']], ['LEFT', ['D-PAD LEFT']], ['RIGHT', ['D-PAD RIGHT']],
+window.__ra = {on: false, user: '', points: '', saved: '', state: 'none', err: '', loading: false, noSet: false, gameErr: ''};
+window.__defaults =[['UP', ['D-PAD UP']], ['DOWN', ['D-PAD DOWN']], ['LEFT', ['D-PAD LEFT']], ['RIGHT', ['D-PAD RIGHT']],
   ['A', ['A']], ['B', ['B']], ['X', ['X']], ['Y', ['Y']], ['L', ['L1']], ['R', ['R1']], ['START', ['START', 'ENTER']],
   ['SELECT', ['SELECT']], ['PAUSE MENU', ['MODE', 'ESC']], ['LINK PANEL', ['L2']], ['SWAP SCREENS', ['R2']],
   ['QUICK SAVE', ['L3']], ['QUICK LOAD', ['R3']], ['FAST FORWARD', []], ['REWIND', []]].map(function(r){ return {name: r[0], keys: r[1]}; })
@@ -48,7 +80,58 @@ window.__defaults = [['UP', ['D-PAD UP']], ['DOWN', ['D-PAD DOWN']], ['LEFT', ['
            {name: 'LOAD SLOT 1', keys: ['L3 & L2']}, {name: 'FAST FORWARD', keys: ['L3 & R1']},
            {name: 'REWIND', keys: ['L3 & X']}]);
 window.__binds = JSON.parse(JSON.stringify(window.__defaults));
+// 0.29: a made-up set of 88 (not RA's) in rc_client's groups: 2 recently unlocked, 1 almost there, 70 locked,
+// 2 unsupported, 13 unlocked; the oddities on known rows
+window.__T0 = 1764849600;   // 4 Dec 2025, noon UTC
+window.__mklist = function(){
+  var L = [], a = function(b, title, o){ var x = {b: b, id: 900000 + L.length, pts: 5, title: title, desc: 'Do thing ' + L.length,
+    prog: '', pct: 0, time: 0, type: 0, rarity: 0}; for (var k in o || {}) x[k] = o[k]; L.push(x); };
+  a(5, 'Recent One', {pts: 10, time: window.__T0, rarity: 12.4});
+  a(5, 'Recent <b>Two</b> & "Co"', {pts: 1, time: window.__T0 + 60, desc: '<i>not markup</i>'});
+  a(7, 'Nearly', {prog: '520/600', pct: 86.7});
+  for (var i = 0; i < 70; i++) a(1, 'Locked ' + i, i === 0 ? {type: 1} : i === 1 ? {type: 2} : i === 2 ? {type: 3}
+    : i === 3 ? {prog: '3/10', pct: 30} : i === 4 ? {rarity: 3.4} : i === 5 ? {desc: new Array(41).join('A long description. ')}
+    : i === 6 ? {title: 'An_extremely_long_title_with_no_spaces_at_all_that_has_to_wrap_somewhere_inside_its_row', desc: ''} : {});
+  a(3, 'Unsupported A'); a(3, 'Unsupported B');
+  for (var j = 0; j < 13; j++) a(2, 'Unlocked ' + j, {time: window.__T0 - 86400 * 30});
+  // 0.29, RA's pictures as Ra.achievementsJson gives them (kept files as file:// URLs; here two made-up PNGs): none
+  // on row 10 (not fetched yet), one from elsewhere on row 8 (the page must not use it)
+  var pics = window.__pics || ['', '', ''];
+  L.forEach(function(x, i){ x.badge = i === 8 ? 'http://example.invalid/x.png' : i === 10 ? '' : pics[i % 2]; });
+  return {title: 'Mock Set', icon: pics[2], unlocked: 15, total: 88, points: 120, pointsTotal: 1000, unsupported: 2, list: L};
+};
+window.__list = window.__mklist();
 """
+
+# the ACHIEVEMENTS page (0.29): its parts inside the window and apart, the footer clear, nothing cut off sideways
+ACH_LAYOUT = """() => {
+  const W = innerWidth, H = innerHeight, bad = [];
+  const els = [...document.querySelectorAll('.ahead, .alist, .it, #msg')];
+  const r = els.map(e => e.getBoundingClientRect());
+  els.forEach((e, i) => {
+    const b = r[i];
+    if (b.left < 0 || b.top < 0 || b.right > W + 0.5 || b.bottom > H + 0.5) bad.push('outside: ' + e.className + e.id);
+    if (e.scrollWidth > e.clientWidth + 1) bad.push('cut off: ' + e.className + e.id);
+    for (let j = i + 1; j < els.length; j++) {
+      const c = r[j];
+      if (b.left < c.right - 0.5 && c.left < b.right - 0.5 && b.top < c.bottom - 0.5 && c.top < b.bottom - 0.5)
+        bad.push('overlap: ' + (e.className || e.id) + ' / ' + (els[j].className || els[j].id));
+    }
+  });
+  document.querySelectorAll('.ac, .ac .at, .ac .ad, .ac .as, .ah').forEach(e => {
+    if (e.scrollWidth > e.clientWidth + 1) bad.push('row cut off: ' + e.textContent.slice(0, 40));
+  });
+  const foot = document.getElementById('foot').getBoundingClientRect();
+  if (Math.max(...r.map(b => b.bottom)) > foot.top + 0.5) bad.push('over the footer');
+  const al = document.getElementById('alist');
+  if (al && al.clientHeight < 3 * (al.querySelector('.ac') || {offsetHeight: 0}).offsetHeight) bad.push('list under 3 rows tall');
+  return bad;
+}"""
+
+# the selected row whole inside the list's box
+ACH_SEEN = """() => { const al = document.getElementById('alist'), s = al && al.querySelector('.ac.sel');
+  if (!s) return null; const a = al.getBoundingClientRect(), r = s.getBoundingClientRect();
+  return r.top >= a.top - 1 && r.bottom <= a.bottom + 1; }"""
 
 NAMES = ['UP', 'DOWN', 'LEFT', 'RIGHT', 'A', 'B', 'X', 'Y', 'L', 'R', 'START', 'SELECT',
          'PAUSE MENU', 'LINK PANEL', 'SWAP SCREENS', 'QUICK SAVE', 'QUICK LOAD', 'FAST FORWARD', 'REWIND',
@@ -100,6 +183,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     page = b.new_page(viewport={'width': 960, 'height': 540})
     page.on('pageerror', lambda e: errors.append(str(e)))
+    page.add_init_script(PICS_JS)
     page.add_init_script(STUB)
     page.goto(MENU)
     page.evaluate("window.show && show(false)")
@@ -264,6 +348,173 @@ with sync_playwright() as p:
     page.evaluate("window.__started = true; show(true)")
     to_settings(page)
     cb['pause_settings'] = rows(page)
+    # 0.27: the launcher says which release is in (USA, EUROPE); none picked: what to pick; in play: nothing
+    reg = {}
+    for rom, region, started in ((True, 'USA', False), (True, 'EUROPE', False), (False, '', False), (True, 'EUROPE', True)):
+        page.evaluate("window.__rom = %s; window.__region = '%s'; window.__started = %s; show(%s)"
+                      % (str(rom).lower(), region, str(started).lower(), str(started).lower()))
+        key = (rom, region, started)
+        reg[key] = {'msg': page.evaluate("document.getElementById('msg').textContent"), 'layout': {}}
+        for w, h in ((1920, 1080), (960, 540), (1024, 768), (640, 480)):
+            page.set_viewport_size({'width': w, 'height': h})
+            reg[key]['layout']['%dx%d' % (w, h)] = page.evaluate(LAYOUT)
+        page.set_viewport_size({'width': 960, 'height': 540})
+
+    # RETROACHIEVEMENTS (0.28): SETTINGS' row above CONTROLLER BUTTONS, its page: ON / OFF, LOG IN (the app's own
+    # box), LOG OUT, the lines under it; back to SETTINGS on its row
+    ra = {}
+    msg = "document.getElementById('msg').innerText"
+    page.evaluate("window.__rom = true; window.__region = 'EUROPE'; window.__started = false; window.__calls = []; show(false)")
+    to_settings(page)
+    ra['settings'] = rows(page)
+    k = [i for i, r in enumerate(ra['settings']) if r.startswith('RETROACHIEVEMENTS')]
+    if k:
+        for _ in range(k[0]):
+            page.evaluate("pad('down')")
+        page.evaluate("pad('ok')")
+    ra['off_rows'] = rows(page)
+    ra['off_msg'] = page.evaluate(msg)
+    page.evaluate("pad('ok'); refresh()")                       # ON (the app answers with refresh())
+    ra['on_rows'] = rows(page)
+    ra['on_msg'] = page.evaluate(msg)
+    page.evaluate("pad('down'); pad('ok')")                     # LOG IN: the app's box
+    ra['login_calls'] = page.evaluate("window.__calls.slice()")
+    page.evaluate("window.__ra.state = 'busy'; window.__ra.saved = 'TestUser'; say('LOGGING IN...')")
+    ra['busy'] = (rows(page), page.evaluate("[...document.querySelectorAll('.it')].map(e => e.className)"), page.evaluate(msg))
+    page.evaluate("window.__calls = []; pad('ok')")             # LOG IN is off while one is under way
+    ra['busy_calls'] = page.evaluate("window.__calls.slice()")
+    page.evaluate("window.__ra.state = 'in'; window.__ra.user = 'TestUser'; window.__ra.points = '5'; " +
+                  "window.__ra.game = 'Castlevania: Portrait of Ruin'; window.__ra.unlocked = '2'; window.__ra.total = '88'; " +
+                  "say('LOGGED IN AS TESTUSER')")
+    ra['in'] = (rows(page), page.evaluate(msg))
+    ra['layout'] = {}
+    for w, h in ((1920, 1080), (960, 540), (1024, 768), (640, 480), (960, 640)):
+        page.set_viewport_size({'width': w, 'height': h})
+        ra['layout']['%dx%d' % (w, h)] = page.evaluate(LAYOUT)
+    page.set_viewport_size({'width': 960, 'height': 540})
+    page.evaluate("window.__calls = []; pad('ok')")             # LOG OUT (the row is still the second)
+    ra['logout_calls'] = page.evaluate("window.__calls.slice()")
+    page.evaluate("window.__ra.state = 'none'; window.__ra.user = ''; window.__ra.game = ''; window.__region = 'USA'; refresh()")
+    ra['usa_msg'] = page.evaluate(msg)
+    page.evaluate("window.__ra.state = 'failed'; window.__ra.err = 'No response'; refresh()")
+    ra['failed_msg'] = page.evaluate(msg)
+    page.evaluate("pad('back')")
+    ra['back'] = (rows(page)[0], sel_text(page))
+    page.evaluate("window.__started = true; show(true)")
+    to_settings(page)
+    ra['pause_settings'] = rows(page)
+    print('retroachievements:', ra['on_rows'], ra['in'])
+
+    # ACHIEVEMENTS (0.29): the main menus' row while a set is loaded, the page, pad and finger, back
+    ac = {}
+    sel_a = "(document.querySelector('.ac.sel') || {dataset: {a: -1}}).dataset.a | 0"
+    RA_IN = ("window.__ra = {on: true, user: 'TestUser', points: '120', saved: 'TestUser', state: 'in', err: '', "
+             "game: 'Mock Set', unlocked: '15', total: '88', loading: false, noSet: false, gameErr: ''}; ")
+    page.evaluate(RA_IN + "window.__region = 'EUROPE'; window.__started = false; show()")
+    ac['launcher'] = rows(page)
+    page.evaluate("window.__ra.game = ''; refresh()")
+    ac['launcher_noset'] = rows(page)
+    page.evaluate("window.__ra.game = 'Mock Set'; window.__ra.on = false; refresh()")
+    ac['launcher_off'] = rows(page)
+    page.evaluate(RA_IN + "window.__started = true; show()")
+    ac['pause'] = rows(page)
+    if 'ACHIEVEMENTS' in ac['pause']:
+        for _ in range(ac['pause'].index('ACHIEVEMENTS')):
+            page.evaluate("pad('down')")
+        page.evaluate("pad('ok')")
+    ac['head'] = page.evaluate("[...document.querySelectorAll('.ahead div')].map(e => e.textContent)")
+    ac['groups'] = page.evaluate("[...document.querySelectorAll('.ah')].map(e => e.textContent)")
+    ac['n'] = page.evaluate("document.querySelectorAll('.ac').length")
+    ac['sel0'] = page.evaluate(sel_a)
+    rowinfo = lambda i: page.evaluate("""i => { const e = document.querySelector('.ac[data-a="' + i + '"]');
+      return {cls: e.className, title: e.querySelector('.at span').textContent, pts: e.querySelector('.at b').textContent,
+              desc: (e.querySelector('.ad') || {textContent: null}).textContent, st: e.querySelector('.as').textContent,
+              bar: (e.querySelector('.bar i') || {style: {width: null}}).style.width,
+              tags: e.querySelectorAll('.at span *, .ad *').length}; }""", i)
+    ac['rows'] = {i: rowinfo(i) for i in (0, 1, 2, 3, 4, 5, 6, 7, 9, 73, 75)}
+    ac['msg'] = page.evaluate("document.getElementById('msg').textContent")
+    # 0.29: RA's pictures: a badge on each row (grey while locked), a plain square where there is none or it isn't
+    # the app's own file, the game's icon in the heading
+    page.wait_for_function("[...document.querySelectorAll('#wrap img')].every(i => i.complete)", timeout=5000)
+    ac['pics'] = page.evaluate("""() => { const q = s => [...document.querySelectorAll(s)];
+      const f = i => getComputedStyle(document.querySelector('.ac[data-a="' + i + '"] .ai')).filter;
+      return {imgs: q('.ac img.ai').length, loaded: q('.ac img.ai').filter(i => i.naturalWidth === 64).length,
+              blank: q('.ac div.ai').map(e => +e.parentNode.dataset.a),
+              foreign: document.getElementById('alist').innerHTML.includes('example.invalid'),
+              icon: (document.querySelector('.ahead .t1 img') || {naturalWidth: 0}).naturalWidth,
+              locked: f(3), won: f(0), recent: f(1), size: document.querySelector('.ac[data-a="3"] .ai').getBoundingClientRect().width}; }""")
+    page.screenshot(path=os.path.join(PICS, 'achievements.png'))
+    ac['layout'] = {}
+    for w, h in ((1920, 1080), (960, 540), (1024, 768), (640, 480), (960, 640)):
+        page.set_viewport_size({'width': w, 'height': h})
+        ac['layout']['%dx%d' % (w, h)] = page.evaluate(ACH_LAYOUT)
+    page.set_viewport_size({'width': 960, 'height': 540})
+    # right / left: a group at a time, BACK after the last
+    page.evaluate("document.querySelector('.ac[data-a=\"0\"] img').__kept = 7")
+    ac['right'] = []
+    for _ in range(5):
+        page.evaluate("pad('right')")
+        ac['right'].append(page.evaluate(sel_a) if page.evaluate("!!document.querySelector('.ac.sel')") else 'BACK')
+    # 0.29: pad moves only move the mark: the rows (and their pictures) are the same elements
+    ac['pics_kept'] = page.evaluate("(document.querySelector('.ac[data-a=\"0\"] img') || {}).__kept")
+    ac['left'] = []
+    for _ in range(3):
+        page.evaluate("pad('left')")
+        ac['left'].append(page.evaluate(sel_a))
+    # down through every row from the top: each one in view when picked, then BACK, then the top again
+    page.evaluate("pad('left'); pad('left')")
+    ac['top'] = page.evaluate(sel_a)
+    ac['unseen'] = []
+    for i in range(1, 88):
+        page.evaluate("pad('down')")
+        if page.evaluate(sel_a) != i or not page.evaluate(ACH_SEEN):
+            ac['unseen'].append(i)
+    page.evaluate("pad('down')")
+    ac['to_back'] = sel_text(page)
+    page.evaluate("pad('down')")
+    ac['wrap'] = (page.evaluate(sel_a), page.evaluate(ACH_SEEN),
+                  page.evaluate("document.getElementById('alist').scrollTop"))
+    page.evaluate("pad('up'); pad('up')")
+    ac['up_wrap'] = (page.evaluate(sel_a), page.evaluate(ACH_SEEN))
+    # a finger: the list scrolls by itself (a refresh keeps it there), a tap picks a row and stays on the page
+    page.evaluate("document.getElementById('alist').scrollTop = 600; refresh()")
+    ac['kept'] = page.evaluate("document.getElementById('alist').scrollTop")
+    page.click('.ac[data-a="40"]')
+    ac['tap'] = (page.evaluate(sel_a), page.evaluate("!!document.getElementById('alist')"))
+    # an unlock while the page is open (the app's refresh): the list read again
+    page.evaluate("var x = window.__list.list.splice(10, 1)[0]; x.b = 5; x.time = window.__T0 + 120; "
+                  "window.__list.list.splice(2, 0, x); window.__list.unlocked = 16; refresh()")
+    ac['after_unlock'] = (page.evaluate("[...document.querySelectorAll('.ah')].map(e => e.textContent)"),
+                          page.evaluate("document.querySelector('.ahead .t2').textContent"))
+    page.evaluate("pad('back')")
+    ac['back'] = (rows(page), sel_text(page))
+    # from SETTINGS > RETROACHIEVEMENTS, and back there
+    page.evaluate("show()")
+    to_settings(page)
+    k = [i for i, r in enumerate(rows(page)) if r.startswith('RETROACHIEVEMENTS')][0]
+    for _ in range(k):
+        page.evaluate("pad('down')")
+    page.evaluate("pad('ok')")
+    ac['ra_rows'] = rows(page)
+    for _ in range(ac['ra_rows'].index('ACHIEVEMENTS') if 'ACHIEVEMENTS' in ac['ra_rows'] else 0):
+        page.evaluate("pad('down')")
+    page.evaluate("pad('ok')")
+    ac['ra_open'] = page.evaluate("!!document.getElementById('alist')")
+    page.evaluate("pad('back')")
+    ac['ra_back'] = (rows(page), sel_text(page))
+    # no list from the app: the page says so, BACK only
+    page.evaluate("window.__list = null; show()")
+    k = rows(page).index('ACHIEVEMENTS')
+    for _ in range(k):
+        page.evaluate("pad('down')")
+    page.evaluate("pad('ok')")
+    ac['empty'] = (page.evaluate("document.querySelectorAll('.ac').length"), rows(page),
+                   page.evaluate("document.getElementById('msg').textContent"), page.evaluate(ACH_LAYOUT))
+    page.evaluate("pad('ok')")
+    ac['empty_back'] = sel_text(page)
+    page.evaluate("window.__list = window.__mklist()")
+    print('achievements:', ac['groups'], ac['right'], ac['left'])
+    print('pictures:', ac['pics'], 'the page with them:', os.path.join(PICS, 'achievements.png'))
     b.close()
 
 ok = True
@@ -342,6 +593,89 @@ need(cb['back_sel'] == 'CONTROLLER BUTTONS' and cb['back_rows'][0].startswith('S
 need(cb['show_cancels'] == ['cancel'], 'show() drops a wait: %s' % cb['show_cancels'])
 need('CONTROLLER BUTTONS' in cb['pause_settings'], 'in the pause menu SETTINGS too: %s' % cb['pause_settings'])
 print('layout:', {k: len(v) for k, v in cb['layout'].items()})
+want_reg = {(True, 'USA', False): 'ROM: USA', (True, 'EUROPE', False): 'ROM: EUROPE',
+            (False, '', False): 'PICK YOUR OWN PORTRAIT OF RUIN (USA OR EUROPE) .NDS FILE', (True, 'EUROPE', True): ''}
+for key, r in reg.items():
+    need(r['msg'] == want_reg[key], 'the launcher line for %s: %r' % (key, r['msg']))
+    for size, bad in r['layout'].items():
+        need(not bad, 'launcher layout with %s at %s: %s' % (key, size, bad[:6]))
+print('release line:', {'%s %s%s' % (k[1] or 'none', 'started' if k[2] else '', ''): v['msg'] for k, v in reg.items()})
+s = ra['settings']
+need('RETROACHIEVEMENTS: OFF' in s and s.index('RETROACHIEVEMENTS: OFF') == s.index('CONTROLLER BUTTONS') - 1,
+     'SETTINGS has RETROACHIEVEMENTS: OFF just above CONTROLLER BUTTONS: %s' % s)
+need(ra['off_rows'] == ['RETROACHIEVEMENTS: OFF', 'LOG IN', 'BACK'], 'the page off: %s' % ra['off_rows'])
+need(ra['off_msg'].split('\n') == ['NOT LOGGED IN', 'OFF: NOTHING IS SENT TO RETROACHIEVEMENTS.ORG'], 'its lines off: %r' % ra['off_msg'])
+need(ra['on_rows'][0] == 'RETROACHIEVEMENTS: ON', 'ON after a pick: %s' % ra['on_rows'])
+need('SOFTCORE ONLY' in ra['on_msg'], 'on: SOFTCORE ONLY and what is sent: %r' % ra['on_msg'])
+need(ra['login_calls'] == ['raOn true', 'raLogin'], 'ON, then LOG IN asks the app: %s' % ra['login_calls'])
+need(ra['busy'][0][1] == 'LOG IN' and 'off' in ra['busy'][1][1] and ra['busy'][2].startswith('LOGGING IN...\nLOGGING IN AS TESTUSER...'),
+     'while logging in: LOG IN off, the lines: %s' % (ra['busy'],))
+need(ra['busy_calls'] == [], 'LOG IN does nothing while one is under way: %s' % ra['busy_calls'])
+need(ra['in'][0] == ['RETROACHIEVEMENTS: ON', 'LOG OUT', 'ACHIEVEMENTS', 'BACK'], 'logged in with a set: LOG OUT, ACHIEVEMENTS: %s' % ra['in'][0])
+need(ra['in'][1].split('\n')[:3] == ['LOGGED IN AS TESTUSER', 'LOGGED IN AS TESTUSER · 5 POINTS',
+                                     'CASTLEVANIA: PORTRAIT OF RUIN: 2 OF 88 UNLOCKED'], 'logged in, the lines: %r' % ra['in'][1])
+for size, bad in ra['layout'].items():
+    need(not bad, 'RETROACHIEVEMENTS page layout at %s: %s' % (size, bad[:6]))
+need(ra['logout_calls'] == ['raLogout'], 'LOG OUT asks the app: %s' % ra['logout_calls'])
+need('THE SET IS FOR THE EUROPE ROM: YOUR ROM IS USA' in ra['usa_msg'], 'the USA ROM says so: %r' % ra['usa_msg'])
+need('COULD NOT LOG IN: NO RESPONSE' in ra['failed_msg'], 'a failed login says why: %r' % ra['failed_msg'])
+need(ra['back'][1].startswith('RETROACHIEVEMENTS') and ra['back'][0].startswith('SCREENS'), 'back to SETTINGS on its row: %s' % (ra['back'],))
+need(any(r.startswith('RETROACHIEVEMENTS') for r in ra['pause_settings']), 'in the pause menu SETTINGS too: %s' % ra['pause_settings'])
+# ACHIEVEMENTS (0.29)
+need(ac['launcher'] == ['START GAME', 'SAVE STATES', 'ACHIEVEMENTS', 'CHANGE ROM', 'SETTINGS', 'EXIT'],
+     'the launcher has ACHIEVEMENTS after SAVE STATES with a set loaded: %s' % ac['launcher'])
+need('ACHIEVEMENTS' not in ac['launcher_noset'] and 'ACHIEVEMENTS' not in ac['launcher_off'],
+     'no ACHIEVEMENTS without a set or with RA off: %s %s' % (ac['launcher_noset'], ac['launcher_off']))
+p = ac['pause']
+need('ACHIEVEMENTS' in p and p.index('ACHIEVEMENTS') == p.index('SAVE STATES') + 1, 'the pause menu too: %s' % p)
+need(ac['head'] == ['ACHIEVEMENTS', 'MOCK SET · 15 OF 88 UNLOCKED · 120 OF 1000 POINTS · SOFTCORE'], 'the heading: %s' % ac['head'])
+need(ac['groups'] == ['RECENTLY UNLOCKED · 2', 'ALMOST THERE · 1', 'LOCKED · 70', 'NOT CHECKED BY THIS APP · 2', 'UNLOCKED · 13'],
+     'the groups in rc_client order with counts: %s' % ac['groups'])
+need(ac['n'] == 88 and ac['sel0'] == 0, 'all 88, the first picked: %s %s' % (ac['n'], ac['sel0']))
+R = ac['rows']
+want_rows = {
+    0: ('Recent One', '10 POINTS', 'Do thing 0', 'UNLOCKED 4 DEC 2025 · 12% OF PLAYERS HAVE IT', None),
+    1: ('Recent <b>Two</b> & "Co"', '1 POINT', '<i>not markup</i>', 'UNLOCKED 4 DEC 2025', None),
+    2: ('Nearly', '5 POINTS', 'Do thing 2', 'PROGRESS 520/600', '86.7%'),
+    3: ('Locked 0', '5 POINTS', 'Do thing 3', 'LOCKED · MISSABLE', None),
+    4: ('Locked 1', '5 POINTS', 'Do thing 4', 'LOCKED · PROGRESSION', None),
+    5: ('Locked 2', '5 POINTS', 'Do thing 5', 'LOCKED · WIN CONDITION', None),
+    6: ('Locked 3', '5 POINTS', 'Do thing 6', 'PROGRESS 3/10', '30%'),
+    7: ('Locked 4', '5 POINTS', 'Do thing 7', 'LOCKED', None),   # 0.31: rarity only once unlocked (row 0)
+    73: ('Unsupported A', '5 POINTS', 'Do thing 73', "THIS APP CAN'T CHECK IT", None),
+    75: ('Unlocked 0', '5 POINTS', 'Do thing 75', 'UNLOCKED 4 NOV 2025', None),
+}
+for i, w in want_rows.items():
+    g = R[i]
+    need((g['title'], g['pts'], g['desc'], g['st'], g['bar'] or None) == w and g['tags'] == 0, 'row %d: %s' % (i, g))
+need('won' in R[0]['cls'] and 'sel' in R[0]['cls'] and 'won' in R[75]['cls'] and 'won' not in R[3]['cls'], 'unlocked rows marked: %s %s %s'
+     % (R[0]['cls'], R[75]['cls'], R[3]['cls']))
+need('unsup' in R[73]['cls'], 'unsupported rows dimmed: %s' % R[73]['cls'])
+need(R[9]['desc'] is None and R[9]['title'].startswith('An_extremely_long'), 'a row with no description: %s' % R[9])
+need(ac['msg'] == 'UP / DOWN: MOVE · LEFT / RIGHT: NEXT GROUP · B: BACK', 'the hint: %s' % ac['msg'])
+P = ac['pics']
+need(P['imgs'] == 86 and P['loaded'] == 86 and P['blank'] == [8, 10] and not P['foreign'] and P['icon'] == 64,
+     'pictures: 86 badges shown, none on row 10, row 8 elsewhere\'s not used, the game icon: %s' % P)
+need('grayscale' in P['locked'] and P['won'] == 'none' and P['recent'] == 'none' and P['size'] > 30,
+     'locked badges grey, unlocked in colour: %s' % P)
+need(ac['pics_kept'] == 7, 'pad moves keep the rows and their pictures: %s' % ac['pics_kept'])
+for size, bad in ac['layout'].items():
+    need(not bad, 'ACHIEVEMENTS layout at %s: %s' % (size, bad[:6]))
+need(ac['right'] == [2, 3, 73, 75, 'BACK'] and ac['left'] == [75, 73, 3], 'right / left by group: %s %s' % (ac['right'], ac['left']))
+need(ac['top'] == 0 and ac['unseen'] == [], 'down through all 88, each in view: %s' % ac['unseen'][:10])
+need(ac['to_back'] == 'BACK' and ac['wrap'] == (0, True, 0), 'then BACK, then the top again: %s %s' % (ac['to_back'], ac['wrap']))
+need(ac['up_wrap'] == (87, True), 'up from the top: BACK, then the last row in view: %s' % (ac['up_wrap'],))
+need(ac['kept'] == 600, 'a finger scroll kept through a refresh: %s' % ac['kept'])
+need(ac['tap'] == (40, True), 'a tap picks a row and stays: %s' % (ac['tap'],))
+need(ac['after_unlock'][0][:3] == ['RECENTLY UNLOCKED · 3', 'ALMOST THERE · 1', 'LOCKED · 69'] and '16 OF 88' in ac['after_unlock'][1],
+     'an unlock while open, read again: %s' % (ac['after_unlock'],))
+need(ac['back'][1] == 'ACHIEVEMENTS' and ac['back'][0][0] == 'RESUME', 'B back to the pause menu on its row: %s' % (ac['back'],))
+need(ac['ra_rows'] == ['RETROACHIEVEMENTS: ON', 'LOG OUT', 'ACHIEVEMENTS', 'BACK'] and ac['ra_open'],
+     'SETTINGS > RETROACHIEVEMENTS opens it: %s %s' % (ac['ra_rows'], ac['ra_open']))
+need(ac['ra_back'] == (['RETROACHIEVEMENTS: ON', 'LOG OUT', 'ACHIEVEMENTS', 'BACK'], 'ACHIEVEMENTS'), 'back there on its row: %s' % (ac['ra_back'],))
+need(ac['empty'][:3] == (0, ['BACK'], 'NO ACHIEVEMENTS LOADED: START A GAME WITH RETROACHIEVEMENTS ON') and not ac['empty'][3],
+     'no list: says so, BACK only: %s' % (ac['empty'],))
+need(ac['empty_back'] == 'ACHIEVEMENTS', 'its BACK: %s' % ac['empty_back'])
 if errors:
     print('FAIL: page errors', errors); ok = False
 print('PASS' if ok else 'FAILED')

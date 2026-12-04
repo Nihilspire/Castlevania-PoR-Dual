@@ -45,8 +45,8 @@ edit('src/com/jack/pordual/MainActivity.java', '                o.put("swap", sw
      '                o.put("devGod", prefs.getBoolean("devGod", false));\n'
      '                o.put("devPhase", prefs.getBoolean("devPhase", false));\n')
 
-edit('assets/menu/index.html', "    var html = '<h1>PORTRAIT OF RUIN</h1><h2>DUAL</h2>';",
-     "    var html = '<h1>PORTRAIT OF RUIN</h1><h2>DUAL' + (info.dev ? ' DEV' : '') + '</h2>';")
+edit('assets/menu/index.html', "    var html = page === 'ach' ? '' : '<h1>PORTRAIT OF RUIN</h1><h2>DUAL</h2>';",
+     "    var html = page === 'ach' ? '' : '<h1>PORTRAIT OF RUIN</h1><h2>DUAL' + (info.dev ? ' DEV' : '') + '</h2>';")
 
 edit('assets/menu/index.html',
      "      s.push(['BACK', function(){ page = 'main'; sel = 0; render(); }]);",

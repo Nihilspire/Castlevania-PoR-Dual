@@ -1,0 +1,16 @@
+{"Success":true,"GameId":9407,"Title":"MOCK SET (not RA's)","ConsoleId":18,"ImageIconUrl":"http://mock.invalid/Images/90000.png",
+"RichPresenceGameId":9407,"RichPresencePatch":"","Sets":[{"AchievementSetId":1,"GameId":9407,"Title":null,"Type":"core",
+"ImageIconUrl":"http://mock.invalid/Images/90000.png","Achievements":[
+{"ID":900001,"Title":"TEST MOVE","Description":"60 frames with the player moving","Flags":3,"Points":5,
+ "MemAddr":"I:0xX1154b8&h1ffffff_0xX0030!=d0xX0030.60.","Author":"mock","BadgeName":"90001","Created":1,"Modified":1,
+ "Rarity":12.5,"BadgeURL":"http://elsewhere.invalid/Badge/90001.png"},
+{"ID":900002,"Title":"TEST LOW HP","Description":"HP under 16 in play","Flags":3,"Points":5,
+ "MemAddr":"0xH0f97a4=2_0x 11568c<16","Author":"mock","BadgeName":"../x","Created":1,"Modified":1,"Type":"missable"},
+{"ID":900003,"Title":"TEST 600 FRAMES","Description":"600 frames in play","Flags":3,"Points":5,
+ "MemAddr":"M:0xH0f97a4=2.600._d0xH0f97a4=2","Author":"mock","BadgeName":"90003","Created":1,"Modified":1,
+ "Type":"progression"},
+{"ID":101000001,"Title":"Warning: Unknown Emulator","Description":"Hardcore unlocks cannot be earned using this emulator.",
+ "Flags":3,"Points":0,"MemAddr":"1=1.300.","Author":"","BadgeName":"00000","Created":1,"Modified":1,"Rarity":0},
+{"ID":101000002,"Title":"Warning: Outdated Emulator (please update)","Description":"made up: the title alone marks it",
+ "Flags":3,"Points":0,"MemAddr":"1=1.360.","Author":"","BadgeName":"00000","Created":1,"Modified":1,"Rarity":0}
+],"Leaderboards":[]}]}

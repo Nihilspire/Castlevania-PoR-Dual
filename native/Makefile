@@ -27,22 +27,30 @@ CORE_SRCS := $(shell cd $(CORE)/src && find . \( -name '*.c' -o -name '*.S' \) \
     | grep -v -e '^./platform/android/' -e '^./wifi/' -e '^./frontend/archive/' \
     | sed 's|^\./||' | sort)
 
+# rcheevos 12.3.0 (0.28, RetroAchievements; MIT): native/rcheevos/src, the parts rc_client needs. Hashing only
+# for cartridges (ra.c hashes the ROM itself): no disc, zip or encrypted formats, so no zlib for it.
+RC := $(NATIVE)rcheevos
+RC_SRCS := $(shell cd $(RC)/src && find . -name '*.c' | sed 's|^\./||' | sort)
+RC_DEFS := -DRC_DISABLE_LUA=1 -DRC_HASH_NO_DISC -DRC_HASH_NO_ENCRYPTED -DRC_HASH_NO_ZIP
+# a release build of it: no assert() (which would also put the build machine's paths in the library)
+RC_DEFS += -DNDEBUG -ffile-prefix-map=$(RC)/=rcheevos/
+
 CFLAGS_COMMON := -O2 -fno-strict-aliasing -fPIC -w -D_GNU_SOURCE \
-    -I$(CORE)/include -I$(CORE)/src -I$(LUA) -I$(ZLIB) -I$(NATIVE)
+    -I$(CORE)/include -I$(CORE)/src -I$(LUA) -I$(ZLIB) -I$(NATIVE) -I$(RC)/include
 
 ifeq ($(TARGET),host)
 CC := python3 -m ziglang cc -target aarch64-linux-gnu.2.36
 CFLAGS := $(CFLAGS_COMMON) -DPOR_HOST -DPOR_DEV
 ZLIB_SRCS := adler32 crc32 deflate inflate inftrees inffast trees zutil compress uncompr
 EXTRA_OBJS := $(addprefix $(OUT)/host/zlib/,$(addsuffix .o,$(ZLIB_SRCS)))
-APP_SRCS := rom_plain.c nowifi.c host_stubs.c
+APP_SRCS := rom_plain.c nowifi.c host_stubs.c ra.c
 else
 SYS ?= $(ROOT)/out/sysroot
 CC := clang --target=aarch64-linux-android23 --sysroot=$(SYS)
 CFLAGS := $(CFLAGS_COMMON) -DANDROID -ffunction-sections -fdata-sections -fvisibility=hidden \
     -isystem $(SYS)/usr/include
 EXTRA_OBJS :=
-APP_SRCS := rom_plain.c nowifi.c porjni.c
+APP_SRCS := rom_plain.c nowifi.c porjni.c ra.c rajni.c
 CORE_SRCS += platform/android/audio.c
 endif
 
@@ -56,6 +64,14 @@ OBJDIR := $(OUT)/$(TARGET)$(VARIANT)
 CORE_OBJS := $(addprefix $(OBJDIR)/core/,$(addsuffix .o,$(subst /,_,$(CORE_SRCS))))
 LUA_OBJS := $(addprefix $(OBJDIR)/lua/,$(LUA_SRCS:.c=.o))
 APP_OBJS := $(addprefix $(OBJDIR)/app/,$(APP_SRCS:.c=.o))
+RC_OBJS := $(addprefix $(OBJDIR)/rc/,$(subst /,_,$(RC_SRCS:.c=.o)))
+
+define rc_rule
+$(OBJDIR)/rc/$(subst /,_,$(1:.c=.o)): $(RC)/src/$(1)
+	@mkdir -p $$(dir $$@)
+	$$(CC) $$(CFLAGS) $$(RC_DEFS) -I$$(RC)/src -c -o $$@ $$<
+endef
+$(foreach s,$(RC_SRCS),$(eval $(call rc_rule,$(s))))
 
 # Map flattened object names back to their sources.
 define core_rule
@@ -79,7 +95,7 @@ $(OBJDIR)/app/%.o: $(NATIVE)/%.c
 
 host: $(OUT)/host/drive $(OUT)/host/lib/libandroid.so
 
-$(OUT)/host/drive: $(CORE_OBJS) $(LUA_OBJS) $(EXTRA_OBJS) $(APP_OBJS) $(OBJDIR)/app/drive.o
+$(OUT)/host/drive: $(CORE_OBJS) $(LUA_OBJS) $(EXTRA_OBJS) $(APP_OBJS) $(RC_OBJS) $(OBJDIR)/app/drive.o
 	$(CC) -o $@ $^ -lpthread -lm -ldl
 
 $(OUT)/host/lib/libandroid.so: $(NATIVE)/host_libandroid.c
@@ -88,7 +104,7 @@ $(OUT)/host/lib/libandroid.so: $(NATIVE)/host_libandroid.c
 
 android: $(OBJDIR)/libpordual.so
 
-$(OBJDIR)/libpordual.so: $(CORE_OBJS) $(LUA_OBJS) $(APP_OBJS)
+$(OBJDIR)/libpordual.so: $(CORE_OBJS) $(LUA_OBJS) $(APP_OBJS) $(RC_OBJS)
 	$(CC) -shared -nostdlib -fuse-ld=lld -o $@ $(SYS)/usr/lib/crtbegin_so.o $^ \
 	    -L$(SYS)/usr/lib -Wl,--gc-sections -Wl,-z,max-page-size=16384 -Wl,-soname,libpordual.so \
 	    -Wl,--version-script=$(NATIVE)/jni.map -Wl,-z,defs \

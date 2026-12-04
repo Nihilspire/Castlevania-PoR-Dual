@@ -26,6 +26,27 @@ final class Native {
     static native void rewind(boolean on, int every, int mb);
     static native void rewindHold(boolean held);
     static native void rewindInfo(int[] out);
+    /** RetroAchievements, softcore only (0.28, native/ra.c; Ra.java drives it). raInit: the client (no network
+     *  until a login); text in and out as UTF-8 bytes. raLogin: a password (token false) only passes through to
+     *  rc_client; keep the token raUser gives back. raLoad hashes the ROM: call it off the UI thread. raNext: the
+     *  next request { id, url, post or null, content type or null }, or null after waitMs; raReply answers it
+     *  (status -2: nothing came back). raPoll: "type\x1fid\x1fpoints\x1ftitle\x1fdescription\x1fframe" or null.
+     *  raUser "user\x1ftoken\x1fpoints"; raGame "id\x1ftitle\x1funlocked\x1ftotal\x1fhash" (empty if none). */
+    static native boolean raInit();
+    static native void raLogin(byte[] user, byte[] secret, boolean token);
+    static native void raLogout();
+    static native void raLoad(String romPath);
+    static native void raUnload();
+    static native void raReset();
+    static native void raIdle();
+    static native String[] raNext(int waitMs);
+    static native void raReply(int id, int status, byte[] body);
+    static native byte[] raPoll();
+    static native byte[] raUser();
+    static native byte[] raGame();
+    /** 0.29, the ACHIEVEMENTS page: the set's whole list (native/ra.h por_ra_list), empty if no set is loaded. */
+    static native byte[] raList();
+    static native String raUserAgent();
     static native void stateSave(int slot);
     static native void stateLoad(int slot);
     static native boolean stateBusy();
