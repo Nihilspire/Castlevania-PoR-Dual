@@ -4,6 +4,11 @@ Fuller references: `..\research\por-rom-format.md` (DSVEdit's formats and RAM ma
 `..\research\por-research-notes.md` (mastery, quests, drops). `..\Ram addresses.txt` is the
 RetroAchievements notes for the **EU** release: its addresses are +0x3520 from these.
 
+**Europe (ACBP, played since 0.27):** every address below from 0x020F61B0 to past 0x02122C00 is 0x3520 later in the
+Europe game (checked in the driver on its RAM dumps, `..\research\europe-support.md`); the panel keeps these USA
+addresses and moves them with `POR.ramAddr` (`app/assets/link/por.js`), the core with `POR_RAM()` (`gpu2d/wide.h`).
+Later RAM (the BSS past it) moves by 0x3720 or more; nothing here reads it.
+
 "Seen" = read in the desktop driver this session, from the user's 1000% save (Master's Keep) and a
 new game (Entrance), and checked against what the game shows or the ROM's own tables.
 

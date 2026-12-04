@@ -1,6 +1,6 @@
-# Portrait of Ruin Dual 0.26
+# Portrait of Ruin Dual 0.31
 
-*Castlevania: Portrait of Ruin* (DS, USA) as a Dual: the game you play and the DS's other screen (the
+*Castlevania: Portrait of Ruin* (DS, USA or Europe) as a Dual: the game you play and the DS's other screen (the
 map and status), each on its own display, with a **slide-out panel** over the map of things the game
 keeps to itself: sub-weapon mastery, Wind's quests, and enemy drops with their real chances.
 
@@ -9,8 +9,8 @@ reconstructed from **DraStic** r2.6.0.4a (original authors including Exophase), 
 here (app @ `97b71ac`, core @ `ef1a4ba`, our changes in `native/seedless-dual.patch`). Full credits:
 [CREDITS.md](CREDITS.md). Because the core is GPL, the source zip goes with any APK that's shared.
 
-**Nothing from the game ships.** You pick your own ROM (USA, `ACBE`); every name, number and table
-on the panel is read from it while the app runs.
+**Nothing from the game ships.** You pick your own ROM (USA, `ACBE`, or since 0.27 Europe, `ACBP`); every name,
+number and table on the panel is read from it while the app runs.
 
 This README is for building and testing. The page for players (what it does, what's needed, install, known
 issues) is [RELEASE.md](RELEASE.md), a draft until a release.
@@ -176,8 +176,11 @@ side: SETTINGS > BORDERS, GILDED FRAME, STONE or ROOM MIRRORED. How it works and
 CONTINUE (back where you left off; the app saves there when it goes to the background), START GAME,
 SAVE STATES (four slots, a picture each, SAVE and LOAD, press again to confirm), CHANGE ROM, SETTINGS
 (SCREENS ORIGINAL / SWAPPED / WIDE, BORDERS GILDED FRAME / STONE / ROOM MIRRORED in WIDE, SMOOTH
-PICTURE, TAB SIZE NORMAL / LARGE / LARGER (0.26), REWIND ON / OFF (0.24), CONTROLLER BUTTONS), EXIT. In play the pause menu has RESUME, LINK PANEL, SAVE
-STATES, SETTINGS, QUIT TO TITLE.
+PICTURE, TAB SIZE NORMAL / LARGE / LARGER (0.26), REWIND ON / OFF (0.24), RETROACHIEVEMENTS (0.28: ON / OFF,
+LOG IN / LOG OUT), CONTROLLER BUTTONS), EXIT. In play the pause menu has RESUME, LINK PANEL, SAVE
+STATES, SETTINGS, QUIT TO TITLE. The launcher's last line says which release is in (ROM: USA or ROM: EUROPE, 0.27).
+With a RetroAchievements set loaded (0.29), ACHIEVEMENTS follows SAVE STATES in the launcher and the pause menu, and
+sits in SETTINGS > RETROACHIEVEMENTS.
 
 ## Build
 
@@ -211,9 +214,164 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
   densities, every layout's panel size and every TAB SIZE, from two saves, with DROPS scrolled to its end: a 5 x 5 grid
   over every tab's band, wobbling taps, drags from a tab and on the cards, a card picked with a 5 dp wobble, nothing
   between the tabs and a list with a card or quest row half scrolled out. About 2 minutes. Run in place.
-- `tests/textcheck/textcheck.sh` runs at each TAB SIZE since 0.26 (`TABSIZES="0"` for NORMAL alone).
+- `tests/textcheck/textcheck.sh` runs at each TAB SIZE since 0.26 (`TABSIZES="0"` for NORMAL alone). Since 0.27 it
+  takes another ROM and its dumps: `ROM=~/por-work/eu/eu.nds DUMPS=~/por-work/eu/dumps RAMS="eu_keep eu_newgame eu_play"`.
+- `tests/region/region.sh` (0.27): the two releases (`Ds.region`) and each one's own save states (`Ds.swapStates`) on
+  the plain JVM: slots moved aside and brought back exactly, the battery save untouched. A second. Run in place.
+- Europe (0.27): `../research/europe-support.md` has the tables, the overlays and the test states (`~/por-work/eu`).
+- `tests/ra/ra.sh` (0.28): RetroAchievements in the desktop driver (the core's hooks, progress beside states) against
+  the driver's own mock server and a made-up set. About 30 s. Run in place.
+- `tests/ra/jvm/jvm.sh` (0.28): the app's own `Ra.java` and `Native.java` on the PC's JVM over `native/rajni.c` +
+  `ra.c` + rcheevos built for the PC (`testlib.c` stands in for the core), under `-Xcheck:jni`, talking HTTP to
+  `mockserver.py`: login by password and token, an expired token, the set by hash, unlocks, offline and back, the USA
+  ROM, a failed fetch tried again, LOG OUT, `Ra.send`'s statuses. Never RA's server. About a minute. Run in place.
+  0.29: the ACHIEVEMENTS list at each step (`Native.raList`, `Ra.achievements` / `achievementsJson`) and RA's pictures
+  (the mock serves made-up PNGs): fetched once, kept, on the cards and the page, retried; 84 checks, then the saved
+  JSON parsed by Python. 0.30: RA's warning entry in the mock set, kept out of the list, the counts and the cards;
+  88 checks. 0.31: a state loaded before its set (`RaJniTest.state`, the core's hook): its progress kept through a
+  dropped fetch and the unload, a state saved meanwhile given the same bytes, put in when the set loads; 96 checks.
+- `tests/ra/ra.sh` run F (0.31): the same in the driver: a state with progress loaded after `ra unload`, then the set
+  loaded again; the count goes on from the save's.
 
 ## Changes
+
+### 0.31 (2026-12-04)
+The two places Secret of Mana Dual 0.34 did better (Dual Playbook 13 "Not everywhere yet"; the user: "Yes fix"):
+- **A state's progress kept until the set loads.** CONTINUE right after the app starts loads its state at once on the
+  core thread, while the set is still being fetched (`Ra.ensure` hands the load to the pool; the state comes before
+  the answer). Through 0.30 the state hook saw no set and did nothing, so the measured counts (TEST 600 FRAMES here;
+  the real set's counted ones) started again from 0; the same with no connection.
+  - `native/ra.c`: a state loaded with no set loaded reads its `.ra` into `pend` ("kept until the set loads (N
+    bytes)"); `load_cb` puts it in with `rc_client_deserialize_progress_sized` once the set has loaded ("progress from
+    before the set: N bytes, put in"). A state saved meanwhile gets those bytes beside it (nothing has counted without
+    a set), so the progress isn't lost by a save either; with nothing waiting it's removed as before. A state loaded
+    with the set there clears it, so does a state with no `.ra`, START GAME's reset and the game's end (`por_ra_live(0)`).
+    A failed fetch keeps it, and so does the unload: the app unloads to ask again for the same game (`resumed()`).
+  - `write_whole` / `read_whole` (the `.tmp` and rename, as before) shared by both branches.
+- **"% OF PLAYERS HAVE IT" only on unlocked rows**, as Secret of Mana Dual shows it (`index.html` `achStatus`: `a.time
+  > 0`). A locked row reads LOCKED, its progress or MISSABLE and nothing about other players.
+
+**Tested on the PC:** `tests/ra/jvm/jvm.sh` 96 of 96 (5b: progress 481/600 saved, kept through a dropped fetch and
+`resumed()`'s unload, 482/600 after the set loaded; a state saved meanwhile byte for byte the same; one with no
+progress clears it) and the saved JSON (4 lists); `tests/ra/ra.sh` A-F with the driver rebuilt (F: 202 at the save,
+204 once the set loaded again, 304 100 frames on; B still "no progress file" for a state saved before any set);
+`menutest.py` (row 7 reads LOCKED, row 0 still "12% OF PLAYERS HAVE IT"). The APK: no DEV code, no build paths, no
+ROM pieces. **Not on a device yet.**
+
+### 0.30 (2026-12-04)
+- **RA's warning entry hidden** (the user: "Yes, hide it"). For a client it doesn't know, RA's server adds an entry
+  of its own to the set: "Warning: Unknown Emulator" (or "Warning: Outdated Emulator (please update)"), 0 points,
+  "Hardcore unlocks cannot be earned using this emulator.", which unlocks itself 300 frames in. On the Duo it made the
+  set read 89 instead of 88 and stood on the list with a "?" badge. It isn't one of the game's achievements, so:
+  - `native/ra.c`: `client_warning()` knows it by RAWeb's `Achievement::CLIENT_WARNING_ID` (101000001), or by 0
+    points and a title starting "Warning: "; `game_counts()` takes it out of rc_client's summary (the total, the
+    softcore unlock and its points, unsupported) for the list's heading, `por_ra_game` and the load's "u/t"; the list
+    skips it, and its events (the unlock) aren't queued, so no card. rc_client still keeps it and sends its unlock,
+    as the server expects; its badge isn't fetched (`Ra` fetches from the list).
+  - Tests: the mock set has the warning entry (101000001, `1=1.300.`, badge 00000) and a made-up second known only by
+    its title (101000002); every count in both tests still reads "of 3".
+
+**Tested on the PC:** `tests/ra/jvm/jvm.sh` 88 of 88 (the 84, plus: the warning entries not on the list or the page,
+their badge not fetched, their unlocks sent, no card, still 3 and 15 points) and the saved JSON (3 rows, none a
+warning); `tests/ra/ra.sh` with the driver rebuilt (both unlock themselves, no event for either, 0/3 and 3/3 as
+before); `menutest.py`. The APK: no DEV code, no build paths, no ROM pieces. **On the Duo** (Dec 4 16:06, over 0.29,
+saves kept): it starts and reads v0.30; the counts not yet seen there.
+
+### 0.29 (2026-12-04)
+- **ACHIEVEMENTS** (the user: "We need a way to check the whole list of achivements on device as well"): a page in the
+  launcher and pause menu (after SAVE STATES) and SETTINGS > RETROACHIEVEMENTS, only while a set is loaded. The set's
+  every achievement in rc_client's groups for a player (active challenges, recently unlocked, almost there, unlocked
+  but not sent yet, locked, unofficial, unsupported, unlocked), each with its points, description and a line: the
+  date unlocked, or PROGRESS n/m with a bar, or LOCKED; MISSABLE / PROGRESSION / WIN CONDITION; the share of players
+  who have it. Up / down by row (BACK after the last, wrapping), left / right by group, finger scroll and tap, B back
+  where it was opened; an unlock while it's open reads the list again.
+  - `native/ra.c` `por_ra_list` (`rc_client_create_achievement_list`, CORE, grouped by progress; records split by
+    `\x1e`, fields by `\x1f`), `Native.raList`, `Ra.achievements()` / `achievementsJson()` (plain Java, no org.json,
+    so the PC test checks the very string the page gets), `Host.raList`. The mock set has a type and a rarity.
+- **RA's pictures** (the user: "Can we use the images RA provides on first load with enabled?"): when a set loads with
+  RetroAchievements on, each achievement's badge and the game's icon are fetched from `media.retroachievements.org`
+  (`/Badge/<name>.png`, `/Images/<name>.png`) on two `ra-img` threads and kept in `files/ra-badges` (`b_<name>.png`,
+  `g_<name>.png`). The URL is built from RA's name for it, never taken from the server's answer, and only plain names
+  ([A-Za-z0-9_-]) are used; only a PNG under 1 MB is kept (written to `.tmp`, then renamed). Missing ones are asked
+  for again at each load, and when the page opens a minute after a failure. The page shows the kept files as
+  `file://` URLs (each row's badge, grey while locked; the icon in the heading; a plain square until fetched); the
+  unlock card shows the badge at its left, the set's card the game's icon (from its second load). Pad moves on the
+  page now only move the mark (no rebuild, so the pictures don't reload).
+  - `ra.c`: the event's 7th field is the badge name (the game's icon name for 101, load); the list's records end with
+    the badge name, its first record with the icon name. **Not `rc_api_set_image_host`:** rcheevos 12.3 with only its
+    image host set reads its unset web host (`strstr(NULL, ...)`) building each badge URL as a set loads.
+  - `Ra.Ui.card` takes a picture path; `ScreenView.showCard` decodes it once per card (32 DS px at the left).
+  - Nothing of the game's is in the APK: the pictures are RA's, fetched on the player's device. The tests use made-up
+    PNGs.
+
+**Tested on the PC:** `tests/ra/jvm/jvm.sh` 84 of 84 (pictures fetched once by plain names from the image host, the
+server's own BadgeURL elsewhere ignored, a bad name not fetched, the User-Agent, the cards' pictures, a missing badge
+asked for at the next load, an answer that isn't a PNG not kept, the minute's wait, no token in picture requests) and
+the saved JSON parsed; `tests/ra/ra.sh` with the driver rebuilt; `menutest.py` (88 made-up rows: groups, rows, status
+lines, text as text, pad moves, wrapping, finger scroll and tap, a refresh, back where it came from, no list, layout at
+five sizes; 86 pictures loaded, none on a row with no picture or with one from elsewhere, locked ones grey, the rows
+kept through pad moves). The APK: no DEV code, no build paths, no ROM pieces, no pictures bundled. **On the Duo**
+(Dec 4, the Europe ROM, the real set): the badges and the icon came and show on the list and the cards. It showed
+RA's own warning entry too ("2 OF 89"), hidden in 0.30.
+
+### 0.28 (2026-12-04)
+- **RetroAchievements, softcore only** (the user: "look at softcore support now", then "Yes, build 0.28").
+  SETTINGS > RETROACHIEVEMENTS (off by default): ON / OFF, LOG IN (the app's own box: the name and password typed on
+  the device, the password sent once to rc_client and wiped, only the token kept in prefs), LOG OUT, and lines saying
+  who's in, the set's n of total, the USA ROM's lack of a set, what's sent. Portrait of Ruin's set (game 9407) is
+  linked to the Europe ROM's hash only.
+  - **Native:** rcheevos 12.3.0 in `native/rcheevos` (MIT, a release build: no asserts); `native/ra.c` owns the
+    `rc_client` (hardcore, encore, unofficial, spectator off); two hooks in the core patch run `rc_client_do_frame`
+    at each frame boundary on the core thread and keep each state's progress in `rom_N.dss.ra` beside it;
+    `porjni.c` sets `por_ra_live` round each game (off before a quit tears the RAM down); `native/rajni.c` the JNI
+    (`Native.ra*`; text as UTF-8 bytes, no calls into Java).
+  - **App:** `Ra.java` (plain Java over `Core` / `Store` / `Ui`): a thread takes rc_client's requests and up to three
+    go at once over HTTPS (`HttpURLConnection`, 15 s timeouts, User-Agent `PoRDual/0.28 (Android <release>)
+    rcheevos/12.3`; nothing back = -2, which rc_client retries for unlocks); the token's login at the app's start;
+    the set asked for at each game (by ROM: not again for the same one; a failed fetch again after the menu; START
+    GAME resets the progress); `rc_client_idle` once a second while no frames run; events as cards. `ScreenView`
+    cards at the foot of the game picture (a heading, the title in gold, up to three lines, 4.5 s each, queued):
+    unlocks with points, the set loaded (n of total), no set for this ROM (USA: use the Europe ROM), offline, back
+    online, a server error, not logged in. The INTERNET permission (the app's first). `CREDITS.md`, the rcheevos
+    licence in the APK's licences, `RELEASE.md`'s RetroAchievements section.
+
+**Tested on the PC:** `tests/ra/ra.sh` (the native side in the driver, 5 runs) and the new `tests/ra/jvm/jvm.sh` (51
+checks, with `-Xcheck:jni` quiet): it found that `HttpURLConnection` in fixed-length streaming mode throws on a 401
+(RA's answer to an expired token) instead of giving the status, which would have kept a dead token; fixed.
+`menutest.py` with the new page (rows, calls, lines, layout at five sizes). The APK: the INTERNET permission, the 13
+`Native.ra*` symbols, no DEV code, no build paths in the library, no ROM pieces. **Not tried on a device, and never
+against RetroAchievements.org itself** (that needs your login): the login box, HTTPS to the real server, the cards'
+look and the cost of a frame are for the Duo.
+
+### 0.27 (2026-12-04)
+- **The Europe ROM works** (the user: "I put the Europe rom backup in. See if support can be added", then "Yes, build
+  0.27"). *Castlevania: Portrait of Ruin* (Europe, `ACBP`, SHA-1 `26fe05fa...`) is accepted beside the USA one. Its
+  English is the USA game's (4 of 1,865 texts differ), but its code, tables and RAM sit elsewhere, so each part finds
+  which release is in and uses its own addresses (`../research/europe-support.md`).
+  - **Core** (`native/seedless-dual.patch`): `cheats/engine.c` reads the game code from the header's copy in RAM
+    (`0x023FFE0C`): Europe's wide patch words are 8 bytes on, DEV GOD MODE / PHASE 0x7774 on (its overlay 5), and the
+    RAM the wide code reads (game state, room layers, room pointer) 0x3520 on (`por_ram_shift`, `POR_RAM()` in
+    `gpu2d/wide.h`, used by `wide3d.c` and `line.c`).
+  - **Panel** (`por.js`): a table per release (`REGIONS`): the overlays (Europe's English text table in 6, strings in
+    11 and 12; USA's 0 is its 5, 7 its 25, 8 its 26, room overlays 18 on), every arm9 table, the palettes; portraits
+    found through their asset number (`/sc/` in USA, `/sc2/` in Europe); `POR.ramAddr` moves `app.js`'s RAM reads
+    (`hex()`); the map's tile counts through `POR.arm9`; `art.js`'s palettes from the table. Loading a ROM clears
+    everything read from the last one.
+  - **App:** `Ds.GAME_CODES` / `ROM_SHA1S` / `REGION_NAMES`; CHANGE ROM takes either (an unknown file: NOT PORTRAIT OF
+    RUIN (USA OR EUROPE)); the launcher shows ROM: USA or ROM: EUROPE. **Each release keeps its own save states**
+    (`Ds.swapStates`): a state is one release's memory, so switching moves the other's slots (1-4, quick, CONTINUE)
+    to `User/savestates-<code>` and brings this one's back. **The battery save is shared**: Europe loads the USA
+    file (the user's 1000% file loads and plays).
+  - The Link and the Guide still take the USA ROM only (their own checks); Europe there is for later.
+
+**Tested on the PC:** Europe in the desktop driver: WIDE's game screens unchanged by the patch (88 of 88 frames with
+and without it, both releases); room ends in Europe's forest give a shift of -43 and +43 like USA's, the wide sides
+filled with room; DEV GOD and PHASE patch Europe's words and put them back. The panel on Europe against USA from the
+same save: the tables equal (444 items, 155 enemies, 37 quests, 807 rooms, 150 enemies placed), every tab, a card and
+a place change pixel-identical; `textcheck.sh` with Europe's three dumps at every size and TAB SIZE, no faults. USA
+unchanged: the panel pixel-identical to 0.26's on two saves; the Link's `poll()` check, `tests/guide/guidetest.py`,
+`keymap.sh` + `menutest.py` (the launcher's release line at four sizes), `tests/region/region.sh`. Not yet tried on a
+device.
 
 ### 0.26 (2026-12-04)
 - **The panel's tabs are easier to hit** (the user: "The navigation tabs on top (MASTERY, QUESTS, DROPS, and TALK are

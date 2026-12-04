@@ -13,15 +13,19 @@
   var ART = { ok: false };
 
   var H = 0x400, V = 0x800;
-  var SHEETS = { list: '/bc/f_zuenesel.dat', card: '/bc/f_zuenecont.dat' };
-  var PALS = { frame: 0x022D7168, box: 0x022D7188, card: 0x022D72B8 };   // overlay 8 RAM
+  var SHEETS = { list: '/bc/f_zuenesel.dat', card: '/bc/f_zuenecont.dat' };   // the same in both releases
+  // the menu palettes in overlay 8 RAM (USA: frame 0x022D7168, box 0x022D7188, card 0x022D72B8), by region (por.js)
+  var PALS = { frame: 'artFrame', box: 'artBox', card: 'artCard' };
 
   var raw = {}, pal = {}, canv = {}, font = null, glyphCache = {};
 
   ART.init = function () {
+    ART.ok = false;
+    canv = {}; glyphCache = {};   // a new ROM may be the other release (0.27)
     try {
+      var R = POR.R;
       for (var k in SHEETS) { raw[k] = POR.file(SHEETS[k]); if (!raw[k] || raw[k].length < 8192) return false; }
-      for (var p in PALS) { pal[p] = POR.palette(8, PALS[p]); if (!pal[p]) return false; }
+      for (var p in PALS) { pal[p] = POR.palette(R.ov8, R[PALS[p]]); if (!pal[p]) return false; }
       font = POR.font8();
       if (!font) return false;
     } catch (e) { return false; }

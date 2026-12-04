@@ -18,6 +18,30 @@
 
   var POR = { ok: false };
 
+  // ---- the two releases (0.27, research/europe-support.md): Portrait of Ruin USA (ACBE) and Europe (ACBP). Europe
+  // keeps the same data in other places: its overlays are numbered differently (USA's 0 is its 5, 7 its 25, 8 its 26,
+  // the room overlays 18 on; its English text is the table in 6 and the strings in 11 and 12, USA's 0, 1 and 2), its
+  // arm9 tables have moved, and the RAM the panel reads is 0x3520 on (ram). The bytes at each are the same as USA's
+  // but for asset numbers, which are each ROM's own. Every address below is the region's own.
+  var REGIONS = {
+    ACBE: { name: 'USA', ov0: 0, ov7: 7, ov8: 8, textOv: 0, text: 0x0221BA50, mainOv: 1, namesOv: 2, roomOv: 0,
+            dna: 0x020BE568, mapTiles: 0x020BF914, assets: 0x020CDAFC, areaList: 0x020DF36C, quests: 0x020DFD40,
+            portraits: 0x020E03DC, legs: 0x020E1CEC, head: 0x020E1FA4, accessory: 0x020E2334,
+            consumable: 0x020E2724, body: 0x020E2BA4, weapon: 0x020E3114, skillExt: 0x020E3B14, skill: 0x020E3CFC,
+            players: 0x0221E7F4, skillGfx: 0x0221ED18, rirePal: 0x022C16F8, portraitPal: 0x022C5860,
+            artFrame: 0x022D7168, artBox: 0x022D7188, artCard: 0x022D72B8, ram: 0 },
+    ACBP: { name: 'EUROPE', ov0: 5, ov7: 25, ov8: 26, textOv: 6, text: 0x02225280, mainOv: 11, namesOv: 12, roomOv: 18,
+            dna: 0x020BF2F8, mapTiles: 0x020C06A4, assets: 0x020CEE78, areaList: 0x020E2288, quests: 0x020E2C70,
+            portraits: 0x020E330C, legs: 0x020E4FD4, head: 0x020E528C, accessory: 0x020E561C,
+            consumable: 0x020E5A0C, body: 0x020E5E8C, weapon: 0x020E63FC, skillExt: 0x020E6DFC, skill: 0x020E6FE4,
+            players: 0x022243D0, skillGfx: 0x022248F4, rirePal: 0x022C4FFC, portraitPal: 0x022CB128,
+            artFrame: 0x022DC19C, artBox: 0x022DC1BC, artCard: 0x022DC2EC, ram: 0x3520 }
+  };
+  var R = REGIONS.ACBE;
+  /** A USA RAM address (the panel's reads, RAM-MAP.md) in this ROM's release: Europe's are 0x3520 on from the game
+   *  state (0x020F61B0) to past the last the panel reads (0x02122BE6). */
+  POR.ramAddr = function (a) { return R.ram && a >= 0x020F61B0 && a < 0x02122C00 ? a + R.ram : a; };
+
   // ---- file layout: arm9 and overlays (header, y9 table, FAT)
   var head, ov = [], files = {}, fatB = null, fntIndex = null;
   function overlay(n) {
@@ -41,15 +65,17 @@
     if (o < 0 || o + len > f.data.length) return null;
     return f.data.subarray(o, o + len);
   }
+  /** Bytes of the main code (arm9) at a RAM address, once loaded. */
+  POR.arm9 = function (addr, len) { return arm9 ? a9(addr, len) : null; };
 
-  // ---- text (USA single-byte encoding)
+  // ---- text (the single-byte encoding of USA's and Europe's English)
   var SPECIAL = '・¡¢£¨©®°±´¸¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýŒœˆ˜‐‗‘’‚“”„•…′″›※€™«»⁰';
   var BUTTONS = ['L', 'R', 'A', 'B', 'X', 'Y', '←', '→', '↑', '↓'];
   var textPtr = null;
   function text(id) {
     if (!textPtr || id < 0 || id > 0x748) return '';
     var p = u32(textPtr, id * 4);
-    var n = (id <= 0x00B || (id >= 0x6BE && id <= 0x747)) ? 2 : 1;
+    var n = (id <= 0x00B || (id >= 0x6BE && id <= 0x747)) ? R.namesOv : R.mainOv;
     var f = overlay(n);
     if (!f) return '';
     var o = p - f.ram + 2, d = f.data, s = '';
@@ -78,7 +104,7 @@
   POR.speeches = function (id) {
     if (speechCache[id]) return speechCache[id];
     if (!textPtr || id < 0 || id > 0x748) return [];
-    var n = (id <= 0x00B || (id >= 0x6BE && id <= 0x747)) ? 2 : 1, f = overlay(n);
+    var n = (id <= 0x00B || (id >= 0x6BE && id <= 0x747)) ? R.namesOv : R.mainOv, f = overlay(n);
     if (!f) return [];
     var d = f.data, o = u32(textPtr, id * 4) - f.ram + 2, out = [], cur = null, s = '';
     function box() {
@@ -110,19 +136,21 @@
   };
 
   /** A dialogue portrait (0.18, the TALK tab), by the text's {PORTRAIT p} code: entry p of the table at 0x020E03DC
-   *  (12 bytes: the picture's wrapper in overlay 7, its name such as "fjona00", its asset number; 0x00-0x09
-   *  Jonathan, 0x0A-0x0F and 0x33-0x36 Charlotte) names /sc/f_<name>.dat, 128x128 at a byte a pixel, row by row
-   *  (not tiles), 0 transparent. All of them share the 256-colour palette at 0x022C5860 in overlay 7 (a 4-byte
-   *  header, 00 01 10 00, then the colours). Returns { w: 128, h: 128, data: RGBA } or null. */
+   *  (USA; 12 bytes: the picture's wrapper in overlay 7, its name such as "fjona00", its asset number; 0x00-0x09
+   *  Jonathan, 0x0A-0x0F and 0x33-0x36 Charlotte). The asset is f_<name>.dat (/sc/ in USA, /sc2/ in Europe),
+   *  128x128 at a byte a pixel, row by row (not tiles), 0 transparent. All of them share the 256-colour palette at
+   *  0x022C5860 in overlay 7 (a 4-byte header, 00 01 10 00, then the colours). Returns { w: 128, h: 128, data: RGBA }
+   *  or null. */
   POR.portrait = function (p) {
     if (!(p >= 0 && p <= 0x36)) return null;
-    var e = a9(0x020E03DC + p * 12, 12);
+    var e = a9(R.portraits + p * 12, 12);
     if (!e) return null;
     var nb = a9(u32(e, 4), 16), nm = '';
     if (!nb) return null;
     for (var i = 0; i < 16 && nb[i]; i++) nm += String.fromCharCode(nb[i]);
     if (!/^f[a-z]{4}[0-9]{2}$/.test(nm)) return null;
-    var f = POR.file('/sc/f_' + nm + '.dat'), pl = ovRead(7, 0x022C5860, 4 + 512);
+    var as = assetFile(u16(e, 8)), want = '/f_' + nm + '.dat';
+    var f = as && as.path.slice(-want.length) === want ? as.data : null, pl = ovRead(R.ov7, R.portraitPal, 4 + 512);
     if (!f || f.length < 16384 || !pl || pl[2] !== 0x10) return null;
     var cols = [];
     for (var c = 0; c < 256; c++) {
@@ -139,28 +167,33 @@
   };
 
   // ---- tables
-  var ITEM_TABLES = [   // DSVEdit's ITEM_TYPES order: global ids are cumulative in this order
-    { kind: 'consumable', addr: 0x020E2724, count: 96, size: 12 },
-    { kind: 'weapon', addr: 0x020E3114, count: 73, size: 32 },
-    { kind: 'body', addr: 0x020E2BA4, count: 58, size: 24 },
-    { kind: 'head', addr: 0x020E1FA4, count: 38, size: 24 },
-    { kind: 'legs', addr: 0x020E1CEC, count: 29, size: 24 },
-    { kind: 'accessory', addr: 0x020E2334, count: 42, size: 24 },
-    { kind: 'skill', addr: 0x020E3CFC, count: 108, size: 24 }
+  var ITEM_TABLES = [   // DSVEdit's ITEM_TYPES order: global ids are cumulative in this order; each at R[kind]
+    { kind: 'consumable', count: 96, size: 12 },    // USA 0x020E2724
+    { kind: 'weapon', count: 73, size: 32 },        // 0x020E3114
+    { kind: 'body', count: 58, size: 24 },          // 0x020E2BA4
+    { kind: 'head', count: 38, size: 24 },          // 0x020E1FA4
+    { kind: 'legs', count: 29, size: 24 },          // 0x020E1CEC
+    { kind: 'accessory', count: 42, size: 24 },     // 0x020E2334
+    { kind: 'skill', count: 108, size: 24 }         // 0x020E3CFC
   ];
   var AREA_TEXT = { 1: 0x5B0, 2: 0x5B1, 3: 0x5B2, 4: 0x5B3, 5: 0x5B6, 6: 0x5B7, 7: 0x5B4, 8: 0x5B5, 9: 0x5AF, 11: 0x5AE };
   var CASTLE_SECTOR_TEXT = [0x5A8, 0x5A8, 0x5A9, 0x5AA, 0x5AA, 0x5AA, 0x5AA, 0x5AB, 0x5AB, 0x5AD, 0x5AC, 0x5AC, 0x5AC];
-  var AREA_OVERLAYS = [   // area -> sector -> room overlay (DSVEdit AREA_INDEX_TO_OVERLAY_INDEX)
+  var AREA_OVERLAYS = [   // area -> sector -> room overlay (DSVEdit AREA_INDEX_TO_OVERLAY_INDEX; USA's, + R.roomOv)
     [78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90], [93, 94, 95], [104, 105, 106], [91, 92], [102, 103],
     [96, 97, 98], [107, 108], [99, 100, 101], [109, 110, 111, 112], [113], [114, 114, 114], [115], [117]
   ];
 
   POR.load = function () {
-    speechCache = {};
+    // a new ROM may be the other release: nothing read from the last one is kept
+    speechCache = {}; files = {}; ov = []; assetFiles = {}; rireCache = {}; POR.rooms = {}; POR.placed = false;
+    arm9 = null;
     head = bytes(0, 0x200);
     if (!head) return false;
     var code = String.fromCharCode(head[12], head[13], head[14], head[15]);
-    if (code !== 'ACBE') { POR.error = 'NOT PORTRAIT OF RUIN (USA)'; return false; }
+    if (!REGIONS[code]) { POR.error = 'NOT PORTRAIT OF RUIN (USA / EUROPE)'; return false; }
+    R = REGIONS[code];
+    POR.region = R.name;
+    POR.R = R;
     arm9 = bytes(u32(head, 0x20), u32(head, 0x2C));
     var y9 = bytes(u32(head, 0x50), u32(head, 0x54));
     var fat = bytes(u32(head, 0x48), u32(head, 0x4C));
@@ -172,13 +205,13 @@
       var st = u32(fat, fid * 8), en = u32(fat, fid * 8 + 4);
       ov[id] = { ram: u32(y9, i * 32 + 4), start: st, size: en - st };
     }
-    textPtr = ovRead(0, 0x0221BA50, 0x749 * 4);
+    textPtr = ovRead(R.textOv, R.text, 0x749 * 4);
     if (!textPtr) return false;
 
     // items, by global id
     var items = [], g = 0;
     ITEM_TABLES.forEach(function (t, ti) {
-      var b = a9(t.addr, t.count * t.size);
+      var b = a9(R[t.kind], t.count * t.size);
       for (var i = 0; i < t.count; i++, g++) {
         var nm;
         if (t.kind === 'skill') nm = name(0x3E6 + i);
@@ -189,7 +222,7 @@
     POR.items = items;
 
     // enemies (DNA), 155
-    var dna = a9(0x020BE568, 155 * 0x20), enemies = [];
+    var dna = a9(R.dna, 155 * 0x20), enemies = [];
     for (var e = 0; e < 155; e++) {
       var o = e * 0x20;
       enemies.push({
@@ -204,7 +237,7 @@
     POR.enemies = enemies;
 
     // sub-weapons: SP to master (skill extra data, 6 bytes each, skills 0x00-0x50)
-    var ext = a9(0x020E3B14, 81 * 6), sub = [];
+    var ext = a9(R.skillExt, 81 * 6), sub = [];
     for (var s = 0; s <= 0x26; s++) {
       var need = u16(ext, s * 6 + 2);
       var it = items[0x150 + s];
@@ -214,7 +247,7 @@
     POR.subweapons = sub;
 
     // quests, 37
-    var qt = a9(0x020DFD40, 37 * 0x10), quests = [];
+    var qt = a9(R.quests, 37 * 0x10), quests = [];
     for (var q = 0; q < 37; q++) {
       var r = u16(qt, q * 16), mods = u16(qt, q * 16 + 4);
       quests.push({ index: q, name: name(0x627 + q), desc: text(0x64C + q),
@@ -283,10 +316,10 @@
     return POR.ELEMENTS.filter(function (n, i) { return (bits >> i) & 1; });
   };
 
-  /** The game's bestiary picture of an enemy (research/por-sprites.md 2): /sc/f_rireNN.dat (NN = id / 4)
-   *  is a 128x128 page of 8x8 tiles, 4 bits a pixel (low nibble the even x, 0 transparent), each
-   *  enemy a 64x64 quadrant (id % 4: top-left, top-right, bottom-left, bottom-right); the palette list
-   *  for the file is at 0x022C16F8 + NN*0x84 in overlay 7, 4 palettes after a 4-byte header, one per
+  /** The game's bestiary picture of an enemy (research/por-sprites.md 2): /sc/f_rireNN.dat (NN = id / 4, the same
+   *  path in both releases) is a 128x128 page of 8x8 tiles, 4 bits a pixel (low nibble the even x, 0 transparent),
+   *  each enemy a 64x64 quadrant (id % 4: top-left, top-right, bottom-left, bottom-right); the palette list
+   *  for the file is at 0x022C16F8 + NN*0x84 in overlay 7 (USA), 4 palettes after a 4-byte header, one per
    *  quadrant. Returns { w: 64, h: 64, data: RGBA } or null. */
   var rireCache = {};
   POR.bestiary = function (id) {
@@ -294,7 +327,7 @@
     var nn = Math.floor(id / 4), k = id % 4;
     var page = rireCache[nn];
     if (page === undefined) page = rireCache[nn] = POR.file('/sc/f_rire' + (nn < 10 ? '0' : '') + nn + '.dat') || null;
-    var pl = ovRead(7, 0x022C16F8 + nn * 0x84, 0x84);
+    var pl = ovRead(R.ov7, R.rirePal + nn * 0x84, 0x84);
     if (!page || page.length < 8192 || !pl) return null;
     var cols = [];
     for (var c = 0; c < 16; c++) {
@@ -324,11 +357,11 @@
     0x1A: [10, 1, 1, 0], 0x1B: [6, 14, 14, 0], 0x1C: [6, 17, 18, 0], 0x1D: [6, 4, 5, 0],
     0x22: [6, 5, 5, 0], 0x25: [9, 0, 0, 0], 0x26: [-1, 404, 404, 0]
   };
-  /** A file by its asset number (the asset list at 0x020CDAFC, 0x20 bytes each, the path at +6). */
+  /** A file by its asset number (the asset list at 0x020CDAFC in USA, 0x20 bytes each, the path at +6). */
   var assetFiles = {};
   function assetFile(idx) {
     if (assetFiles[idx] !== undefined) return assetFiles[idx];
-    var b = a9(0x020CDAFC + idx * 0x20 + 6, 26), p = '';
+    var b = a9(R.assets + idx * 0x20 + 6, 26), p = '';
     if (b) for (var i = 0; i < 26 && b[i]; i++) p += String.fromCharCode(b[i]);
     assetFiles[idx] = p ? { path: p, data: POR.file(p) } : null;
     return assetFiles[idx];
@@ -377,7 +410,7 @@
       var s = (y0 + py) * W + x0 + px, c = idx[s];
       if (c < 0) continue;
       var row = palRow[s];
-      if (!pals[row]) pals[row] = ovRead(7, palAddr + 4 + row * 32, 32);
+      if (!pals[row]) pals[row] = ovRead(R.ov7, palAddr + 4 + row * 32, 32);
       var pb = pals[row];
       if (!pb) continue;
       var v = u16(pb, c * 2), r = v & 31, g = (v >> 5) & 31, bl = (v >> 10) & 31, d = (py * cw + px) * 4;
@@ -391,9 +424,9 @@
     if (!pick) return null;
     var frame = mastered ? pick[2] : pick[1];
     if (pick[0] < 0) {
-      // Jonathan (player list entry 0 at 0x0221E7F4, overlay 0): +0x08 palette, +0x10 GFX asset of his
+      // Jonathan (player list entry 0 at 0x0221E7F4, overlay 0, in USA): +0x08 palette, +0x10 GFX asset of his
       // first page (his dash frame's part is on page 21), +0x12 sprite asset
-      var pl = ovRead(0, 0x0221E7F4, 0x14);
+      var pl = ovRead(R.ov0, R.players, 0x14);
       if (!pl) return null;
       var spr = assetFile(u16(pl, 0x12)), page = assetFile(u16(pl, 0x10) + 21);
       if (!spr || !page || !/f_tpm15\.dat$/.test(page.path)) return null;
@@ -401,9 +434,9 @@
       return spriteFrame(spr.data, pages, u32(pl, 0x08), frame, pick[3]);
     }
     // the skill table's byte +4 is its effect sprite's entry + 1 (a check that this is the right ROM)
-    var sk = a9(0x020E3CFC + skill * 0x18, 0x18);
+    var sk = a9(R.skill + skill * 0x18, 0x18);
     if (!sk || sk[4] - 1 !== pick[0]) return null;
-    var e = ovRead(0, 0x0221ED18 + pick[0] * 16, 16);
+    var e = ovRead(R.ov0, R.skillGfx + pick[0] * 16, 16);
     if (!e) return null;
     var gfx = assetFile(u16(e, 0)), sp = assetFile(u16(e, 2));
     if (!gfx || !sp || !gfx.data || gfx.data.length < 8192) return null;
@@ -439,7 +472,7 @@
   POR.placed = false;
   POR.placeEnemies = function () {
     if (POR.placed) return;
-    var list = a9(0x020DF36C, 14 * 4);
+    var list = a9(R.areaList, 14 * 4);
     function ptr(v) { return v >= 0x02000000 && v < 0x02400000; }
     var allSectors = [], perArea = [];
     for (var area0 = 0; area0 < 13; area0++) {
@@ -466,6 +499,7 @@
       var sectors = perArea[area];
       for (var si = 0; si < sectors.length; si++) {
         var ovn = (AREA_OVERLAYS[area] || [])[si], lim = limitAfter(sectors[si]);
+        if (ovn !== undefined) ovn += R.roomOv;
         for (var r = 0; r < 256; r++) {
           var rp = sectors[si] + r * 4;
           if (rp >= lim) break;
@@ -490,7 +524,7 @@
         }
       }
       // free the room overlays of this area again: only the placements are kept
-      (AREA_OVERLAYS[area] || []).forEach(function (n) { delete files[n]; });
+      (AREA_OVERLAYS[area] || []).forEach(function (n) { delete files[n + R.roomOv]; });
     }
     POR.placed = true;
   };

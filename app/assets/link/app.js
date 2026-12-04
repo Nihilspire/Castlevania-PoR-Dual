@@ -6,7 +6,7 @@
  * One canvas, drawn at a whole number of screen pixels per page pixel, in the game's 8 px font. */
 (function () {
   'use strict';
-  var VERSION = '0.26';
+  var VERSION = '0.31';
   var N = window.Native, POR = window.POR, ART = window.ART;
   var cv = document.getElementById('c'), cx = cv.getContext('2d');
   var W = 360, H = 270, S = 1;
@@ -80,9 +80,9 @@
   if (!TABS.some(function (t) { return t[0] === state.tab; })) state.tab = 'drops';
   var hits = [];
 
-  // ---- RAM
+  // ---- RAM (every address here is USA's, RAM-MAP.md; POR.ramAddr moves it for a Europe ROM, 0.27)
   function hex(addr, len) {
-    var s = N.ram(addr, len);
+    var s = N.ram(POR.ramAddr(addr), len);
     if (!s || s.length < len * 2) return null;
     var b = new Uint8Array(len);
     for (var i = 0; i < len; i++) b[i] = parseInt(s.substr(i * 2, 2), 16);
@@ -244,7 +244,7 @@
               ['Nest of Evil', 0x0211194E]];
   var MAP_SHORT = ['Castle', 'Haze', '13th St.', 'Sandy', 'Forgotten', 'Fools', 'Paradise', 'Forest', 'Academy', 'Nest'];
   var MAP_BASE = 0x02111794, MAP_LEN = 0x1DA;   // every area's explored-tile bits, 2 a tile
-  var mapTiles = null;   // each map's tile count, the game's own table (arm9 0x020BF914, MapGetTotalNumTiles)
+  var mapTiles = null;   // each map's tile count, the game's own table (arm9 0x020BF914 in USA, MapGetTotalNumTiles)
   // boss flags 0x021119DC bits 1-16: Dullahan to Death (DSVEdit's list). Not Dracula's (17): a finished file clears it
   // after the credits (every 1000% save holds 0x00F9FFFE); the card's heading says he's beaten
   var BOSS_BITS = 16;
@@ -263,8 +263,8 @@
 
   function readMapTiles() {
     try {
-      var s = atob(N.rom(0x4000 + 0x020BF914 - 0x02000000, 20) || ''), t = [];
-      for (var i = 0; i < 10; i++) t.push(s.charCodeAt(i * 2) | (s.charCodeAt(i * 2 + 1) << 8));
+      var b = POR.arm9(POR.R.mapTiles, 20), t = [];
+      for (var i = 0; i < 10; i++) t.push(b[i * 2] | (b[i * 2 + 1] << 8));
       mapTiles = t.every(function (n) { return n > 0 && n < 2000; }) ? t : null;
     } catch (e) { mapTiles = null; }
   }

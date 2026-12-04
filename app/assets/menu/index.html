@@ -42,6 +42,33 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
 .bh{font-size:2.2vh;letter-spacing:.3em;color:#e8c15a;text-align:center;padding:.4vh 0;background:rgba(14,10,36,.84);text-shadow:0 .2vh 0 #10081e}
 .list.row{flex-direction:row;justify-content:center;gap:2.4vh;margin-top:1.6vh;min-width:0}
 .list.row .it{font-size:2.6vh;padding:1vh 2.6vh}
+/* ACHIEVEMENTS (0.29): the loaded set's whole list in a box that scrolls (pad or finger), grouped as rc_client groups it */
+.ahead{text-align:center;margin-bottom:1.4vh;max-width:94vw}
+.ahead .t1{font-size:4.6vh;letter-spacing:.12em;color:#e8c15a;text-shadow:0 .3vh 0 #2a0c18,0 0 1.6vh rgba(10,6,24,.9)}
+.ahead .t2{font-size:2.2vh;letter-spacing:.06em;color:#c8bcff;margin-top:.5vh;text-shadow:0 .2vh 0 #10081e}
+.alist{position:relative;box-sizing:border-box;width:min(150vh,94vw);height:58vh;overflow-y:auto;overflow-x:hidden;
+  touch-action:pan-y;padding:0 1.4vh 1vh;border:.3vh solid #5b4fb8;background:rgba(10,8,28,.9)}
+.ah{font-size:2.1vh;letter-spacing:.3em;color:#e8c15a;padding:1.6vh .4vh .6vh;border-bottom:.2vh solid #3a3270}
+.ac{margin-top:.8vh;padding:.9vh 1.4vh;border:.3vh solid transparent;background:rgba(24,18,60,.72);cursor:pointer}
+.ac.sel{border-color:#e8c15a;background:rgba(52,36,110,.9)}
+.ac .at{display:flex;justify-content:space-between;align-items:baseline;gap:2vh;font-size:2.7vh;color:#bdb7e6}
+.ac.won .at{color:#e8c15a}
+.ac .at span{overflow-wrap:anywhere}
+.ac .at b{font-weight:normal;white-space:nowrap;font-size:2.1vh;color:#c8bcff}
+.ac .ad{font-size:2.2vh;color:#e4e0f6;margin-top:.4vh;overflow-wrap:anywhere}
+.ac .as{font-size:1.9vh;letter-spacing:.05em;color:#9a94c8;margin-top:.5vh}
+.ac .as i{font-style:normal;color:#f08070}
+.ac.unsup{opacity:.55}
+.ac .bar{height:.6vh;margin-top:.6vh;background:#2a2450}
+.ac .bar i{display:block;height:100%;background:#b4a6ff}
+/* RA's pictures (0.29): each badge at the row's left (grey while locked), the game's icon in the heading; a plain
+   square until a picture has been fetched */
+.ac{display:flex;gap:1.6vh;align-items:flex-start}
+.ac .ab{flex:1;min-width:0}
+.ac .ai{flex:none;width:7.6vh;height:7.6vh;box-sizing:border-box;border:.25vh solid #3a3270;background:#1a1440;image-rendering:auto}
+.ac:not(.won) img.ai{filter:grayscale(1) brightness(.6)}
+.ac.won .ai{border-color:#e8c15a}
+.ahead .t1 img{width:5.4vh;height:5.4vh;vertical-align:-1vh;margin-right:1.4vh;border:.25vh solid #e8c15a}
 </style></head>
 <body><div id="wrap"></div><div id="foot"></div>
 <script src="scene.js"></script>
@@ -121,6 +148,7 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
         a.push(['START GAME', function(){ H.start(false); }, !info.rom]);
       }
       a.push(['SAVE STATES', function(){ page = 'states'; slotSel = 0; slotBtn = info.started ? 0 : 1; render(); }]);
+      if (raSet()) a.push(['ACHIEVEMENTS', openAch]);   // 0.29: while a set is loaded
       if (!info.started) a.push([info.rom ? 'CHANGE ROM' : 'PICK ROM', function(){ H.pickRom(); }]);
       a.push(['SETTINGS', function(){ page = 'settings'; sel = 0; render(); }]);
       if (info.started) a.push(['QUIT TO TITLE', function(){ H.quit(); }]);
@@ -144,16 +172,160 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
       s.push(['TAB SIZE: ' + ['NORMAL', 'LARGE', 'LARGER'][ts], function(){ H.setInt('tabSize', (ts + 1) % 3); I(); render(); }]);
       // REWIND (0.24): hold its combo (L3 & X) or key to go back; off, nothing is kept (and no time spent)
       s.push(['REWIND: ' + (info.rewind === false ? 'OFF' : 'ON'), function(){ H.set('rewind', info.rewind === false); I(); render(); }]);
+      // RETROACHIEVEMENTS (0.28): its own page (on / off, log in and out, what's loaded)
+      if (info.ra && H.raOn) s.push(['RETROACHIEVEMENTS: ' + (info.ra.on ? 'ON' : 'OFF'), function(){ page = 'ra'; sel = 0; msg = ''; render(); }]);
       if (H.binds) s.push(['CONTROLLER BUTTONS', openButtons]);
       s.push(['BACK', function(){ page = 'main'; sel = 0; render(); }]);
       return s;
     }
+    if (page === 'ra') {
+      // RETROACHIEVEMENTS (0.28): softcore only. LOG IN opens the app's own box for the name and password (the
+      // password never comes to this page); only the token RetroAchievements gives back is kept.
+      var r = info.ra || {};
+      var a = [['RETROACHIEVEMENTS: ' + (r.on ? 'ON' : 'OFF'), function(){ msg = ''; H.raOn(!r.on); }]];
+      if (r.user) a.push(['LOG OUT', function(){ H.raLogout(); }]);
+      else a.push(['LOG IN', function(){ msg = ''; H.raLogin(); }, r.state === 'busy']);
+      if (raSet()) a.push(['ACHIEVEMENTS', openAch]);   // 0.29
+      a.push(['BACK', leaveRa]);
+      return a;
+    }
     return [];
+  }
+  // ACHIEVEMENTS (0.29; the user: "We need a way to check the whole list of achivements on device as well"): the
+  // loaded set's every achievement (Host.raList, Ra.achievementsJson), grouped as rc_client groups it for a player.
+  // From the main menu (launcher and pause) and SETTINGS > RETROACHIEVEMENTS while a set is loaded.
+  var ach = null, achSel = 0, achFrom = 'main', achScroll = false;
+  var BUCKETS = {6: 'ACTIVE CHALLENGES', 5: 'RECENTLY UNLOCKED', 7: 'ALMOST THERE', 8: 'UNLOCKED, NOT SENT YET',
+    1: 'LOCKED', 4: 'UNOFFICIAL', 3: 'NOT CHECKED BY THIS APP', 2: 'UNLOCKED'};
+  var MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  function raSet(){ var r = info.ra; return !!(r && r.on && r.game); }
+  function loadAch(){
+    try { ach = H.raList ? JSON.parse(H.raList()) : null; } catch(e) { ach = null; }
+    if (ach && !Array.isArray(ach.list)) ach = null;
+  }
+  function achN(){ return ach ? ach.list.length : 0; }
+  function openAch(){ achFrom = page; page = 'ach'; achSel = 0; msg = ''; loadAch(); achScroll = true; render(); }
+  /** Back where it was opened, on its ACHIEVEMENTS row. */
+  function leaveAch(){
+    page = achFrom; msg = '';
+    var a = items(); sel = 0;
+    for (var i = 0; i < a.length; i++) if (a[i][0] === 'ACHIEVEMENTS') sel = i;
+    render();
+  }
+  /** The first row of each group. */
+  function achGroups(){
+    var g = [];
+    if (ach) ach.list.forEach(function(a, i){ if (!i || a.b !== ach.list[i - 1].b) g.push(i); });
+    return g;
+  }
+  /** Up / down a row (BACK after the last), left / right a group, B back. */
+  function achPad(k){
+    var n = achN(), g = achGroups();
+    if (k === 'back') { leaveAch(); return; }
+    if (k === 'ok') { if (achSel >= n) leaveAch(); return; }
+    if (k === 'up') achSel = (achSel + n) % (n + 1);
+    else if (k === 'down') achSel = (achSel + 1) % (n + 1);
+    else if (k === 'right') { var nx = g.filter(function(i){ return i > achSel; })[0]; achSel = nx === undefined ? n : nx; }
+    else if (k === 'left') { var pv = g.filter(function(i){ return i < achSel; }); achSel = pv.length ? pv[pv.length - 1] : 0; }
+    achScroll = true;
+    achMark();
+  }
+  /** The picked row marked without building the list again (its pictures stay as they are), then brought into view. */
+  function achMark(){
+    var al = document.getElementById('alist');
+    if (!al && achN()) { render(); return; }
+    Array.prototype.forEach.call(document.querySelectorAll('#wrap .ac'), function(el){ el.classList.toggle('sel', +el.dataset.a === achSel); });
+    var b = document.querySelector('#wrap .list.row .it');
+    if (b) b.classList.toggle('sel', achSel >= achN());
+    achPlace(al ? al.scrollTop : 0);
+  }
+  /** An achievement's line under its description: when it was unlocked or how far along, its kind, and (once you
+   *  have it, as Secret of Mana Dual shows it) how many players have it. */
+  function achStatus(a){
+    var s = [];
+    if (a.time > 0) { var d = new Date(a.time * 1000); s.push('UNLOCKED ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear()); }
+    else if (a.b === 3) s.push('THIS APP CAN\'T CHECK IT');
+    else if (a.prog) s.push('PROGRESS ' + esc(a.prog));
+    else s.push('LOCKED');
+    if (a.type === 1) s.push('<i>MISSABLE</i>');
+    else if (a.type === 2) s.push('PROGRESSION');
+    else if (a.type === 3) s.push('WIN CONDITION');
+    if (a.time > 0 && a.rarity > 0) s.push((a.rarity >= 10 ? Math.round(a.rarity) : a.rarity.toFixed(1)) + '% OF PLAYERS HAVE IT');
+    return s.join(' · ');
+  }
+  function achHtml(){
+    var n = achN(), up = function(s){ return esc(String(s === undefined ? '' : s).toUpperCase()); };
+    var pic = function(u){ return /^file:\/\/\//.test(u || '') ? u : ''; };   // only the app's own kept pictures
+    var html = '<div class="ahead"><div class="t1">' + (ach && pic(ach.icon) ? '<img src="' + esc(pic(ach.icon)) + '" alt="">' : '') +
+      'ACHIEVEMENTS</div>';
+    if (ach) html += '<div class="t2">' + up(ach.title) + ' · ' + up(ach.unlocked) + ' OF ' + up(ach.total) + ' UNLOCKED · ' +
+      up(ach.points) + ' OF ' + up(ach.pointsTotal) + ' POINTS · SOFTCORE</div>';
+    html += '</div>';
+    if (n) {
+      var count = {};
+      ach.list.forEach(function(a){ count[a.b] = (count[a.b] || 0) + 1; });
+      html += '<div class="alist" id="alist">';
+      ach.list.forEach(function(a, i){
+        if (!i || a.b !== ach.list[i - 1].b) html += '<div class="ah">' + (BUCKETS[a.b] || 'OTHER') + ' · ' + count[a.b] + '</div>';
+        var pct = Math.max(0, Math.min(100, +a.pct || 0));
+        html += '<div class="ac' + (a.time > 0 ? ' won' : '') + (a.b === 3 ? ' unsup' : '') + (i === achSel ? ' sel' : '') +
+          '" data-a="' + i + '">' + (pic(a.badge) ? '<img class="ai" src="' + esc(pic(a.badge)) + '" alt="">' : '<div class="ai"></div>') +
+          '<div class="ab"><div class="at"><span>' + esc(a.title) + '</span><b>' + (+a.pts || 0) + (a.pts === 1 ? ' POINT' : ' POINTS') +
+          '</b></div>' + (a.desc ? '<div class="ad">' + esc(a.desc) + '</div>' : '') + '<div class="as">' + achStatus(a) + '</div>' +
+          (a.prog && !(a.time > 0) ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') + '</div></div>';
+      });
+      html += '</div>';
+    }
+    html += '<div class="list row"><div class="it' + (achSel >= n ? ' sel' : '') + '" data-i="' + n + '">BACK</div></div>';
+    html += '<div id="msg">' + (n ? 'UP / DOWN: MOVE · LEFT / RIGHT: NEXT GROUP · B: BACK'
+      : 'NO ACHIEVEMENTS LOADED: START A GAME WITH RETROACHIEVEMENTS ON') + '</div>';
+    return html;
+  }
+  /** Keeps the list where it was scrolled, and brings the picked row (and its group's heading) into view after a pad
+   *  move; a finger's scroll stays put. */
+  function achPlace(keep){
+    var al = document.getElementById('alist');
+    if (!al) { achScroll = false; return; }
+    al.scrollTop = keep;
+    var row = achScroll ? al.querySelector('.ac.sel') : null;
+    achScroll = false;
+    if (!row) return;   // BACK: shown under the box, the list stays where it is
+    var hd = row.previousElementSibling && row.previousElementSibling.className === 'ah' ? row.previousElementSibling : null;
+    var top = (hd || row).offsetTop, bot = row.offsetTop + row.offsetHeight;
+    if (top < al.scrollTop) al.scrollTop = top;
+    else if (bot > al.scrollTop + al.clientHeight) al.scrollTop = bot - al.clientHeight + 4;
+  }
+  /** Back to SETTINGS, on its RETROACHIEVEMENTS row. */
+  function leaveRa(){
+    msg = ''; page = 'settings';
+    var a = items(); sel = 0;
+    for (var i = 0; i < a.length; i++) if (a[i][0].indexOf('RETROACHIEVEMENTS') === 0) sel = i;
+    render();
+  }
+  /** The RETROACHIEVEMENTS page's lines under its rows: who's logged in, the set, what's sent. */
+  function raLines(){
+    var r = info.ra || {}, up = function(s){ return esc(String(s || '').toUpperCase()); }, l = [];
+    if (r.user) l.push('LOGGED IN AS ' + up(r.user) + ' · ' + up(r.points) + ' POINTS');
+    else if (r.state === 'busy') l.push('LOGGING IN' + (r.saved ? ' AS ' + up(r.saved) : '') + '...');
+    else if (r.state === 'failed') l.push('COULD NOT LOG IN: ' + up(r.err));
+    else l.push('NOT LOGGED IN');
+    if (r.on) {
+      if (r.game) l.push(up(r.game) + ': ' + up(r.unlocked) + ' OF ' + up(r.total) + ' UNLOCKED');
+      else if (r.loading) l.push('FETCHING THE ACHIEVEMENTS...');
+      else if (info.rom && info.romRegion === 'USA') l.push('THE SET IS FOR THE EUROPE ROM: YOUR ROM IS USA');
+      else if (r.noSet) l.push('RETROACHIEVEMENTS HAS NO SET FOR THIS ROM');
+      else if (r.gameErr) l.push('NO ACHIEVEMENTS THIS GAME: ' + up(r.gameErr));
+      l.push('SOFTCORE ONLY · YOUR NAME, UNLOCKS AND THE GAME YOU PLAY GO TO RETROACHIEVEMENTS.ORG');
+    } else l.push('OFF: NOTHING IS SENT TO RETROACHIEVEMENTS.ORG');
+    return l;
   }
   function render(){
     I();
-    var html = '<h1>PORTRAIT OF RUIN</h1><h2>DUAL</h2>';
-    if (page === 'states') {
+    var html = page === 'ach' ? '' : '<h1>PORTRAIT OF RUIN</h1><h2>DUAL</h2>';
+    var al0 = document.getElementById('alist'), keep = al0 ? al0.scrollTop : 0;
+    if (page === 'ach') {
+      html += achHtml();
+    } else if (page === 'states') {
       html += '<div class="slots">';
       (info.slots || []).forEach(function(s, i){
         var thumb = s.used ? H.thumb(s.n) : '';
@@ -184,12 +356,19 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
       var a = items();
       if (sel >= a.length) sel = a.length - 1;
       html += '<div class="list">' + a.map(function(it, i){ return '<div class="it' + (i === sel ? ' sel' : '') + (it[2] ? ' off' : '') + '" data-i="' + i + '">' + it[0] + '</div>'; }).join('') + '</div>';
-      html += '<div id="msg">' + (msg || (!info.rom ? 'PICK YOUR OWN PORTRAIT OF RUIN (USA) .NDS FILE' : '')) + '</div>';
+      // 0.27: USA or Europe; the launcher says which is in
+      if (page === 'ra') html += '<div id="msg">' + (msg ? esc(msg) + '<br>' : '') + raLines().join('<br>') + '</div>';
+      else html += '<div id="msg">' + (msg || (!info.rom ? 'PICK YOUR OWN PORTRAIT OF RUIN (USA OR EUROPE) .NDS FILE'
+        : !info.started && info.romRegion ? 'ROM: ' + esc(info.romRegion) : '')) + '</div>';
     }
     wrap.innerHTML = html;
     foot.textContent = 'v' + info.version + ' · SeedlessDS core (GPL-3.0, from DraStic) · ' + (info.second ? 'TWO SCREENS' : 'ONE SCREEN');
     Array.prototype.forEach.call(document.querySelectorAll('.it, .bd'), function(el){ el.onclick = function(){ sel = +el.dataset.i; act(); }; });
     Array.prototype.forEach.call(document.querySelectorAll('.b span'), function(el){ el.onclick = function(){ slotSel = +el.dataset.i; slotBtn = +el.dataset.b; act(); }; });
+    if (page === 'ach') {
+      achPlace(keep);
+      Array.prototype.forEach.call(document.querySelectorAll('.ac'), function(el){ el.onclick = function(){ achSel = +el.dataset.a; achMark(); }; });
+    }
   }
   function btn(label, i, b, off){
     var cls = (i === slotSel && b === slotBtn ? ' sel' : '') + (arm && arm.i === i && arm.b === b ? ' arm' : '') + (off ? ' off' : '');
@@ -212,6 +391,7 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
       return;
     }
     if (page === 'buttons') { buttonsAct(); return; }
+    if (page === 'ach') { leaveAch(); return; }   // its BACK, tapped
     var a = items(), it = a[sel];
     if (it && !it[2]) it[1]();
   }
@@ -228,15 +408,16 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
       render(); return;
     }
     if (page === 'buttons') { buttonsPad(k); return; }
+    if (page === 'ach') { achPad(k); return; }
     var a = items();
     if (k === 'up') sel = (sel + a.length - 1) % a.length;
     else if (k === 'down') sel = (sel + 1) % a.length;
     else if (k === 'ok') { act(); return; }
-    else if (k === 'back') { if (page !== 'main') { page = 'main'; sel = 0; } else if (info.started) { H.resume(); return; } }
+    else if (k === 'back') { if (page === 'ra') { leaveRa(); return; } if (page !== 'main') { page = 'main'; sel = 0; } else if (info.started) { H.resume(); return; } }
     render();
   };
   window.say = function(m){ msg = m; render(); };
-  window.refresh = function(){ render(); };
+  window.refresh = function(){ if (page === 'ach') loadAch(); render(); };   // 0.29: the list read again
   window.show = function(){ stopWaiting(); page = 'main'; sel = 0; msg = ''; arm = null; render(); if (window.sceneWake) sceneWake(); };
   window.sleep = function(){ if (window.sceneSleep) sceneSleep(); };   // the app hides the menu (play)
   render();

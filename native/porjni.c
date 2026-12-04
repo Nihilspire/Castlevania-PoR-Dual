@@ -10,12 +10,14 @@
 #include <android/log.h>
 #include <pthread.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
 #include "seedlessds/nds.h"
 #include "gpu/gpu2d/wide.h"
+#include "ra.h"
 
 #define TAG "PorDual"
 #define J(name) Java_com_jack_pordual_Native_##name
@@ -82,7 +84,9 @@ JNIEXPORT jboolean JNICALL J(run)(JNIEnv *env, jclass c, jstring rom, jint slot,
     ran = 1;
     { extern void por_rewind_release(void); por_rewind_release(); }   /* nothing of the last game's REWIND */
     set_live(1);
+    por_ra_live(1);   /* RetroAchievements (0.28) looks at each frame from the core's frame boundary */
     int ok = nds_load_rom(N, &o);
+    por_ra_live(0);
     set_live(0);
     (*env)->ReleaseStringUTFChars(env, rom, p);
     return ok ? JNI_TRUE : JNI_FALSE;
@@ -93,6 +97,7 @@ JNIEXPORT void JNICALL J(quit)(JNIEnv *env, jclass c)
     (void)env; (void)c;
     if (!N) return;
     set_live(0);
+    por_ra_live(0);   /* waits for a frame rc_client is looking at; none after, before the RAM goes */
     nds_quit(N);
 }
 

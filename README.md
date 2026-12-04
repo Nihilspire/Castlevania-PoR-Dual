@@ -1,6 +1,6 @@
-# Portrait of Ruin Dual 0.26
+# Portrait of Ruin Dual 0.31
 
-*Castlevania: Portrait of Ruin* (Nintendo DS, USA) companion application: A guide panel slides out over the screen with information taken from the running game's RAM addresses. It shows what the game keeps to itself or allows for easier access to the information:
+*Castlevania: Portrait of Ruin* (Nintendo DS, USA or Europe) companion application: A guide panel slides out over the screen with information taken from the running game's RAM addresses. It shows what the game keeps to itself or allows for easier access to the information:
 Sub-weapon mastery, what each of Wind's quests needs and where to find it, and every enemy's drops with your real chance of getting them, a dialogue log and some more improvements (Like widescreen support).
 
 
@@ -26,18 +26,24 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 - **Save states:** Four slots, each with a picture, plus a quick save and CONTINUE.
 - **Rewind, fast forward and combos:** hold L3 and X to rewind up to about a minute, L3 and R1 for fast forward, L3
   and L1 / L2 to save or load slot 1. Every button and combo can be remapped.
+- **RetroAchievements (softcore):** log in with your RetroAchievements.org account and earn Portrait of Ruin's
+  achievements as you play. Needs the Europe ROM. Off until you turn it on (see RetroAchievements).
+- **ACHIEVEMENTS list:** every achievement in the set with its badge, points and description, what you have and when
+  you got it, how far along the counted ones are, and, once you have one, how many players have it.
 
 
 ## What you need
 - **Android 8.0 or newer**, 64-bit (arm64-v8a).
 - **Two screens** for the two-screen layouts. Playtested with the Retroid Pocket Duo and Microsoft Surface Duo. On one-screen devices, use DOMINUS or WIDE
   SINGLE SCREEN (see Screens).
-- **Your own *Castlevania: Portrait of Ruin* (USA) game file:** a plain `.nds` file, not zipped, 64 MB.
-  SHA-1 `382602e3615b2282eead584014125e71b5b0f033`. The app checks the file when you pick it. Other regions aren't
-  accepted. A different dump of the USA game is accepted with a warning that some panel numbers may be off.
+- **Your own *Castlevania: Portrait of Ruin* (USA or Europe) game file:** a plain `.nds` file, not zipped, 64 MB.
+  USA SHA-1 `382602e3615b2282eead584014125e71b5b0f033`, Europe SHA-1 `26fe05fa12019facea91556e4e6b00ba6989e15d`.
+  The app checks the file when you pick it, and the launcher shows which one is in. Other regions (Japan) aren't
+  accepted. A different dump of either is accepted with a warning that some panel numbers may be off.
+- **For RetroAchievements:** the Europe ROM, an internet connection and a RetroAchievements.org account.
 
 ## Install
-1. Download `Portrait.of.Ruin.Dual.0.26.apk` from the Assets of
+1. Download `Portrait.of.Ruin.Dual.0.31.apk` from the Assets of
    [the latest release](https://github.com/Nihilspire/Castlevania-PoR-Dual/releases/latest).
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
@@ -94,6 +100,8 @@ back. Signed cards are kept on the device (up to 30).
 - **TAB SIZE:** NORMAL, LARGE or LARGER: how tall the panel's MASTERY / QUESTS / DROPS / TALK tabs are. Default
   NORMAL.
 - **REWIND:** ON or OFF. Default ON. Off, nothing is kept for rewinding.
+- **RETROACHIEVEMENTS:** ON or OFF (default OFF), LOG IN or LOG OUT, ACHIEVEMENTS once the set is loaded, and who's
+  logged in and how many of the set's achievements you have (see RetroAchievements).
 - **CONTROLLER BUTTONS:** every DS button plus PAUSE MENU, LINK PANEL, SWAP SCREENS, QUICK SAVE, QUICK LOAD, FAST
   FORWARD and REWIND (those two have no button until you give them one). Pick one, then press its new button; a button already in use swaps with
   it. The COMBOS column changes the combo key (L3) and the button each combo uses with it. BACK always opens the menu
@@ -105,8 +113,38 @@ back. Signed cards are kept on the device (up to 30).
 - **SAVE STATES:** four slots, each with a picture and the date. Press SAVE or LOAD, then again to confirm.
 - **Quick save and load** (L3 / R3) use a separate slot. L3 + L1 and L3 + L2 save and load slot 1.
 - **Rewind** (L3 + X held) doesn't undo the game's own save at a statue. Loading a state forgets what can be rewound.
+- **USA and Europe:** the game's own save is shared, so a USA save file carries on in the Europe game. Save states
+  belong to one or the other: changing the ROM to the other region puts the current states away and brings back that
+  region's.
 - Pause menu: RESUME, LINK PANEL (not in DOMINUS, where the panel is always open), SAVE STATES, SETTINGS, QUIT TO
   TITLE.
+
+## RetroAchievements
+SETTINGS > RETROACHIEVEMENTS: turn it ON, then LOG IN with your RetroAchievements.org name and password.
+- **Softcore only.** Save states, rewind and fast forward all stay usable; hardcore isn't offered.
+- **The Europe ROM only.** RetroAchievements links Portrait of Ruin's set to the Europe release, not the USA one. With
+  the USA ROM the game says there are no achievements for it.
+- **Your password** is typed into the app's own box and sent once, over HTTPS, to retroachievements.org. The app keeps
+  only the login token it gets back. LOG OUT forgets it.
+- **What's sent to retroachievements.org:** your user name and token, the game's fingerprint (a hash of the ROM, not
+  the ROM), each achievement you unlock, and while you play, every couple of minutes, what you're doing in the game
+  (rich presence). Nothing is sent while RETROACHIEVEMENTS is OFF.
+- **Pictures:** the first time the set loads, each achievement's badge and the game's icon are downloaded from
+  media.retroachievements.org (nothing of yours is sent with them) and kept on the device. A picture that couldn't be
+  downloaded is tried again later.
+- **ACHIEVEMENTS:** in the launcher, the pause menu and SETTINGS > RETROACHIEVEMENTS once the set is loaded. The whole
+  set in groups (recently unlocked, almost there, locked, unlocked), each with its badge (grey until you have it),
+  points, description, the date you got it or how far along you are, whether it's missable, and, once you have it,
+  how many players have it too. Up / down moves a row, left / right a group; the list scrolls by finger too.
+- **RetroAchievements' own warning:** RetroAchievements adds an entry of its own to the set for apps it doesn't
+  list, "Warning: Unknown Emulator" (0 points; it says hardcore can't be earned, and this app is softcore only
+  anyway). The app leaves it out of the list, the counts and the messages, so the numbers are the set's own.
+- **Messages:** an unlock shows at the foot of the game picture with its badge, title and points; so do the set
+  loading (how many you have), going offline and coming back.
+- **Progress** toward counted achievements is saved with each save state and comes back when you load it, also when
+  the state loads before the set has arrived (CONTINUE right after the app starts, or with no connection): it goes in
+  once the set loads.
+- **Offline:** an unlock still shows, and is sent when the connection comes back.
 
 
 ## Known issues
@@ -115,10 +153,12 @@ back. Signed cards are kept on the device (up to 30).
   side until the view moves. One Forest of Doom room's scenery doesn't quite line up at its end.
 - The panel is made for the main game with Jonathan and Charlotte. The Richter, Sisters and Old Axe Armor modes
   haven't been checked.
+- RetroAchievements: unlocks made offline wait in memory; if the app is closed before the connection comes back,
+  they aren't sent.
 
 ## Source and licence
 Portrait of Ruin Dual is free software under the GNU General Public License, version 3 or later (`LICENSE`). The
-source for this version is this repository, and `Portrait.of.Ruin.Dual.0.26.source.zip` beside the APK.
+source for this version is this repository, and `Portrait.of.Ruin.Dual.0.31.source.zip` beside the APK.
 `DEVELOPMENT.md` says how to build it.
 
 ## Credits
@@ -127,6 +167,8 @@ source for this version is this repository, and `Portrait.of.Ruin.Dual.0.26.sour
   r2.6.0.4a, whose original authors include Exophase; it isn't an official DraStic release.
 - **Within the core:** replacement BIOS files (BSD-2-Clause), game database entries from melonDS (GPL-3.0-or-later),
   Lua 5.3 (MIT).
+- **RetroAchievements:** rcheevos by the RetroAchievements team (MIT, https://github.com/RetroAchievements/rcheevos).
+  This app isn't affiliated with RetroAchievements.org.
 - **Game data formats** from LagoLunatic's DSVEdit (https://github.com/LagoLunatic/DSVEdit) and its RAM map.
 - **Quest hints** from the Castlevania Wiki and the GameFAQs guides by Nyst and Crypt.
 

@@ -62,6 +62,101 @@ final class ScreenView extends View {
         c.drawText(t, cx - tw / 2f, top + 14 * px, osdText);
     }
 
+    // RetroAchievements' cards (0.28): an unlock, the set loaded, offline and back, one at a time for CARD_MS at the
+    // foot of the picture: a small heading, the title in gold, the description under it (up to three lines).
+    static final long CARD_MS = 4500;
+    private final java.util.ArrayDeque<String[]> cards = new java.util.ArrayDeque<String[]>();
+    private String[] card;
+    private long cardUntil;
+    private final Paint cardHead = new Paint(Paint.ANTI_ALIAS_FLAG), cardTitle = new Paint(Paint.ANTI_ALIAS_FLAG),
+            cardText = new Paint(Paint.ANTI_ALIAS_FLAG), cardEdge = new Paint();
+    {
+        cardHead.setColor(0xFFB4A6FF);             // the launcher's lilac
+        cardHead.setLetterSpacing(0.08f);
+        cardTitle.setColor(0xFFE8C15A);            // its gold
+        cardTitle.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        cardText.setColor(0xFFF2F0FF);
+        cardEdge.setColor(0xFFE8C15A);
+        cardEdge.setStyle(Paint.Style.STROKE);
+    }
+
+    /** image (0.29): a picture file (an RA badge or the game's icon, kept by Ra) drawn at the card's left, or null. */
+    void showCard(String head, String title, String desc, String image) {
+        synchronized (cards) { if (cards.size() < 8) cards.add(new String[] { head, title, desc, image }); }
+        postInvalidate();
+    }
+
+    /** Words to lines no wider than w (a word wider than a line is cut), at most max lines, the last with "...". */
+    static java.util.List<String> wrap(Paint p, String s, float w, int max) {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        String line = "";
+        for (String word : s.trim().split("\\s+")) {
+            if (word.isEmpty()) continue;
+            String t = line.isEmpty() ? word : line + " " + word;
+            if (p.measureText(t) <= w) { line = t; continue; }
+            if (!line.isEmpty()) out.add(line);
+            line = word;
+            while (p.measureText(line) > w && line.length() > 1) {   // one word too long for a line
+                int n = p.breakText(line, true, w, null);
+                n = Math.max(1, n);
+                out.add(line.substring(0, n));
+                line = line.substring(n);
+            }
+        }
+        if (!line.isEmpty()) out.add(line);
+        if (out.size() > max) {
+            java.util.List<String> cut = new java.util.ArrayList<String>(out.subList(0, max));
+            String last = cut.get(max - 1);
+            while (!last.isEmpty() && p.measureText(last + "...") > w) last = last.substring(0, last.length() - 1);
+            cut.set(max - 1, last.trim() + "...");
+            return cut;
+        }
+        return out;
+    }
+
+    private void drawCard(Canvas c) {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (card == null || now >= cardUntil) {
+            synchronized (cards) { card = cards.poll(); }
+            if (cardImg != null) { cardImg.recycle(); cardImg = null; }
+            if (card == null) return;
+            cardUntil = now + CARD_MS;
+            if (card[3] != null) {   // decoded once per card; a file that won't decode: no picture
+                try { cardImg = android.graphics.BitmapFactory.decodeFile(card[3]); } catch (Throwable e) { cardImg = null; }
+            }
+        }
+        postInvalidateDelayed(cardUntil - now + 20);   // gone (or the next one up) even while no frame comes
+        float px = dst.height() / 192f;                // one DS pixel
+        if (px <= 0) return;
+        cardHead.setTextSize(7 * px);
+        cardTitle.setTextSize(10 * px);
+        cardText.setTextSize(8 * px);
+        float pad = 6 * px, w = Math.min(dst.width() - 16 * px, 236 * px);
+        float img = cardImg != null ? 32 * px : 0, gap = cardImg != null ? pad : 0;   // RA's badges are 64 px
+        float inner = w - 2 * pad - img - gap;
+        java.util.List<String> head = wrap(cardHead, card[0], inner, 1);
+        java.util.List<String> title = wrap(cardTitle, card[1], inner, 2);
+        java.util.List<String> desc = wrap(cardText, card[2], inner, 3);
+        float th = head.size() * 9 * px + title.size() * 12 * px + desc.size() * 10 * px;
+        float h = pad * 2 + Math.max(th, img);
+        float left = (dst.left + dst.right) / 2f - w / 2f, bottom = dst.bottom - 8 * px, top = bottom - h;
+        c.drawRect(left, top, left + w, bottom, osdBox);
+        cardEdge.setStrokeWidth(Math.max(1f, px * 0.75f));
+        c.drawRect(left, top, left + w, bottom, cardEdge);
+        if (cardImg != null) {
+            cardImgAt.set(left + pad, top + pad, left + pad + img, top + pad + img);
+            c.drawBitmap(cardImg, null, cardImgAt, cardImgPaint);
+        }
+        float x = left + pad + img + gap, y = top + pad;
+        for (String s : head) { c.drawText(s, x, y + 7 * px, cardHead); y += 9 * px; }
+        for (String s : title) { c.drawText(s, x, y + 10 * px, cardTitle); y += 12 * px; }
+        for (String s : desc) { c.drawText(s, x, y + 8 * px, cardText); y += 10 * px; }
+    }
+
+    private Bitmap cardImg;
+    private final android.graphics.RectF cardImgAt = new android.graphics.RectF();
+    private final Paint cardImgPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+
     /** Copies w*192 RGBA pixels (0xAABBGGRR) in. UI thread. */
     void set(int[] px, int w) {
         if (bmp == null || srcW != w) {
@@ -88,6 +183,7 @@ final class ScreenView extends View {
         paint.setFilterBitmap(smooth);
         c.drawBitmap(bmp, src, dst, paint);
         drawOsd(c);
+        drawCard(c);
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {

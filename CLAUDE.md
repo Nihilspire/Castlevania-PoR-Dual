@@ -4,7 +4,8 @@ Read `..\Claude Handoff\WHERE WE LEFT OFF.md` first, then this, `README.md`, `do
 `RAM-MAP.md`. Playbook: `C:\Users\Jackson\Desktop\Claude\Dual Playbook\README.md`. The first DS project.
 
 ## What this is
-One APK: *Castlevania: Portrait of Ruin* (USA, `ACBE`, SHA-1 `382602e3...`) on **SeedlessDS-Core**
+One APK: *Castlevania: Portrait of Ruin* (USA, `ACBE`, SHA-1 `382602e3...`; since 0.27 also Europe, `ACBP`, SHA-1
+`26fe05fa...`) on **SeedlessDS-Core**
 (GPL-3.0-or-later, reconstructed from DraStic r2.6.0.4a), the play screen on the top display, the DS
 upper screen with a slide-out Link panel (MASTERY / QUESTS / DROPS / TALK since 0.18) on the second display. The user
 asked for: 1) widescreen of the play screen, 2) the slide-out panel with hidden info (mastery tracker,
@@ -14,11 +15,11 @@ quest checklist, drops by area).
 | Path | What |
 |---|---|
 | `RELEASE.md` (Dec 3) | The page for players, from the playbook's release README template, in the user's words (keep them; spelling fixed at the release). Published Dec 3 as the GitHub repo's `README.md` and the v0.22 release's text. Keep it in step with what the app does; its version, file names (GitHub's, with dots) and source line change with each release |
-| GitHub (Dec 3) | **`Nihilspire/Castlevania-PoR-Dual`**, public, the Dual only (the user: "Only include DUAL for now"). Release `v0.22` "Portrait of Ruin Dual 0.22 - Initial Release": `Portrait.of.Ruin.Dual.0.22.apk` and `.source.zip`. `main` is one commit per release of the public tree, author `Nihilspire <105610416+Nihilspire@users.noreply.github.com>`; never push this folder itself. **v0.24 (Dec 4, the user's "Push as a new release on github. Trim the release notes to only include new features")**: "Portrait of Ruin Dual 0.24", the body only the new features since 0.22 (`..\GitHub release notes 0.24.md`), assets `Portrait.of.Ruin.Dual.0.24.apk` and `.source.zip`, checked by download. Next release: bump, build, `make_source_zip.py --force`, update `RELEASE.md` (title, the two file names), `bash tools/make_public_tree.sh X.Y ~/por-release/tree-X.Y` (a new folder: the script deletes its out-dir, and `~/por-release/tree` is the git checkout), then in `~/por-release/tree`: delete all but `.git`, copy the new tree in, `git add -A`, commit with `-c user.name=Nihilspire -c user.email=...` (no git identity is set in WSL), a lightweight tag `vX.Y`, push `main` and the tag, `gh release create vX.Y --verify-tag --notes-file` with the APK and `tree-X.Y.zip` under GitHub's names (dots). Release bodies show every line break: one line per bullet. `gh` is signed in under WSL only; push with `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push` |
-| `app/src/com/jack/pordual/` | `MainActivity` (host: screens, Presentation, input, menu `Host`, panel `LinkBridge` = `window.Native`), `Native` (JNI), `ScreenView`, `Ds` (keys, config bits), `Keymap` (0.21: which key does which of the functions, 18 since 0.23 with FAST FORWARD, 19 since 0.24 with REWIND; 0.23: the COMBO KEY and the combos, 4 since 0.24; plain Java, tested on the PC's JVM) |
+| GitHub (Dec 3) | **`Nihilspire/Castlevania-PoR-Dual`**, public, the Dual only (the user: "Only include DUAL for now"). Release `v0.22` "Portrait of Ruin Dual 0.22 - Initial Release": `Portrait.of.Ruin.Dual.0.22.apk` and `.source.zip`. `main` is one commit per release of the public tree, author `Nihilspire <105610416+Nihilspire@users.noreply.github.com>`; never push this folder itself. **v0.24 (Dec 4, the user's "Push as a new release on github. Trim the release notes to only include new features")**: "Portrait of Ruin Dual 0.24", the body only the new features since 0.22 (`..\GitHub release notes 0.24.md`), assets `Portrait.of.Ruin.Dual.0.24.apk` and `.source.zip`, checked by download. **v0.26 (Dec 4, the user's "Push 0.26 to git hub release. Relase notes only include whats changed from last release")**: "Portrait of Ruin Dual 0.26", Latest, commit `fb94829`, notes = only what changed since v0.24 (`..\GitHub release notes 0.26.md`), the tree from the 0.26 source zip as built (not remade, so the day's later notes stayed out), checked by download. Next release: bump, build, `make_source_zip.py --force`, update `RELEASE.md` (title, the two file names), `bash tools/make_public_tree.sh X.Y ~/por-release/tree-X.Y` (a new folder: the script deletes its out-dir, and `~/por-release/tree` is the git checkout), then in `~/por-release/tree`: delete all but `.git`, copy the new tree in, `git add -A`, commit with `-c user.name=Nihilspire -c user.email=...` (no git identity is set in WSL), a lightweight tag `vX.Y`, push `main` and the tag, `gh release create vX.Y --verify-tag --notes-file` with the APK and `tree-X.Y.zip` under GitHub's names (dots). Release bodies show every line break: one line per bullet. `gh` is signed in under WSL only; push with `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push` |
+| `app/src/com/jack/pordual/` | `MainActivity` (host: screens, Presentation, input, menu `Host`, panel `LinkBridge` = `window.Native`), `Native` (JNI), `ScreenView`, `Ds` (keys, config bits), `Keymap` (0.21: which key does which of the functions, 18 since 0.23 with FAST FORWARD, 19 since 0.24 with REWIND; 0.23: the COMBO KEY and the combos, 4 since 0.24; plain Java, tested on the PC's JVM), `Ra` (0.28: RetroAchievements' Java side, plain Java behind three small interfaces (`Core` = the `Native.ra*` calls, `Store` = prefs, `Ui` = cards and the menu): the login, the set per game, the event cards, the `ra-net` thread and `send()` (HTTPS); tested on the PC's JVM by `tests/ra/jvm`) |
 | `app/assets/link/` | The panel: `por.js` (decodes the ROM: text, items, DNA, skills, quests, room entity lists; files by path; palettes; the 8 px font; bestiary pictures; sub-weapon sprite frames; conversations and dialogue portraits, 0.18), `art.js` (the game's menu pieces: frame, plates, text box and its back button, font; the portraits as canvases), `app.js` (the canvas UI). Look and sources: `docs/panel-art.md` |
 | `app/assets/menu/` | Launcher and pause menu (plain HTML) |
-| `native/` | `porjni.c` (JNI), `rom_plain.c` (the core's ROM reader, plain `.nds` only), `nowifi.c`, `host_stubs.c` + `host_libandroid.c` (desktop only), `drive.c` (desktop driver), `Makefile`, `jni.map`, `seedless-dual.patch` |
+| `native/` | `porjni.c` (JNI), `rom_plain.c` (the core's ROM reader, plain `.nds` only), `nowifi.c`, `host_stubs.c` + `host_libandroid.c` (desktop only), `drive.c` (desktop driver), `Makefile`, `jni.map`, `seedless-dual.patch`; since 0.28: `ra.c` + `ra.h` (RetroAchievements, softcore), `rajni.c` (its JNI, apart from `porjni.c` so the PC's JVM test builds it) and `rcheevos/` (v12.3.0, MIT, the parts `rc_client` needs) |
 | `tools/` | `setup_toolchain.sh`, `build_native.sh`, `build_apk.sh`, `mkstubs_extra.py`, `make_icon.py`, `romcheck_apk.py`, `make_source_zip.py`, `make_public_tree.sh` (Dec 3: the GitHub copy from a source zip, Dual only, README = RELEASE.md, DEVELOPMENT.md = README.md, LICENSE; refuses keys, ROM files and pictures outside the icons), `drive.sh`, `gdbrun.sh`, `hangcheck.sh`, `ppm2png.py`, `armdis.py` (ARM9 disassembly from the ROM, capstone; run with `python3 -I`) |
 | `tests/linktest.py` | The panel in headless Chromium from the real ROM and a RAM dump |
 | `tests/widecheck.py` | Wide frames against the game's screen: middle identical, how much of each side is drawn, a contact sheet |
@@ -28,11 +29,14 @@ quest checklist, drops by area).
 | `tests/textcheck/` shop scripts (0.14) | `mkshop.py` makes a RAM dump standing in a shop (state 8) holding the Long Sword and Moldy Bread; `items6.sh` checks the shop view at the four panel sizes (it runs copies in `~/por-work/show`; `items7.sh` runs the fixed one here). Owned item counts: from `0x02111BF8`, a nibble per item, low first, a block per kind since 0.18 (`RAM-MAP.md`) |
 | `tools/make_icon.py` (0.14) | The adaptive icon in the family format (54-pixel grid, a gilded painting round a moonlit castle, DUAL or LINK): `app/res` and `linkapp/res`; Pixel Icon Lab projects in `tools/icon` |
 | `tests/colour/` (0.13) | 3D colours: the core composed its native 3D line (red in the low byte) into the blue-first screen as it was, so every 3D texel had red and blue swapped through 0.12; fixed in `gpu2d/compose.c` (a swapped copy for display, capture keeps the original). Checks: drawn pixels against ROM palettes as is / swapped |
-| `tests/textcheck/`, `linktest.py --textcheck=1` (0.12) | No two texts on the panel may meet: every text drawn, at the four panel sizes, three RAM dumps, every tab and quest (the user found MASTERY's overlapping on the Duo) |
-| `tests/menutest.py` | The launcher's SETTINGS page in headless Chromium with a stand-in Host: SCREENS cycles, BORDERS only in WIDE; CONTROLLER BUTTONS (0.21): the rows, pad moves, waiting, swap and cancel messages, reset, back, and the layout at four window sizes; 0.23: 22 rows, the COMBOS column (moves, wait message, refused key, new COMBO KEY), the layout while a combo waits at five sizes; 0.24: SETTINGS > REWIND ON / OFF and its pref, 24 rows (REWIND NONE, the L3 & X combo) |
+| `tests/textcheck/`, `linktest.py --textcheck=1` (0.12) | No two texts on the panel may meet: every text drawn, at the four panel sizes, three RAM dumps, every tab and quest (the user found MASTERY's overlapping on the Duo). 0.27: `ROM=~/por-work/eu/eu.nds DUMPS=~/por-work/eu/dumps RAMS="eu_keep eu_newgame eu_play"` for Europe |
+| `tests/menutest.py` | The launcher's SETTINGS page in headless Chromium with a stand-in Host: SCREENS cycles, BORDERS only in WIDE; CONTROLLER BUTTONS (0.21): the rows, pad moves, waiting, swap and cancel messages, reset, back, and the layout at four window sizes; 0.23: 22 rows, the COMBOS column (moves, wait message, refused key, new COMBO KEY), the layout while a combo waits at five sizes; 0.24: SETTINGS > REWIND ON / OFF and its pref, 24 rows (REWIND NONE, the L3 & X combo); 0.28 RETROACHIEVEMENTS; 0.29 ACHIEVEMENTS (88 made-up rows, made-up PNG badges in a temp folder; prints the path of a screenshot of the page) |
 | `tests/keymap/` (0.21) | `keymap.sh` compiles `Keymap.java` + `Ds.java` + `KeymapTest.java` against `android.jar` (`--release 8`), runs them on the plain JVM (the KeyEvent constants are inlined), then `menutest.py`. Run it in place (it finds the project from its own path): `wsl -e bash '<por-dual>/tests/keymap/keymap.sh'`. Checks: defaults = 0.20's keys, swaps, refusals (BACK), pref round trip and bad prefs, an older pref growing new functions, a 20000-step fuzz; 0.23: keyless FAST FORWARD, the combos' swaps, refusals and pref, the fuzz over every row |
 | `tests/fastforward/ff.sh` (0.23) | Fast forward on and off mid-game in the driver (`ff 0|1` = `nds_apply_config` with bit 29) from the 1000% save, against a plain run of the same walk: memory at three points, the pictures after, frame counts. About 30 s. Run in place |
 | `tests/tabtap/tabtap.sh` (0.26) | The panel's tabs under real pointer events (`tabtap.py`, linktest's mock with `Native.tabSize`): the Duo's densities (2.0 lower, 2.31 top), four layouts' panel sizes, three TAB SIZEs, two saves; DROPS scrolled to its end; grid taps over each band, wobbles, drags, a card picked with a 5 dp wobble, nothing between the bands and the lists. Screenshots (game art) to `~/por-work/tabtap`. About 2 minutes. Hooks: `__test.hits()`, `state()`, `scroll(key, v)` |
+| `tests/region/region.sh` (0.27) | The releases (`Ds.region`) and each release's own save states (`Ds.swapStates`) on the plain JVM (`RegionStatesTest.java`): slots aside and back exactly, Europe starting empty, the battery save untouched, the same release moving nothing. A second. Run in place |
+| `tests/ra/ra.sh` (Dec 4, for 0.28) | RetroAchievements in the driver against its mock server (`drive.c` `ra ...`, answers from `tests/ra/mock/*.json`, never RA's server; a made-up set on Europe addresses): A password login, set by the Europe hash, unlocks by walking (a pointer) and an HP poke, a measured count kept beside state 2 and restored by its load (unlock on the exact frame), all `h=0`; B a state saved with no set has no progress file; C USA "Unknown game"; D offline unlock, DISCONNECTED, retries, RECONNECTED; E token login, `restart` with RA on; F (0.31) a state with progress loaded after `ra unload`, its count going on once the set loads again. `racheck.py` checks. ~30 s. Run in place |
+| `tests/ra/jvm/jvm.sh` (0.28) | The app's own `Ra.java` + `Native.java` on the PC's Java (WSL's OpenJDK 25, `java -Xcheck:jni`; any JNI warning fails it) over a PC `libpordual.so` (gcc: `rajni.c`, `ra.c`, rcheevos, `testlib.c` = the core's hooks, 4 MB of RAM and the test's `RaJniTest.host/clock/live/pending/frames/poke`), HTTP to `mockserver.py` (127.0.0.1; switches offline, badtoken, status503; remembers awards). `RaJniTest.java`: 14 sections, 51 checks (password and token logins, an expired token's 401, the set by the real ROMs' hashes, unlocks, offline and back, USA, a failed fetch retried, LOG OUT, never `h=1`, the password only in the login request). 0.29: 84 checks with the ACHIEVEMENTS list at each step and RA's pictures (the mock serves made-up PNGs at `/Badge/` and `/Images/`; switch `imagesbad`); jvm.sh then parses the saved page JSON. 0.30: 88 checks, RA's warning entry (and a title-only second) in the mock set, kept out of the list, counts and cards. 0.31: 96 checks, section 5b (a state loaded before its set; `RaJniTest.state` calls the core's state hook). A few seconds; work in `~/por-work/ra/jvm`. Run in place |
 | `tests/tabhit/tabhit.sh` (0.25) | The pull tab's tap area: `TabBox.java` + `TabHitTest.java` on the plain JVM (no android.jar). Checks the tab drawn exactly as 0.24 did, the tap area holding it, 48 dp or more, short of the panel's edge, inside the pane, over the Duo's measured displays, the slide's steps and a sweep of sizes and densities. A second. Run in place: `wsl -e bash '<por-dual>/tests/tabhit/tabhit.sh'` |
 | `tests/rewind/rewind.sh` (0.24) | REWIND in the driver (`rewind on every mb`, `rwhold 0\|1`, `rwinfo`; `POR_RW_VERIFY=1` makes the core check each step's rebuilt state against the one taken, `POR_RW_WHERE=1` prints `rwdiff` lines for a load-then-save that differs; both `POR_HOST` only) from the 1000% save: runs A/B rewound past different walks must replay alike (memory, then memory and pictures 200 frames on), C inside its walk must differ, REWIND ON idle = a plain run, D an 8 MB budget (drops, the oldest, a slot load clears, OFF frees). About 15 minutes, work in `~/por-work/rewind`. Run in place |
 | `tests/edges/` | Room edges and borders (0.4): walks, the stop-point and on/off checks, the border renders (`README.md`) |
@@ -62,7 +66,8 @@ quest checklist, drops by area).
 - **Don't set `android:extractNativeLibs="false"`** in the manifest: 0.2 failed to install with it (INSTALL_FAILED_INVALID_APK, "Failed to extract native libraries"; the phone only said "not a valid package"). Install with `adb install -r` to see the real error.
 - Second device (Dec 4): the user's Konkr, adb's ARBOR GT78-VN `BW0309C250006117`, Android 12, one 960 x 640 screen
   (use DOMINUS or WIDE SINGLE SCREEN there); 0.22 and the ROM in `/sdcard/ROMs/NDS` since Dec 4.
-- Device: Retroid Pocket Duo, adb serial `4fec05c6`, `C:\platform-tools\adb.exe`. Screenshots: `adb shell screencap -p -d <id> /sdcard/x.png` then `adb pull` (PowerShell's `>` breaks binary output); top display `4630947039571902866`, lower `4630946671160541331`. Screenshots hold game art: `..\Renders\` only.
+- Device: Retroid Pocket Duo, adb serial `4fec05c6`, `C:\platform-tools\adb.exe`. ROMs in `/sdcard/ROMs/NDS` (USA,
+  and the Europe one since Dec 4). Screenshots: `adb shell screencap -p -d <id> /sdcard/x.png` then `adb pull` (PowerShell's `>` breaks binary output); top display `4630947039571902866`, lower `4630946671160541331`. Screenshots hold game art: `..\Renders\` only.
 
 ## Test material (`~/por-work`)
 - `rom.nds`; `root/` (fresh), `ng/root/` (new game: state 1 name entry, 2 emblem, 3 forest in play, 4 a little further), `save<id>/` for each of the user's Action Replay saves (64 KiB + DeSmuME footer as `User/backup/rom.dsv`; `save35480` is a 1000% Jonathan save, hard mode, LV 50; state 1 at a Master's Keep save statue). `dumps/*.bin` are 4 MiB main RAM dumps.
@@ -84,7 +89,7 @@ quest checklist, drops by area).
   - The driver's `restart N` runs this sequence (`tests/restart`).
 - **Gameplay is on the DS lower screen** (engine A, POWCNT1 swap clear); the map/status is the upper screen. The app shows the lower screen on top.
 - **Files**: the core's posix layer (`SEEDLESS_ROOT` = `filesDir`): `system/` BIOS replacements, `game_database.xml` (ACB* entries only), `User/backup/rom.dsv` (battery), `User/savestates/rom_N.dss` (slots 1-4 the player's, 7 quick, 8 CONTINUE, 9 the core's autosave). Our patch makes the posix rename/delete real (they were stubs: states never left `_savestate_temp.dss`).
-- **ROM reads for the panel**: `Native.rom(off,len)` base64 from `filesDir/rom.nds`; `por.js` translates RAM addresses (arm9: `0x4000 + addr - 0x02000000`; overlays through y9 + FAT). Text: pointer table in overlay 0 at `0x0221BA50`, strings in overlay 1 (2 for character names and events).
+- **ROM reads for the panel**: `Native.rom(off,len)` base64 from `filesDir/rom.nds`; `por.js` translates RAM addresses (arm9: `0x4000 + addr - 0x02000000`; overlays through y9 + FAT). Text: pointer table in overlay 0 at `0x0221BA50`, strings in overlay 1 (2 for character names and events). These are USA's: since 0.27 every address and overlay number comes from `por.js` `REGIONS` (Europe: the table in overlay 6 at `0x02225280`, strings in 11 and 12).
 - **SCREENS (0.6, the `screenMode` pref): 0 ORIGINAL (map on the top display, the game on the lower, 4:3), 1 SWAPPED (game on top, 4:3), 2 WIDE (game on top, 16:9, the default), 4 WIDE SINGLE SCREEN (0.11: all on the top display, the 16:9 game filling it, a drawer DOMINUS's column wide that slides with `panelT` (Pane.drawer()), the tab on its edge; 0.12, the user's: the drawer is the panel alone, full height, and R2 (`swap` pref) shows the map full-screen in the game's place), 3 DOMINUS (0.9 as SINGLE SCREEN, renamed 0.10: all on the top display, the game left at 4:3 (4.5x since 0.11, 60% of the width), the panel always open top right, the map below it at 2x, by `dominusRects`; the panel page at 3x in both one-display modes (`LinkBridge.minScale`, the page's compact layout under 300 x 280 page pixels: plain tab plates, a 2-line text box, no back button where `fixed()`); `lowPane` empty: black on a second display, GONE on one; `setPanel` does nothing there (L2 dead, the user's rule) and the tab is hidden; the panel page draws at 2x in its 640-px column, `app.js` `resize`; this is the user's Dominus-style layout, not the playbook's slide-in SINGLE SCREEN). R2 = `swapScreens` (0.10, the user's; was fast forward, now unbound): ORIGINAL <-> SWAPPED by `screenMode`, WIDE and DOMINUS by the `swap` pref (WIDE: game on the lower display at 16:9; DOMINUS: game and map trade rectangles); `Host.setInt("screenMode")` clears `swap`. Since 0.21 every key goes through `Keymap` (pref `keyBinds`, "code:function,..."; SETTINGS > CONTROLLER BUTTONS): `dispatchKeyEvent` looks up the function and `act` does it; the trigger axes count as the L2/R2 keycodes; the five one-shot functions (PAUSE MENU, LINK PANEL, SWAP SCREENS, QUICK SAVE, QUICK LOAD) drop a second press within 250 ms (`shotAt`, a pad sending the trigger as key and axis; 0.10-0.20 had `l2Press`/`r2Press`). BACK is never bound: it always opens the menu (closing the panel first) and cancels a wait. A captured key's repeats and its release are swallowed (`swallow`). New functions go at the end of `Keymap`'s list: the index is stored in the pref. **Combos (0.23, Secret of Mana Dual's, Dual Playbook 05 "Combos")**: `comboKey(code, down, repeat)` runs before the menu's keys for every key and trigger edge (`trigger()` for the axes): the COMBO KEY held (`comboHeld`), a combo's key does only `combo(c)` until let go (`comboDown` swallows its up anywhere), the COMBO KEY's own function runs on its release if no combo was made (`comboUsed`), a DS button as COMBO KEY goes to the game as ever; only in play; `openMenu` and `onPause` clear the hold; a combo made again within 250 ms is ignored (`comboAt`). Combos: SAVE SLOT 1 (`saveSlot`, the OSD once the file's time changes and `stateBusy` is false, SAVE FAILED after 4 s), LOAD SLOT 1, FAST FORWARD (`toggleFast`: `ffOn`, `Native.applyConfig(Ds.config(ffOn, threads3d()))`, which changes only bit 29 and its speed; volume level and texture format stay as at start). Pref `comboBinds` "comboKey\|code:combo,..." (`Keymap.loadCombos`, after `load`); rows past the functions are `COMBO_KEY` and `COMBO_FIRST + C_*` for `Host.rebind`; `capture` uses `assignRow` and answers `onRebind(-2)` for a refused key. OSD: `ScreenView.showOsd` (1.5 s, the launcher's gold on night blue, 36 DS px from the top of the game picture).** `MainActivity.arrangeViews` moves the `game` and `map` ScreenViews and the Link panel + tab (always with the map) between `topPane` (the Activity window, with the menu over it) and `lowPane` (the Presentation, or beside on one display, where ORIGINAL = SWAPPED). Keys go through the Activity to the menu by JS, so no view needs focus. Moving views between the two windows is untested on a device (0.6).
 - **Widescreen (WIDE: `MainActivity.WIDE_EXTRA` = 43 px a side, `Native.wide(extra, 1)`; 0.3-0.5 had OFF / 3:2 / 16:9)**: `docs/widescreen.md`. The core takes any `extra` up to 64 (`POR_WIDE_MAX_EXTRA`); the game patch's six words are worked out from it (`por_patch_words`, given `2*extra` since 0.4).
 - **Room edges and borders (0.4)**: `docs/widescreen.md` "0.4". `gpu3d/wide3d.c` reads the room's layer structs (`RAM-MAP.md`) at the first 3D commit of each frame, works out the shift (wide camera minus the game's) and each layer's move in whole pixels, and feeds a third shadow (the middle) in frames with a shift; polygons move by their tag (attribute light bits: 2 layer, 1 world, 0 HUD stays); sprites (OAM) by priority since 0.8: 0 HUD and message boxes stay, 1-3 pickups lying in the room (the Change Cube) move with the room in play (`obj.c` `gpu2d_obj_scan_world`; 0.4-0.7 left them put, so they slid off their spot at room ends; check: `tests/edges/drop7.sh` + `cubecheck.py`). Backdrops (0.11, `docs/widescreen.md` "0.11", `tests/parallax/`): a far-plane 3D quad covering the DS screen (City of Haze's sky; `backdrop_run`) is mirrored into the side passes and never moves with the room; perspective runs (w != 4096, the 3D houses, tagged 0) move at room ends by a per-room factor learned from the game's frames (`persp_learn`: a sample per perspective run since 0.20; until learned they stay put); 0.20 keeps it per room and per sector (the word at +0xC of the room's metadata), and a room starts with its own or its sector's (`k_recall`; `docs/widescreen.md` "0.20", `tests/roomend`). Debug: `POR_WIDE_NOBACKDROP`, `POR_WIDE_NOPERSP`, `POR_WIDE_PERSPK`. `raster/workers.c` draws the middle whole and keeps the edge per destination frame (`por_wide3d_frame_edge`); `gpu2d/line.c` composes the middle line a third time, then the border on `out_l`/`out_r` columns (narrow rooms) or both sides on pages (game state not 2: the border if the previous frame was lit, else black; never the page's own art). Border styles (`por_wide_set_border`, app pref `borderMode`): 3 gilded, 1 stone, 4 room mirrored (2 edge carried on, 0 black: test only). Driver: `edges 0/1`, `border N`, `room` (layers), `wshot` prints the shift. Tests: `tests/edges/README.md`.
@@ -127,6 +132,45 @@ quest checklist, drops by area).
   - Known: a load then a save differs in the SPU's ADPCM decoder fields and some GPU2D latches (re-made on load; slot
     loads the same), so the verify check counts sections 9 and 10 apart. FF stays on while rewinding.
   - Driver: `rewind on every mb`, `rwhold 0|1`, `rwinfo`. Test: `tests/rewind/rewind.sh`.
+- **RetroAchievements (Dec 4, the user's "look at softcore support now", then "Yes, build 0.28"; in the APK since
+  0.28; `../research/retroachievements.md` "Prototype" and "0.28")**:
+  - The app (0.28): `Ra.java` holds the state (prefs `raOn`, `raUser`, `raToken`; never the password: the login box's
+    chars go to `Native.raLogin` as UTF-8 bytes and every array is wiped). `ra-net` waits in `Native.raNext(1000)`
+    and hands each request to a pool of 3; `Ra.send` POSTs it with `HttpURLConnection` (15 s timeouts, the error
+    stream for 4xx/5xx, -2 for no answer) and `raReply` gives the answer back. **No `setFixedLengthStreamingMode`:**
+    with it a 401 (RA's expired token) throws `HttpRetryException` and the token would never be dropped. Events are
+    pumped each frame (`ra.pump()` in `frameLoop`), `ra.idle()` each second while not playing (menu open, paused).
+    `porjni.c` `run` sets `por_ra_live(1)` before `nds_load_rom` and `0` after; `quit` sets `0` before `nds_quit`.
+    START GAME (no state) on the same ROM resets the set's progress (`raReset`); another ROM unloads and loads. The
+    cards: `ScreenView.showCard` (4.5 s each, up to 8 queued) at the foot of the game picture. The menu reads
+    `Host.info().ra`; `Host.raOn/raLogin/raLogout`; the login is `MainActivity.showRaLogin` (an AlertDialog).
+  - rcheevos is built with `-DNDEBUG -ffile-prefix-map`: its `assert()`s put the build machine's paths in the library.
+  - rcheevos 12.3.0 in `native/rcheevos` (no disc, zip or encrypted hashing); `native/ra.c` owns the `rc_client`,
+    softcore only (hardcore, encore, unofficial, spectator off), every call under one lock.
+  - Core hooks (the patch, inert while NULL): `por_ra_frame_hook(machine)` in `input_poll_and_pause` after the wide
+    patch (every frame run, fast-forward ones too; not while paused) runs `rc_client_do_frame` on the core thread;
+    `por_ra_state_hook` after a state's machine is written (`state_save_file`) and after a state loads
+    (`state_load_file`) writes / reads the progress beside it (`<SEEDLESS_ROOT>/<dir>/<rom>_N.dss.ra`; none = the
+    count starts again; saved with no set loaded = removed). `Ds.swapStates` moves them with the states (`rom_*`).
+  - The RAM: RA's `0x0-0x3FFFFF` is main RAM from `nds_main_ram(machine)` in the hook; zeros until a frame has run
+    (rc_client checks every address as a set loads and would disable the achievements). `por_ra_live(0)` must come
+    before a quit tears the RAM down. Data TCM (`0x1000000`) isn't given.
+  - No JNI from native: requests wait for the host (`por_ra_next_request` / `por_ra_reply`; status -2 = retry), events
+    in a 64-slot ring (`por_ra_poll_event`, "type\x1fid\x1fpoints\x1ftitle\x1fdescription\x1fframe\x1fbadge" (the
+    badge since 0.29; for 101 the game's icon name); a progress update replaces the last one waiting for the same
+    achievement). Our events: 100 login, 101 load.
+  - 0.29: `por_ra_list` (`Native.raList`) gives the ACHIEVEMENTS page its list (format in `ra.h`); `Ra` fetches RA's
+    pictures itself by name (`IMAGE_BASE` + `Badge/` or `Images/`), never `rc_api_set_image_host` (rcheevos 12.3
+    crashes building badge URLs with only that set). Kept in `files/ra-badges`; the page gets `file://` URLs.
+  - 0.30: RA's own warning entry (`client_warning()`: ID 101000001, or 0 points and a "Warning: " title) is kept out
+    of the list, the counts (`game_counts()`, never rc_client's summary directly) and the events.
+  - 0.31: a state loaded while no set is loaded keeps its progress in `pend` until `load_cb` (see "Open issues"
+    0.31); don't clear it in `por_ra_unload_game` (the app's retry unloads first). The page shows a row's rarity only
+    once it's unlocked.
+  - The ROM hashed by `rc_hash_generate_from_file` (Europe `9d45cdbb...` = set 9407; USA `75f46c82...` unlinked), then
+    `rc_client_begin_load_game` by hash.
+  - Driver: `ra init DIR | login | load | sync | events | game | user | reset | unload | idle | logout | live | offline`
+    (mock server in `drive.c`; rc_client's clock counts frames there). Test: `tests/ra/ra.sh`.
 - **DEV code** is behind `POR_DEV` (the DEV APK and the desktop driver, never the release):
   - in `cheats/engine.c` `por_dev_frame`: GOD (`0x02208418` `sub r2,r2,r4` → `mov r2,r2`, HP `0x0211216C` held at max
     `0x0211216E`), PHASE (ApplyDamageToPlayer `0x0220837C` → `mov r0,#0; bx lr`) and HOLD;
@@ -144,7 +188,79 @@ quest checklist, drops by area).
 - Not a git repo; no commits or pushes without the user's go-ahead.
 
 ## Open issues / next steps
-0000000000000. **0.26 (the panel's tabs easier to hit, SETTINGS > TAB SIZE) is built, not installed** (Dec 4; the user:
+0000000000000000000. **0.31 (a state's RA progress kept until the set loads; rarity only on unlocked rows) is built,
+   not on a device** (Dec 4; the user: "Yes fix", to the two gaps against Secret of Mana Dual 0.34 in Dual Playbook
+   13). `ra.c` `pend`: a state loaded with no set (CONTINUE at the app's start, before the fetch answers, or offline)
+   keeps its `.ra` bytes, `load_cb` puts them in; a state saved meanwhile gets them; cleared by a state loaded with the
+   set, a state with no `.ra`, `por_ra_reset`, `por_ra_live(0)`; kept through a failed fetch and the unload
+   (`resumed()` unloads to ask again). `index.html` `achStatus`: "% OF PLAYERS HAVE IT" only with `a.time > 0`. PC:
+   `jvm.sh` 96 of 96 (5b), `ra.sh` A-F (F new), `menutest.py`. On the Duo: CONTINUE straight after starting the app on
+   a state saved partway through a counted achievement, then ACHIEVEMENTS: its progress as saved, not 0; a locked row
+   with no player percentage. The Duo has 0.30.
+000000000000000000. **0.30 (RA's warning entry hidden) is on the Duo** (Dec 4; the user: "Yes, hide it", then "Yes,
+   install it": `adb install -r` over 0.29 at 16:06, saves and login kept, the launcher reads v0.30; no game started,
+   so the counts are still to be seen there).
+   RA's server adds "Warning: Unknown Emulator" (0 points, ID 101000001 = RAWeb's `Achievement::CLIENT_WARNING_ID`,
+   `1=1.300.`, unlocks itself) to the set for a client it doesn't know; on the Duo it made 89 of the set's 88.
+   `ra.c` `client_warning()` (that ID, or 0 points and a "Warning: " title) and `game_counts()` keep it out of the
+   list, every count (`por_ra_list`'s heading, `por_ra_game`, the load's "u/t") and the events (no card); rc_client
+   still sends its unlock. PC: `jvm.sh` 88 of 88 plus the JSON, `ra.sh` (the mock set has it and a made-up title-only
+   second), `menutest.py`. On the Duo: the list and SETTINGS > RETROACHIEVEMENTS should read "of 88" and the warning
+   row be gone; no card for it a few seconds into play.
+00000000000000000. **0.29 (the ACHIEVEMENTS list and RA's pictures) is on the Duo** (Dec 4; the user: "We
+   need a way to check the whole list of achivements on device as well", then "Can we use the images RA provides on
+   first load with enabled?", then "Yes, install it": `adb install -r` over 0.28 at 15:41, saves kept; the page seen on
+   the top display with RA's real set, its badges and the game's icon, 2 of 89. RA's server adds a 0-point "Warning:
+   Unknown Emulator" entry, unlocked, for clients it doesn't know: it counts in the 89; hidden in 0.30). ACHIEVEMENTS in the launcher, the pause menu and SETTINGS > RETROACHIEVEMENTS while a
+   set is loaded (`index.html` `achHtml` / `achPad`; `Ra.achievementsJson`; `ra.c` `por_ra_list`). Badges and the
+   game's icon fetched from `media.retroachievements.org` once a set loads, kept in `files/ra-badges`, shown on the
+   page (grey while locked) and the cards (`Ra.fetchImages`, `ScreenView.showCard`'s picture). PC: `jvm.sh` 84 of 84
+   plus the JSON, `ra.sh`, `menutest.py`. On the Duo: the page against RA's own list for set 9407 (groups, dates,
+   rarity, the unsupported count), the badges arriving on the first load (and the menu redrawing as they come), the
+   unlock card's badge, the page's scrolling by pad and finger with ~100 rows of pictures, a load with no network
+   (badges come at the next load). Don't call `rc_api_set_image_host` (see README "0.29").
+0000000000000000. **0.28 (softcore RetroAchievements) is on the Duo, and the user says it works** (Dec 4; the user:
+   "look at softcore support now", then "Yes, build 0.28", then "Install and transfer EUR rom as well": `adb install -r` over
+   0.26 at 15:02, saves kept, opens with v0.28 and ROM: USA; the Europe ROM pushed to `/sdcard/ROMs/NDS` beside the
+   USA one, SHA-1 checked there; the Konkr has 0.22; then "I verified it works": what exactly was tried isn't known). SETTINGS > RETROACHIEVEMENTS (OFF by
+   default; LOG IN opens the app's own box, the user types their login; only the token kept), the set fetched per
+   game (Europe only; the USA ROM gets a card saying so), unlock / set / offline cards over the game, the INTERNET
+   permission (the app's first). PC: `tests/ra/jvm/jvm.sh` 51 of 51 (it found the 401 fault above), `tests/ra/ra.sh`,
+   `menutest.py`; the APK has the 13 `Native.ra*` symbols, no DEV code, no build paths. Never against RA's server.
+   On the Duo with the user's account: the login box and keyboard on the top display, the set's n of total against
+   RA's page, an early real achievement, a state load mid-progress, airplane mode (Offline, Back online), QUIT TO
+   TITLE and CONTINUE, a restart (token login), the USA ROM's card, the frame cost; `adb logcat -s PoRDualRA` for the
+   real set's unsupported count. Not done (if wanted): counted achievements' progress line over the game (events 7-9);
+   badges and an ACHIEVEMENTS list came in 0.29. Offline unlocks are only in memory (lost if the app closes first).
+000000000000000. **0.27 (the Europe ROM, ACBP, SHA-1 `26fe05fa...`, in the project folder) is built, not on a device**
+   (Dec 4; the user: "I put the Europe rom backup in. See if support can be added, and check softcore RA integration",
+   then "Yes, build 0.27"). `..\research\europe-support.md` has the address table; README "0.27" what changed.
+   - **Core:** `cheats/engine.c` `por_game_eu()` reads the game code at RAM `0x023FFE0C` each frame
+     (`por_wide_patch_frame`) and sets `por_code_shift` (8, the wide patch words), `por_ov0_shift` (`0x7774`, DEV
+     GOD/PHASE in ov5) and `por_ram_shift` (`0x3520`, `gpu2d/wide.c`); `POR_RAM(a)` (`wide.h`) moves the wide code's
+     USA RAM addresses (`wide3d.c` layers, game state, room pointer; `line.c` game state). The driver's `warp`,
+     `where`, `settle` and `room` still read USA addresses (Europe tests use `hold`, `peek`, `wshot`).
+   - **Panel:** `por.js` `REGIONS` (ACBE, ACBP): overlays, arm9 tables, palettes, `ram`; `POR.R`, `POR.region`,
+     `POR.ramAddr` (USA RAM address to this release's; `app.js` `hex()` uses it, so `poll()` keeps literal USA
+     addresses and the Link's BLOCKS check holds), `POR.arm9`. Portraits by asset number (Europe `/sc2/`). `POR.load`
+     and `ART.init` drop everything cached from the last ROM.
+   - **App:** `Ds.GAME_CODES` / `ROM_SHA1S` / `REGION_NAMES` / `region()` / `swapStates()`; pref `romCode` (missing =
+     ACBE, every ROM before 0.27); CHANGE ROM to the other release moves `User/savestates/rom_*` to
+     `User/savestates-<old code>` and back; `rom.dsv` is shared (Europe reads the USA file); the launcher's last line
+     ROM: USA / ROM: EUROPE (`Host.info().romRegion`).
+   - **PC tests:** driver walks (`~/por-work/eu`: `root` = the 1000% file as `eu.dsv`, state 1 Master's Keep, 4 the
+     opening dialogue, 5 later in it, 6 in play in the forest (Start skips the dialogue)); the panel's pages on both
+     releases (`linktest.py`, pixel-identical), `textcheck.sh` with `ROM= DUMPS= RAMS=`, USA against 0.26
+     (identical), `tests/region/region.sh`, `menutest.py`, `guidetest.py`, the Link's BLOCKS check.
+   - **On a device:** pick the Europe ROM (ROM READY: EUROPE), CONTINUE / START GAME, the 1000% save loads, the panel's
+     tabs, WIDE at room ends, a state saved and loaded; then CHANGE ROM back to USA: its states back, the battery save
+     where it was.
+   - Its RA hash is linked to set 9407; the USA ROM's isn't (`..\research\retroachievements.md`). Softcore RA is the
+     next step (INTERNET permission, the user's own login).
+   - The Link and the Guide still take USA only (`Link.java`, `Guide.java`, `ra.js`'s ACBE check; the Link's BLOCKS
+     are USA addresses).
+0000000000000. **0.26 (the panel's tabs easier to hit, SETTINGS > TAB SIZE) is on the Duo** (installed Dec 4 at the
+   user's "Install latest dual to retroid", over 0.24, saves kept, started with no crash, not yet tried; the user:
    "The navigation tabs on top (MASTERY, QUESTS, DROPS, and TALK are too hard to click when in a tab. For example
    scrolling down in DROPS tab makes hitting the others hard, and instead it scrolls up in drop. Increase the sizing a
    little and touch target. Have option like shantae where you can selet tab size"). The cause: a DROPS card scrolled

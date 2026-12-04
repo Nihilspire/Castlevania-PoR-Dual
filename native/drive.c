@@ -42,6 +42,20 @@
  *                         0.1-0.16), start the game again loading state slot N; prints the video
  *                         context (its picture pages and its mutex) after each step
  *   vctx                  print the video context
+ * RetroAchievements (0.28, native/ra.c), against a mock server in this file (never the real one):
+ *   ra init DIR           the client, softcore, hooked into the core; requests answered from DIR:
+ *                         DIR/<r>.json for each request kind (login2, startsession, awardachievement, ping...),
+ *                         DIR/achievementsets_<hash>.json for a game (none: 404 "Unknown game"); DIR/offline
+ *                         present: every request fails as a dropped connection. Each request goes to
+ *                         DIR/requests.log ("id url | post")
+ *   ra login USER SECRET [token]   log in (password, or a token)
+ *   ra load               identify this ROM and load its set
+ *   ra sync [MS]          wait until every request is answered (default 3000 ms at most)
+ *   ra events             print the events waiting ("raev type id points title | description")
+ *   ra game | ra user     print the loaded game / the user
+ *   ra reset | ra unload | ra idle | ra logout
+ *   ra live 0|1           as the app before a quit / at a game's start
+ *   ra offline 0|1        the mock's connection dropped (1) or back (0)
  *   quit
  * Keys: U D L R A B X Y T(start) E(select) Q(L) W(R)
  */
@@ -59,6 +73,7 @@
 #include "seedlessds/nds.h"
 #include "gpu/gpu2d/wide.h"
 #include "frontend/video_out_gl.h"
+#include "ra.h"
 
 static nds_t *N;
 static const char *rom_path;
@@ -275,6 +290,197 @@ static void where(void)
     fflush(stdout);
 }
 
+/* ---- RetroAchievements against a mock server (0.28) ---- */
+static char ra_dir[512];
+static volatile int ra_open;   /* requests taken and not yet answered */
+
+static char *read_file(const char *path, size_t *len)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    char *b = (char *)malloc((size_t)n + 1);
+    if (b && fread(b, 1, (size_t)n, f) != (size_t)n) { free(b); b = NULL; }
+    fclose(f);
+    if (b) { b[n] = 0; *len = (size_t)n; }
+    return b;
+}
+
+/* a parameter of the request ("r", "m", ...) from the post data, else the URL's query */
+static void ra_param(const por_ra_request_t *r, const char *key, char *out, size_t size)
+{
+    out[0] = 0;
+    const char *srcs[2] = {r->post, strchr(r->url, '?')};
+    for (int i = 0; i < 2; i++) {
+        const char *s = srcs[i];
+        if (!s) continue;
+        if (*s == '?') s++;
+        size_t k = strlen(key);
+        for (const char *p = s; p && *p; p = strchr(p, '&') ? strchr(p, '&') + 1 : NULL) {
+            if (!strncmp(p, key, k) && p[k] == '=') {
+                size_t n = strcspn(p + k + 1, "&");
+                if (n >= size) n = size - 1;
+                memcpy(out, p + k + 1, n);
+                out[n] = 0;
+                return;
+            }
+        }
+    }
+}
+
+static void *ra_mock_thread(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        por_ra_request_t r;
+        if (!por_ra_next_request(&r, 200)) continue;
+        __atomic_add_fetch(&ra_open, 1, __ATOMIC_SEQ_CST);
+        char kind[64], hash[64], p[1100];
+        ra_param(&r, "r", kind, sizeof kind);
+        ra_param(&r, "m", hash, sizeof hash);
+        snprintf(p, sizeof p, "%s/requests.log", ra_dir);
+        FILE *log = fopen(p, "a");
+        if (log) { fprintf(log, "%u %s | %s\n", r.id, r.url, r.post ? r.post : ""); fclose(log); }
+        snprintf(p, sizeof p, "%s/offline", ra_dir);
+        if (access(p, F_OK) == 0) {
+            por_ra_reply(r.id, -2, NULL, 0);   /* RC_API_SERVER_RESPONSE_RETRYABLE_CLIENT_ERROR */
+            __atomic_sub_fetch(&ra_open, 1, __ATOMIC_SEQ_CST);
+            continue;
+        }
+        size_t len = 0;
+        char *body = NULL;
+        int status = 200;
+        if (!strcmp(kind, "achievementsets")) {
+            snprintf(p, sizeof p, "%s/achievementsets_%s.json", ra_dir, hash);
+            body = read_file(p, &len);
+        } else {
+            snprintf(p, sizeof p, "%s/%s.json", ra_dir, kind);
+            body = read_file(p, &len);
+        }
+        if (!body) {
+            static const char nf[] = "{\"Success\":false,\"Error\":\"Unknown game\",\"Code\":\"not_found\",\"Status\":404}";
+            body = strdup(nf);
+            len = strlen(nf);
+            status = 404;
+        }
+        /* "@A@" in a reply is the request's achievement id (the award's answer must name it) */
+        char *at = strstr(body, "@A@");
+        if (at) {
+            char a[32], *nb = (char *)malloc(len + 32);
+            ra_param(&r, "a", a, sizeof a);
+            snprintf(nb, len + 32, "%.*s%s%s", (int)(at - body), body, a, at + 3);
+            free(body);
+            body = nb;
+            len = strlen(nb);
+        }
+        por_ra_reply(r.id, status, body, len);
+        free(body);
+        __atomic_sub_fetch(&ra_open, 1, __ATOMIC_SEQ_CST);
+    }
+    return NULL;
+}
+
+/* the event's first two fields ("type\x1fid") */
+static int ra_same_head(const char *a, const char *b)
+{
+    const char *x = strchr(a, 0x1f), *y = strchr(b, 0x1f);
+    if (!x || !y || x - a != y - b || strncmp(a, b, (size_t)(x - a))) return 0;
+    size_t n = strcspn(x + 1, "\x1f");
+    return n == strcspn(y + 1, "\x1f") && !strncmp(x + 1, y + 1, n);
+}
+
+static void ra_print_events(void)
+{
+    char cur[600], next[600];
+    int have = por_ra_poll_event(cur, sizeof cur);
+    while (have) {
+        int have_next = por_ra_poll_event(next, sizeof next);
+        /* progress updates (type 9) come every frame a count moves: print only the last of a run */
+        if (have_next && !strncmp(cur, "9\x1f", 2) && ra_same_head(cur, next)) {
+            memcpy(cur, next, sizeof cur);
+            continue;
+        }
+        /* type id points title description ra-frame badge (0.29; not printed), \x1f between */
+        char *f[7] = {cur, 0, 0, 0, 0, 0, 0};
+        for (int i = 1; i < 7; i++) {
+            f[i] = f[i - 1] ? strchr(f[i - 1], 0x1f) : NULL;
+            if (f[i]) *f[i]++ = 0;
+        }
+        printf("raev %s %s %s %s | %s (ra frame %s)\n", f[0], f[1] ? f[1] : "", f[2] ? f[2] : "",
+               f[3] ? f[3] : "", f[4] ? f[4] : "", f[5] ? f[5] : "");
+        if (!have_next) break;
+        memcpy(cur, next, sizeof cur);
+    }
+    fflush(stdout);
+}
+
+static void ra_command(const char *sub, const char *a2, const char *a3, const char *a4)
+{
+    char b[600];
+    if (!strcmp(sub, "init")) {
+        snprintf(ra_dir, sizeof ra_dir, "%s", a2);
+        int ok = por_ra_init();
+        por_ra_set_host("http://mock.invalid");
+        por_ra_frame_clock(1);   /* retries and pings timed in frames, so runs repeat under qemu */
+        por_ra_live(1);
+        static pthread_t mt;
+        static int started;
+        if (!started) { pthread_create(&mt, NULL, ra_mock_thread, NULL); started = 1; }
+        por_ra_user_agent_clause(b, sizeof b);
+        printf("ra init %s (%s), mock %s\n", ok ? "ok" : "FAILED", b, ra_dir);
+    } else if (!strcmp(sub, "login")) {
+        por_ra_login(a2, a3, !strcmp(a4, "token"));
+        printf("ra login %s (%s)\n", a2, !strcmp(a4, "token") ? "token" : "password");
+    } else if (!strcmp(sub, "load")) {
+        por_ra_load_game(rom_path);
+        printf("ra load %s\n", rom_path);
+    } else if (!strcmp(sub, "sync")) {
+        int ms = a2[0] ? atoi(a2) : 3000, i = 0;
+        /* settled when no request has been waiting or in the mock's hands for 50 ms running */
+        int quiet = 0;
+        for (; i < ms && quiet < 50; i++) {
+            sleep_ms(1);
+            quiet = (por_ra_pending() == 0 && __atomic_load_n(&ra_open, __ATOMIC_SEQ_CST) == 0) ? quiet + 1 : 0;
+        }
+        printf("ra sync %d ms\n", i);
+    } else if (!strcmp(sub, "events")) {
+        ra_print_events();
+        return;
+    } else if (!strcmp(sub, "game")) {
+        por_ra_game(b, sizeof b);
+        for (char *c = b; *c; c++) if (*c == 0x1f) *c = '|';
+        printf("ra game %s\n", b[0] ? b : "(none)");
+    } else if (!strcmp(sub, "user")) {
+        por_ra_user(b, sizeof b);
+        for (char *c = b; *c; c++) if (*c == 0x1f) *c = '|';
+        printf("ra user %s\n", b[0] ? b : "(none)");
+    } else if (!strcmp(sub, "reset")) {
+        por_ra_reset();
+        printf("ra reset\n");
+    } else if (!strcmp(sub, "unload")) {
+        por_ra_unload_game();
+        printf("ra unload\n");
+    } else if (!strcmp(sub, "idle")) {
+        por_ra_idle();
+    } else if (!strcmp(sub, "logout")) {
+        por_ra_logout();
+        printf("ra logout\n");
+    } else if (!strcmp(sub, "live")) {
+        por_ra_live(atoi(a2));
+    } else if (!strcmp(sub, "offline")) {
+        /* the mock's dropped connection on (1) or off (0) */
+        snprintf(b, sizeof b, "%s/offline", ra_dir);
+        if (atoi(a2)) { FILE *o = fopen(b, "w"); if (o) fclose(o); }
+        else unlink(b);
+        printf("ra offline %d\n", atoi(a2));
+    } else {
+        fprintf(stderr, "drive: unknown ra command %s\n", sub);
+    }
+    fflush(stdout);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 3) {
@@ -484,6 +690,7 @@ int main(int argc, char **argv)
              * (Native.run again with the slot) */
             int slot = atoi(a1), recreate = strcmp(a2, "old") != 0;
             vctx("in the game");
+            if (ra_dir[0]) por_ra_live(0);   /* as porjni.c's quit: no RA read of a torn-down RAM */
             nds_control_end();
             nds_quit(N);
             for (int i = 0; i < 20000 && !emu_done; i++) sleep_ms(1);
@@ -504,8 +711,13 @@ int main(int argc, char **argv)
                 fflush(stderr);
                 _exit(3);
             }
+            if (ra_dir[0]) por_ra_live(1);
             printf("restart: game %d up, state slot %d to load\n", game_threads, slot);
             fflush(stdout);
+        } else if (!strcmp(cmd, "ra")) {
+            char a4[64] = {0};
+            sscanf(s, "%*s %*s %*s %*s %63s", a4);
+            ra_command(a1, a2, a3, a4);
         } else if (!strcmp(cmd, "quit")) {
             break;
         } else {
