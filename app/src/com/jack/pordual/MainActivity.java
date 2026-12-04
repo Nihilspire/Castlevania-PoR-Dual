@@ -53,7 +53,7 @@ import java.util.Locale;
 /** Portrait of Ruin Dual: the game (the DS lower screen, where it's played) on this display, the DS upper screen
  *  (map and status) with the Link page sliding over it on the second display. */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.24";
+    static final String VERSION = "0.26";
     static final int PICK_ROM = 7;
     static final int SLOT_AUTO = 8, SLOT_QUICK = 7;   // core state slots; the player's are 1-4
     /** SCREENS (0.6, the user's three): ORIGINAL as on the DS (the map on the top display, the game on the
@@ -136,7 +136,7 @@ public class MainActivity extends Activity {
     Pane topPane, lowPane;
     ScreenView game, map;
     WebView menu, link;
-    View tab;
+    TabView tab;
     Presentation presentation;
     DisplayManager displays;
 
@@ -364,8 +364,7 @@ public class MainActivity extends Activity {
                 for (int i = 0; i < getChildCount(); i++) {
                     View v = getChildAt(i);
                     if (v == tab) {
-                        int th = Math.max(44, h / 7), tw = Math.max(22, th * 2 / 5);
-                        tab.layout(lq[0] - tw, (h - th) / 2, lq[0], (h + th) / 2);
+                        tab.place(lq[0], h);
                         tab.setVisibility(started && !menuOpen ? View.VISIBLE : View.INVISIBLE);
                         tab.invalidate();
                         continue;
@@ -388,8 +387,7 @@ public class MainActivity extends Activity {
                     link.layout(x, 0, x + pw, h);
                     link.setVisibility(panelT > 0f ? View.VISIBLE : View.INVISIBLE);
                 } else if (v == tab) {
-                    int th = Math.max(44, h / 7), tw = Math.max(22, th * 2 / 5);
-                    tab.layout(x - tw, (h - th) / 2, x, (h + th) / 2);
+                    tab.place(x, h);
                     tab.setVisibility(started && !menuOpen ? View.VISIBLE : View.INVISIBLE);
                     tab.invalidate();
                 } else {
@@ -412,14 +410,43 @@ public class MainActivity extends Activity {
     }
 
     /** The panel's pull tab: a brown leather tab with a gilded double edge and gilt corner scrolls, and a gold
-     *  arrow (left when the panel is shut, right when open). Drawn, not taken from the game. */
+     *  arrow (left when the panel is shut, right when open). Drawn, not taken from the game. Since 0.25 the view is
+     *  the tap area (TabBox: an unseen margin left, above and below) and the tab is drawn inside it at 0.24's size. */
     final class TabView extends View {
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Path body = new Path(), line = new Path();
         final android.graphics.RectF r = new android.graphics.RectF();
+        int ox, oy, dw = 1, dh = 1;          // the drawn tab inside the view
+        int densOf = Integer.MIN_VALUE;      // the display id dens was read for
+        float dens = 1f;
         TabView(Context c) { super(c); }
+        /** Px per dp on the display the tab is on now (the Duo's two differ: 2.31 on top, 2.0 below). */
+        float density() {
+            Display d = getDisplay();
+            if (d == null) return getResources().getDisplayMetrics().density;
+            if (d.getDisplayId() != densOf) {
+                android.util.DisplayMetrics m = new android.util.DisplayMetrics();
+                d.getRealMetrics(m);
+                dens = m.density > 0f ? m.density : 1f;
+                densOf = d.getDisplayId();
+            }
+            return dens;
+        }
+        /** Lays the tab out against the panel's left edge x in a pane h tall. */
+        void place(int x, int h) {
+            int[] b = TabBox.place(x, h, density());
+            ox = b[4] - b[0]; oy = b[5] - b[1]; dw = Math.max(1, b[6] - b[4]); dh = Math.max(1, b[7] - b[5]);
+            layout(b[0], b[1], b[2], b[3]);
+        }
         @Override protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight(), u = w / 16f, rad = w * 0.42f;
+            c.save();
+            c.translate(ox, oy);
+            c.clipRect(0, 0, dw, dh);        // as 0.24's view clipped it: half the gilded edge's stroke is outside
+            drawTab(c);
+            c.restore();
+        }
+        void drawTab(Canvas c) {
+            float w = dw, h = dh, u = w / 16f, rad = w * 0.42f;
             // body: rounded on the left (outer) side, square where it meets the panel
             body.reset();
             body.moveTo(w, 0); body.lineTo(rad, 0);
@@ -555,6 +582,10 @@ public class MainActivity extends Activity {
     static final int REWIND_EVERY = 2, REWIND_MB = 64;
 
     boolean rewindOn() { return prefs.getBoolean("rewind", true); }
+
+    /** SETTINGS > TAB SIZE (0.26, the user's, as Shantae's LINK BUTTONS): the panel's tabs NORMAL, LARGE or LARGER
+     *  (0-2); the page asks Native.tabSize() when it lays out, which applySettings' arrangeViews makes it do. */
+    int tabSize() { return Math.max(0, Math.min(2, prefs.getInt("tabSize", 0))); }
 
     void openMenu() {
         menuOpen = true;
@@ -994,6 +1025,7 @@ public class MainActivity extends Activity {
                 o.put("borderMode", borderMode());
                 o.put("smooth", prefs.getBoolean("smooth", false));
                 o.put("rewind", rewindOn());
+                o.put("tabSize", tabSize());
                 o.put("second", presentation != null);
                 o.put("dominus", dominus());
                 o.put("wideSingle", wideSingle());
@@ -1060,6 +1092,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public int minScale() { return oneDisplay() ? 3 : 0; }
         /** The panel can't be shut (DOMINUS): no back button in its text box. */
         @JavascriptInterface public boolean fixed() { return dominus(); }
+        /** SETTINGS > TAB SIZE (0.26): 0 NORMAL, 1 LARGE, 2 LARGER. */
+        @JavascriptInterface public int tabSize() { return MainActivity.this.tabSize(); }
         /** THE END card's mark (0.16): a DEV option was on in this game. Always false in the release. */
         @JavascriptInterface public boolean devUsed() { return devUsed; }
     }

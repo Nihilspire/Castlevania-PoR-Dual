@@ -21,12 +21,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MENU = 'file://' + os.path.join(ROOT, 'app', 'assets', 'menu', 'index.html')
 
 STUB = """
-window.__prefs = {screenMode: 2, borderMode: 0, smooth: false, swap: false, rewind: true};
+window.__prefs = {screenMode: 2, borderMode: 0, smooth: false, swap: false, rewind: true, tabSize: 0};
 window.__started = false;
 window.Host = {
   info: function(){ var p = window.__prefs, m = p.screenMode;
         return JSON.stringify({version: '0.11', rom: true, started: window.__started,
-        canContinue: false, slots: [], screenMode: m, borderMode: p.borderMode, smooth: p.smooth, rewind: p.rewind, second: true,
+        canContinue: false, slots: [], screenMode: m, borderMode: p.borderMode, smooth: p.smooth, rewind: p.rewind, tabSize: p.tabSize, second: true,
         dominus: m === 3, wideSingle: m === 4, swap: (m === 2 || m === 3 || m === 4) && p.swap}); },
   setInt: function(k, v){ window.__prefs[k] = v; if (k === 'screenMode') window.__prefs.swap = false; },
   set: function(k, v){ window.__prefs[k] = v; },
@@ -139,6 +139,27 @@ with sync_playwright() as p:
         page.evaluate("pad('ok')")
         rw['on'] = (rows(page)[k[0]], page.evaluate("window.__prefs.rewind"))
     print('rewind:', rw)
+
+    # TAB SIZE (0.26): NORMAL -> LARGE -> LARGER -> NORMAL, the pref (0-2) written; the SETTINGS page fits
+    ts = {'seen': []}
+    page.evaluate("window.__prefs.screenMode = 2; window.__prefs.tabSize = 0; window.__started = false; show(false)")
+    to_settings(page)
+    ts['rows'] = rows(page)
+    k = [i for i, r in enumerate(ts['rows']) if r.startswith('TAB SIZE')]
+    if k:
+        for _ in range(k[0]):
+            page.evaluate("pad('down')")
+        for _ in range(3):
+            page.evaluate("pad('ok')")
+            ts['seen'].append((rows(page)[k[0]], page.evaluate("window.__prefs.tabSize")))
+    ts['layout'] = {}
+    for w, h in ((1920, 1080), (960, 540), (1024, 768), (640, 480), (960, 640)):
+        page.set_viewport_size({'width': w, 'height': h})
+        page.evaluate("window.__prefs.screenMode = 2; show(false)")
+        to_settings(page)
+        ts['layout']['%dx%d' % (w, h)] = page.evaluate(LAYOUT)
+    page.set_viewport_size({'width': 960, 'height': 540})
+    print('tab size:', ts['seen'])
 
     # CONTROLLER BUTTONS (0.21), from the launcher's SETTINGS
     cb = {}
@@ -286,6 +307,12 @@ need('REWIND: ON' in rw['rows'] and rw['rows'].index('REWIND: ON') < rw['rows'].
      'SETTINGS has REWIND: ON above CONTROLLER BUTTONS: %s' % rw['rows'])
 need(rw.get('off') == ('REWIND: OFF', False) and rw.get('on') == ('REWIND: ON', True),
      'REWIND turns off and on, the pref written: %s %s' % (rw.get('off'), rw.get('on')))
+need('TAB SIZE: NORMAL' in ts['rows'] and ts['rows'].index('TAB SIZE: NORMAL') < ts['rows'].index('REWIND: ON'),
+     'SETTINGS has TAB SIZE: NORMAL above REWIND: %s' % ts['rows'])
+need(ts['seen'] == [('TAB SIZE: LARGE', 1), ('TAB SIZE: LARGER', 2), ('TAB SIZE: NORMAL', 0)],
+     'TAB SIZE cycles, the pref written: %s' % ts['seen'])
+for size, bad in ts['layout'].items():
+    need(not bad, 'SETTINGS layout at %s: %s' % (size, bad[:6]))
 need(cb['heading'] == ['COMBOS'], 'the COMBOS heading: %s' % cb['heading'])
 need('HOLD THE COMBO KEY' in cb['combo_idle_msg'], 'the message on a combo row: %s' % cb['combo_idle_msg'])
 need(cb['after_combos'] == 'BACK TO DEFAULTS', 'down from the last combo: %s' % cb['after_combos'])

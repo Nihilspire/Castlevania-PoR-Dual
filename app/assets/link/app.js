@@ -6,10 +6,20 @@
  * One canvas, drawn at a whole number of screen pixels per page pixel, in the game's 8 px font. */
 (function () {
   'use strict';
-  var VERSION = '0.24';
+  var VERSION = '0.26';
   var N = window.Native, POR = window.POR, ART = window.ART;
   var cv = document.getElementById('c'), cx = cv.getContext('2d');
   var W = 360, H = 270, S = 1;
+
+  // TAB SIZE (0.26, SETTINGS; the user: the tabs were "too hard to click", as Shantae's LINK BUTTONS): the tab plates'
+  // height in page pixels for NORMAL, LARGE and LARGER (16 until 0.25). The label stays in the 8 px font, centred.
+  // Native.tabSize() answers 0-2; a page without it (the Link, a test) has NORMAL.
+  var TAB_H = [20, 26, 32], TH = TAB_H[0];
+  function readTabSize() {
+    var k = 0;
+    try { k = N && N.tabSize ? +N.tabSize() || 0 : 0; } catch (e) { k = 0; }
+    TH = TAB_H[Math.max(0, Math.min(TAB_H.length - 1, k))];
+  }
 
   // colours: the menus' own (art.js, from the ROM's palettes) once read; these until then
   var C = {
@@ -601,7 +611,7 @@
       if (atRisk) txt('!', b.x, y + 1, C.red);
       else { cx.fillStyle = css(st.c); cx.fillRect(b.x, y + 3, 3, 3); }
       txt(qq.name, b.x + 6, y + 1, (bits & 8) ? C.dim : (bits ? C.white : C.faint));
-      hits.push({ x: b.x - 2, y: y, w: listW + 4, h: rowH, act: (function (k) { return function () { state.quest = k; state.scroll.detail = 0; }; })(i) });
+      clipHit({ x: b.x - 2, y: y, w: listW + 4, h: rowH, act: (function (k) { return function () { state.quest = k; state.scroll.detail = 0; }; })(i) }, y0, view);
     });
     cx.restore();
     scrollHit('quests', b.x - 2, y0, listW + 4, view, maxScroll);
@@ -773,7 +783,7 @@
       drawCard(who, x, y, cw, L, kills, !showOld && state.dropSel === who.id);
       if (s < 1) { cx.fillStyle = 'rgba(0,0,0,' + (0.6 * (1 - s)).toFixed(2) + ')'; cx.fillRect(x, y, cw, CARD_H); }
       cx.restore();
-      if (!showOld && s >= 1) hits.push({ x: x, y: y, w: cw, h: CARD_H, act: (function (id) { return function () { state.dropSel = state.dropSel === id ? -1 : id; }; })(who.id) });
+      if (!showOld && s >= 1) clipHit({ x: x, y: y, w: cw, h: CARD_H, act: (function (id) { return function () { state.dropSel = state.dropSel === id ? -1 : id; }; })(who.id) }, y0, view);
     }
     cx.restore();
     if (flip && now - flip.t0 > TURN * 2 + STEP * n) flip = null;
@@ -894,6 +904,17 @@
   // ---- scrolling by drag
   var drag = null;
   function scrollHit(key, x, y, w, h, max) { hits.push({ x: x, y: y, w: w, h: h, scroll: key, max: max }); }
+  // A row or card part-scrolled out of its list takes taps only where it shows. Until 0.26 a DROPS card scrolled up
+  // past the list's top kept its whole box, over the header and the tabs, and took the taps meant for them.
+  function clipHit(h, top, height) {
+    var y1 = Math.max(h.y, top), y2 = Math.min(h.y + h.h, top + height);
+    if (y2 <= y1) return;
+    h.y = y1; h.h = y2 - y1;
+    hits.push(h);
+  }
+  // How far a finger may move and still tap (0.26): 8 CSS pixels (dp), Android's touch slop, in page pixels. It was
+  // 3 page pixels (about 4.5 dp on the Duo), so a tap that wobbled became a little drag and did nothing.
+  function slop() { return Math.max(3, 8 * (window.devicePixelRatio || 1) / S); }
 
   function backdrop() {
     var g = cx.createLinearGradient(0, 0, 0, H);
@@ -915,13 +936,20 @@
     if (ended()) tabs.push(['end', 'THE END']);
     var pw = Math.floor((W - 8) / tabs.length);
     var shopping = !!(r && state.shopView && r.mode === SHOP);
+    var fy = 4 + TH + 4;   // the frame's top, under the tabs (TAB SIZE; 24 until 0.25)
     tabs.forEach(function (t, i) {
       var on = state.tab === t[0] && !shopping;
       cx.globalAlpha = on ? 1 : 0.55;
-      if (state.art) ART.plate(cx, 4 + i * pw, 4, pw - 2, t[1], true);
-      else txt(t[1], 4 + i * pw + pw / 2, 8, on ? C.white : C.dim, 'center');
+      if (state.art) ART.plate(cx, 4 + i * pw, 4, pw - 2, t[1], true, TH);
+      else txt(t[1], 4 + i * pw + pw / 2, 4 + Math.floor((TH - 8) / 2), on ? C.white : C.dim, 'center');
       cx.globalAlpha = 1;
-      hits.push({ x: 4 + i * pw, y: 2, w: pw, h: 20, name: 'tab:' + t[0], act: (function (k) { return function () {
+      // the tap band (0.26): the tab's whole column from the page's top edge to halfway down the frame's top
+      // border (48 dp at least, but short of the page's text 18 below the frame's top), the first and last out to
+      // the page's sides; above every other tap (top) and acting on the finger going down, so it never turns into a
+      // scroll of the list below
+      var x0 = i === 0 ? 0 : 4 + i * pw, x1 = i === tabs.length - 1 ? W : 4 + (i + 1) * pw;
+      var bandH = Math.min(fy + 14, Math.max(fy + 8, Math.ceil(48 * (window.devicePixelRatio || 1) / S)));
+      hits.push({ x: x0, y: 0, w: x1 - x0, h: bandH, top: true, name: 'tab:' + t[0], act: (function (k) { return function () {
         if (k === 'end') { openEnd(true); return; }
         state.tab = k; state.shopView = false; localStorage.setItem('pd.tab', k); if (k === 'drops') ensurePlaced();
         if (k === 'talk') talkPick = null;   // TALK tapped: another random pick
@@ -933,7 +961,7 @@
     var compact = W < 300 || H < 280;
     // TALK has no text box (0.18, the user's): its frame runs to the bottom
     var noBox = !!r && !shopping && state.tab === 'talk';
-    var fy = 24, fh = Math.floor((H - fy - (noBox ? 4 : compact ? 44 : 52)) / 8) * 8, fw = Math.floor((W - 4) / 8) * 8, fx = Math.floor((W - fw) / 2);
+    var fh =Math.floor((H - fy - (noBox ? 4 : compact ? 44 : 52)) / 8) * 8, fw = Math.floor((W - 4) / 8) * 8, fx = Math.floor((W - fw) / 2);
     if (state.art) ART.frame(cx, fx, fy, fw, fh);
     else { cx.strokeStyle = css(C.silver); cx.strokeRect(fx + 0.5, fy + 0.5, fw - 1, fh - 1); }
     var b = { x: fx + 18, y: fy + 18, w: fw - 36, h: fh - 34 };
@@ -972,10 +1000,14 @@
     var bb = cv.getBoundingClientRect();
     return { x: (ev.clientX - bb.left) / bb.width * W, y: (ev.clientY - bb.top) / bb.height * H };
   }
+  // the tabs' bands (top) first, then the rest, the last drawn first
   function find(p, scroll) {
-    for (var i = hits.length - 1; i >= 0; i--) {
-      var h = hits[i];
-      if (p.x >= h.x && p.x < h.x + h.w && p.y >= h.y && p.y < h.y + h.h && (!!h.scroll === !!scroll)) return h;
+    for (var pass = 0; pass < 2; pass++) {
+      for (var i = hits.length - 1; i >= 0; i--) {
+        var h = hits[i];
+        if (!!h.top !== (pass === 0)) continue;
+        if (p.x >= h.x && p.x < h.x + h.w && p.y >= h.y && p.y < h.y + h.h && (!!h.scroll === !!scroll)) return h;
+      }
     }
     return null;
   }
@@ -993,25 +1025,31 @@
       try { cv.setPointerCapture(ev.pointerId); } catch (e) { /* a test's synthetic pointer */ }
       draw(); return;
     }
+    // a tab acts as the finger goes down (0.26, as Shantae's): no wait for the finger to lift, no scroll
+    var t = find(p, false);
+    if (t && t.top && t.act) { drag = { done: true }; t.act(); draw(); return; }
     var s = find(p, true);
     drag = { p: p, s: s, start: s ? state.scroll[s.scroll] : 0, moved: false };
   });
   cv.addEventListener('pointermove', function (ev) {
     if (signing) { end.sig[end.sig.length - 1].push(sigPoint(at(ev))); draw(); return; }
-    if (!drag) return;
+    if (!drag || drag.done) return;
     var p = at(ev), dy = p.y - drag.p.y;
-    if (Math.abs(dy) > 3) drag.moved = true;
+    if (Math.abs(dy) > slop()) drag.moved = true;
     if (drag.s && drag.moved) { state.scroll[drag.s.scroll] = Math.max(0, Math.min(drag.s.max, drag.start - dy)); draw(); }
   });
   cv.addEventListener('pointerup', function (ev) {
     if (signing) { signing = false; draw(); return; }
     var d = drag; drag = null;
-    if (d && d.moved) return;
+    if (d && (d.moved || d.done)) return;
     var h = find(at(ev), false);
     if (h && h.act) { h.act(); draw(); }
   });
+  // a touch the system takes back: nothing held (a drag left set would stop the page's redraws)
+  cv.addEventListener('pointercancel', function () { drag = null; if (signing) { signing = false; draw(); } });
 
   function resize() {
+    readTabSize();
     var dpr = window.devicePixelRatio || 1, pw = window.innerWidth * dpr, ph = window.innerHeight * dpr;
     // the page's own pixels: about 360 wide (the game's menus are 256); a whole number of screen pixels each
     S = Math.max(1, Math.floor(pw / 360));
@@ -1082,6 +1120,22 @@
       return false;
     },
     names: function () { return hits.filter(function (h) { return h.name; }).map(function (h) { return h.name; }); },
+    // 0.26 (tests/tabtap): every tap and drag area in CSS pixels, the page's state, a list scrolled to v (its max back)
+    hits: function () {
+      var bb = cv.getBoundingClientRect(), k = bb.width / W;
+      return hits.map(function (h) {
+        return { name: h.name || '', top: !!h.top, scroll: h.scroll || '', act: !!h.act, r: [bb.left + h.x * k, bb.top + h.y * k, h.w * k, h.h * k] };
+      });
+    },
+    state: function () {
+      return { tab: state.tab, scroll: JSON.parse(JSON.stringify(state.scroll)), dropSel: state.dropSel, quest: state.quest,
+               TH: TH, S: S, W: W, H: H, slop: slop() };
+    },
+    scroll: function (key, v) {
+      state.scroll[key] = v; draw();
+      var m = 0; hits.forEach(function (h) { if (h.scroll === key) m = h.max; });
+      return m;
+    },
     layout: function () {
       var bb = cv.getBoundingClientRect(), k = bb.width / W;
       function css(a) { return a ? [bb.left + a[0] * k, bb.top + a[1] * k, a[2] * k, a[3] * k] : null; }

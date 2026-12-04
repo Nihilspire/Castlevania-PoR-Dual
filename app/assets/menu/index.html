@@ -139,6 +139,9 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
       var s = [['SCREENS: ' + name, function(){ H.setInt('screenMode', (mode + 1) % 5); I(); render(); }]];
       if (mode === 2 || mode === 4) s.push(['BORDERS: ' + ['GILDED FRAME', 'STONE', 'ROOM MIRRORED'][info.borderMode || 0], function(){ H.setInt('borderMode', ((info.borderMode || 0) + 1) % 3); I(); render(); }]);
       s.push(['SMOOTH PICTURE: ' + (info.smooth ? 'ON' : 'OFF'), function(){ H.set('smooth', !info.smooth); I(); render(); }]);
+      // TAB SIZE (0.26, as Shantae's LINK BUTTONS): the Link panel's MASTERY / QUESTS / DROPS / TALK tabs taller
+      var ts = Math.max(0, Math.min(2, info.tabSize || 0));
+      s.push(['TAB SIZE: ' + ['NORMAL', 'LARGE', 'LARGER'][ts], function(){ H.setInt('tabSize', (ts + 1) % 3); I(); render(); }]);
       // REWIND (0.24): hold its combo (L3 & X) or key to go back; off, nothing is kept (and no time spent)
       s.push(['REWIND: ' + (info.rewind === false ? 'OFF' : 'ON'), function(){ H.set('rewind', info.rewind === false); I(); render(); }]);
       if (H.binds) s.push(['CONTROLLER BUTTONS', openButtons]);

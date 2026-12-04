@@ -94,14 +94,21 @@
 
   // ---- the title plate: scroll ends (tiles 0x46-0x49 / 0x56-0x59, mirrored for the right) round a
   // middle made of the plate's own blank column (sheet x 0, y 96-111), with the title in the game's font
-  ART.plate = function (cx, x, y, w, label, plain) {
+  ART.plate = function (cx, x, y, w, label, plain, h) {
     var sh = sheet('list', 'frame'), ends = [[0x46, 0x47, 0x48, 0x49], [0x56, 0x57, 0x58, 0x59]];
     var mid = Math.max(16, w - 64);
     if (plain || (label && mid < ART.textW(label) + 6)) {
       // too narrow for the scroll ends (a 3x page in DOMINUS), or asked for (a row of buttons that should
-      // match): the plate's middle alone, the title on it
-      for (var j = 0; j < w; j++) cx.drawImage(sh, 0, 96, 1, 16, x + j, y, 1, 16);
-      ART.text(cx, label, x + Math.floor((w - ART.textW(label)) / 2), y + 4, ART.col.white);
+      // match): the plate's middle alone, the title on it. h (0.26, the panel's TAB SIZE): a taller plate, the
+      // column's top and bottom 8 rows with its middle row stretched between them; 16 as the game draws it.
+      var ph = Math.max(16, h || 16);
+      for (var j = 0; j < w; j++) {
+        if (ph === 16) { cx.drawImage(sh, 0, 96, 1, 16, x + j, y, 1, 16); continue; }
+        cx.drawImage(sh, 0, 96, 1, 8, x + j, y, 1, 8);
+        cx.drawImage(sh, 0, 103, 1, 1, x + j, y + 8, 1, ph - 16);
+        cx.drawImage(sh, 0, 104, 1, 8, x + j, y + ph - 8, 1, 8);
+      }
+      ART.text(cx, label, x + Math.floor((w - ART.textW(label)) / 2), y + Math.floor((ph - 8) / 2), ART.col.white);
       return;
     }
     for (var r = 0; r < 2; r++) for (var c = 0; c < 4; c++) {

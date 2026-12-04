@@ -9,6 +9,7 @@ as the app's Native.rom answers), and a RAM dump from the desktop driver.
                             DOMINUS asks for 3 and has no back button; the WIDE SINGLE SCREEN drawer 3)
                             [--textcheck=1]   (every text drawn: any two that meet, or past the edge,
                             fail; on QUESTS every quest's page)
+                            [--tabsize=0|1|2]   (0.26: SETTINGS > TAB SIZE, the app's Native.tabSize)
 
 Writes outprefix_<tab>.png; with --card, outprefix_card.png (DROPS with that enemy's card picked);
 with --flip, outprefix_flip.png (DROPS mid-turn to another place's cards) and outprefix_flipped.png.
@@ -71,10 +72,10 @@ mock = """
     ram: function(a, len){ return get('ram', a, len); },
     romReady: function(){ return true; }, playing: function(){ return true; }, dual: function(){ return true; },
     version: function(){ return 'test'; }, panel: function(o){ window.__panel = o; },
-    minScale: function(){ return %d; }, fixed: function(){ return %s; }
+    minScale: function(){ return %d; }, fixed: function(){ return %s; }, tabSize: function(){ return %d; }
   };
 })();
-""" % (port, int(opts.get('minscale', '0')), 'true' if opts.get('fixed') == '1' else 'false')
+""" % (port, int(opts.get('minscale', '0')), 'true' if opts.get('fixed') == '1' else 'false', int(opts.get('tabsize', '0')))
 
 # --textcheck (0.12): every text the page draws through ART.text, as a box in screen pixels cut to the
 # canvas clip in force (tracked by wrapping the context's save/restore/rect/clip); two boxes that meet,
