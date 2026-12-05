@@ -49,8 +49,8 @@ Panel page geometry at 1100 x 960 (3 screen pixels a page pixel, page 366 x 320)
 y 14, x 63 / 182 / 301; DROPS cards at page x 183, y 90 + 74 i; the quest list's rows at page
 y 47 + 11 i - scroll; the back button from art.js (panel.py finds it).
 
-Two sets: CLIPS (the 2026-12-03 reel, 0.19) and MORE (the second takes, 0.20): SIZZLE_SET=more in the environment
-makes MORE the CLIPS every script reads (film.sh, reel.py)."""
+Three sets: CLIPS (the 2026-12-03 reel, 0.19), MORE (the second takes, 0.20) and NEW (0.31's GIFs, 2026-12-04):
+SIZZLE_SET=more or new in the environment makes that set the CLIPS every script reads (film.sh, reel.py)."""
 import os
 
 N = 300          # film frames: 10 s at 30 fps (the user's ask; 12 s until 2026-12-02's second cut)
@@ -362,9 +362,107 @@ MORE = [
          still=0.6),
 ]
 
+# The 0.31 GIFs (2026-12-04; the user: "Okay make some sizzle gifs of the new features", then "Just film 14, 17, 18,
+# 19, 19 and 21 combined": of the eight drafted, rewind, remapping, TAB SIZE, the Europe ROM, and RetroAchievements'
+# unlock card with the ACHIEVEMENTS page as one clip). GIFs only, numbered on from 13 as drafted; filmed with 0.31's
+# driver. SIZZLE_SET=new, frames in ~/por-work/reel-new. New keys:
+#   rewind      [(f0, f1)]: REWIND held from film frame f0 to f1 (the driver's rwhold; the app's L3 & X); the
+#               history is kept from the first filmed frame (rewind 1 2 64, the app's REWIND_EVERY / REWIND_MB)
+#   ff          [(f0, f1)]: fast forward on: four game frames a film frame (the app's x2, frames skipped)
+#   osd         [(f, text)]: ScreenView.showOsd's message (1.5 s) over the game picture; REWIND's come from `rewind`
+#   cards       [(f, head, title, desc, picture)]: ScreenView.showCard (4.5 s each, queued); picture 'icon' or a badge
+#   capture     [(f, key)]: the key pressed while CONTROLLER BUTTONS waits (the app binds it as Keymap.assign does)
+#   tabsize     [(f, n)]: TAB SIZE set in the menu at f (the panel's page lays out again, as applySettings has it)
+#   rom         'eu': the Europe ROM (~/por-work/eu: eu.nds, root = the 1000% file, state 1 at Master's Keep); the
+#               driver's warp adds Europe's RAM shift since Dec 4; no made-up values (they're USA addresses)
+#   ra          the RetroAchievements set the menu's ACHIEVEMENTS page shows: RA's real set 9407 (its public page:
+#               titles, descriptions, points, badges, rarity), the unlocks made up (below)
+#   caption     also a fixed text (the reel's own plate, as 'mode' and 'border')
+RA_SET = os.path.expanduser('~/por-work/reel-new/ra/set9407.json')
+RA_BADGES = os.path.expanduser('~/por-work/reel-new/ra/badges')
+# made-up unlocks (the README says so): a 1000% file at LV 50 would have the story's bosses (0-17), every area's map
+# (18-27), the levels (29-33) and the key items (34-39); "Legendary explorer" (28, the 1000% map) is the one the clip
+# unlocks. None of the user's own unlocks are used.
+RA_UNLOCKED = list(range(0, 28)) + list(range(29, 40))
+RA_RECENT = 28
+UNLOCK_CARD = ('ACHIEVEMENT UNLOCKED · 25 POINTS', 'Legendary explorer', 'Get 1000% total map completion', 'b:103790')
+LOAD_CARD = ('RETROACHIEVEMENTS · SOFTCORE', 'Castlevania: Portrait of Ruin', '39 of 88 achievements unlocked.', 'icon')
+
+NEW_TITLES = {
+    '14': 'Hold L3 and X to Rewind',
+    '17': 'Remap Every Button and Combo',
+    '18': 'Bigger Panel Tabs, Your Pick of Size',
+    '19': 'Plays the Europe Release Too',
+    '20': 'Earn RetroAchievements, See Every Badge',
+}
+
+NEW = [
+    # REWIND: Jonathan whips the Maneating Plant and the Moldy Corpses in Forest of Doom's long room (02's walk), then
+    # L3 & X held for 2 s takes him back 4 s (a state every 2 frames, stepped one a frame), the corpses up again;
+    # let go, he turns back left. In SWAPPED (the game's own 4:3 picture): in WIDE every frame of the hold has black
+    # sides (each step loads a state, and a frame right after a load has no wide sides; found filming this, Dec 4)
+    dict(k='14', name='Rewind - hold L3 and X, the fight in Forest of Doom undone', who='J', room=(7, 0, 9),
+         at=(470, 150), tab='mastery', open=False, rewind=[(185, 245)],
+         hold=[(10, 40, 'R'), (90, 140, 'R'), (255, 272, 'L')],
+         press=[(45, 'Y'), (60, 'Y'), (75, 'Y'), (145, 'Y'), (160, 'Y'), (175, 'Y'), (277, 'Y'), (289, 'Y')],
+         layout=[(0, 'swapped')], page=[], still=0.7),
+    # CONTROLLER BUTTONS in the pause menu: FAST FORWARD (no key at first) given R3 (QUICK LOAD's, which swaps to
+    # FAST FORWARD's none), back, RESUME; R3 then turns fast forward on and off among Sandy Grave's Red Skeletons
+    dict(k='17', name='Remap - FAST FORWARD given its own button, then used', who='C', room=(3, 1, 15),
+         at=(240, 150), tab='mastery', open=False, n=360, pause=(40, 247),
+         pad=[(50, 'down'), (58, 'down'), (66, 'down'), (76, 'ok'), (88, 'up'), (96, 'up'), (106, 'ok'),
+              (118, 'right'), (126, 'down'), (132, 'down'), (138, 'down'), (144, 'down'), (150, 'down'),
+              (156, 'down'), (162, 'down'), (176, 'ok'), (222, 'back'), (234, 'back'), (246, 'ok')],
+         capture=[(196, 'R3')], ff=[(262, 335)], osd=[(262, 'FAST FORWARD'), (335, 'NORMAL SPEED')],
+         hold=[(5, 30, 'R'), (250, 262, 'R'), (292, 306, 'L')],
+         press=[(268, 'Y'), (275, 'Y'), (282, 'Y'), (311, 'Y'), (318, 'Y'), (325, 'Y'), (345, 'Y'), (357, 'Y')],
+         layout=[(0, 'wide')], page=[], still=0.5),
+    # TAB SIZE: the panel open on DROPS at NORMAL in the Buried Chamber (07's room), a tab or two, shut; the pause
+    # menu's SETTINGS > TAB SIZE to LARGE, then LARGER; RESUME, the panel again with the taller tabs, DROPS scrolled
+    # and each tab tapped
+    dict(k='18', name='Tab size - the panel tabs NORMAL, then LARGER', who='C', room=(0, 2, 16), at=(250, 150),
+         tab='drops', open=True, n=360, pause=(88, 213),
+         pad=[(98, 'down'), (106, 'down'), (114, 'down'), (124, 'ok'), (136, 'down'), (144, 'down'), (152, 'down'),
+              (164, 'ok'), (180, 'ok'), (198, 'back'), (212, 'ok')],
+         tabsize=[(164, 1), (180, 2)],
+         hold=[(5, 25, 'R'), (228, 248, 'R'), (300, 315, 'L')],
+         press=[(35, 'Y'), (47, 'Y'), (59, 'Y'), (253, 'Y'), (265, 'Y'), (277, 'Y'), (289, 'Y'), (320, 'Y'),
+                (332, 'Y'), (344, 'Y')],
+         layout=[(0, 'wide')],
+         page=[('drag', 12, 30) + lowxy(183, 230) + lowxy(183, 120), ('tabn', 42, 'quests'), ('tabn', 60, 'drops'),
+               ('tab', 76), ('tab', 225), ('drag', 240, 258) + lowxy(183, 230) + lowxy(183, 110),
+               ('tabn', 272, 'quests'), ('tabn', 296, 'mastery'), ('tabn', 320, 'talk'), ('tabn', 342, 'drops')],
+         still=0.75),
+    # the Europe ROM: the launcher says ROM: EUROPE (CHANGE ROM is where it's picked), CONTINUE into the City of
+    # Haze's square, the panel reading Europe's text and RAM: QUESTS, DROPS and a card
+    dict(k='19', name='Europe ROM - the launcher, the game and the panel on Europe', who='C', rom='eu',
+         room=(1, 0, 19), at=(200, 150), tab='mastery', open=False, n=330, launch=121, pokes=False,
+         caption='ROM: EUROPE',
+         pad=[(40, 'down'), (50, 'down'), (60, 'down'), (85, 'up'), (95, 'up'), (105, 'up'), (120, 'ok')],
+         hold=[(130, 155, 'R'), (200, 225, 'R')],
+         press=[(160, 'Y'), (172, 'Y'), (184, 'Y'), (230, 'Y'), (242, 'Y'), (254, 'Y'), (300, 'Y'), (312, 'Y')],
+         layout=[(0, 'wide')],
+         page=[('tab', 140), ('tabn', 180, 'quests'), ('tabn', 228, 'drops'), ('tap', 262) + CARD[0]],
+         still=0.6),
+    # RetroAchievements on the Europe ROM in Dark Academy's rain garden: the set's card (loaded as the game started,
+    # just before the clip), then the unlock card with RA's badge (staged: the README says so); the pause menu's
+    # ACHIEVEMENTS: the recent unlock, LOCKED (RA's badges greyed), UNLOCKED with how many players have each; RESUME
+    dict(k='20', name='RetroAchievements - an unlock, then every achievement with its badge', who='C', rom='eu',
+         room=(8, 1, 1), at=(330, 150), tab='mastery', open=False, n=420, pause=(228, 379), pokes=False, ra=True,
+         cards=[(-60,) + LOAD_CARD, (60,) + UNLOCK_CARD],
+         pad=[(238, 'down'), (246, 'down'), (254, 'down'), (264, 'ok'), (284, 'right'), (294, 'down'), (302, 'down'),
+              (310, 'down'), (322, 'right'), (332, 'down'), (340, 'down'), (348, 'down'), (356, 'down'),
+              (368, 'back'), (378, 'back')],
+         hold=[(10, 40, 'R'), (110, 135, 'L'), (385, 405, 'R')],
+         press=[(48, 'Y'), (60, 'Y'), (72, 'Y'), (140, 'Y'), (152, 'Y'), (190, 'Y'), (202, 'Y'), (410, 'Y')],
+         layout=[(0, 'wide')], page=[], still=0.3),
+]
+
 MAIN = CLIPS
 if os.environ.get('SIZZLE_SET') == 'more':
     CLIPS, VERSION = MORE, '0.20'
+elif os.environ.get('SIZZLE_SET') == 'new':
+    CLIPS, VERSION, TITLES = NEW, '0.31', NEW_TITLES
 
 
 def n_of(c):
@@ -440,3 +538,40 @@ def layout_at(c, f):
 
 def view_of(mode):
     return {'dominus': 'dom', 'domswap': 'dom', 'single': 'drawer'}.get(mode, 'low')
+
+
+def in_ff(c, f):
+    """fast forward on at film frame f"""
+    return any(f0 <= f < f1 for f0, f1 in c.get('ff', []))
+
+
+OSD_FRAMES = 45      # ScreenView.showOsd: 1.5 s
+CARD_FRAMES = 135    # ScreenView.CARD_MS: 4.5 s
+
+
+def osd_at(c, f):
+    """the OSD message showing at film frame f, or None: the clip's own, and REWIND's (MainActivity.rewindStart at
+    the hold, rewindMsg again once more than a second has gone while it's held)"""
+    ev = list(c.get('osd', []))
+    for f0, f1 in c.get('rewind', []):
+        t = f0
+        while t < f1:
+            ev.append((t, 'REWIND'))
+            t += 31
+    best = None
+    for t, text in sorted(ev):
+        if t <= f < t + OSD_FRAMES:
+            best = text
+    return best
+
+
+def card_at(c, f):
+    """the RetroAchievements card showing at film frame f and how long it has shown, or (None, 0): one at a time,
+    each 4.5 s, the next as the last goes"""
+    end = None
+    for e in sorted(c.get('cards', []), key=lambda e: e[0]):
+        t = e[0] if end is None else max(e[0], end)
+        end = t + CARD_FRAMES
+        if t <= f < end:
+            return e[1:], f - t
+    return None, 0

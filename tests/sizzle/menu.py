@@ -56,14 +56,55 @@ for n in range(1, 5):
 started = 'pause' in c
 info = {'version': clips.VERSION, 'rom': True, 'romExact': True, 'started': started, 'canContinue': True, 'slots': slots,
         'screenMode': 2, 'borderMode': 0, 'smooth': False, 'second': True, 'dominus': False, 'wideSingle': False,
-        'swap': False}
+        'swap': False, 'tabSize': 0, 'rewind': True, 'romRegion': 'EUROPE' if c.get('rom') == 'eu' else 'USA'}
 paused = shot_url(k, clips.gframe(c, c['pause'][0])) if started else ''
 now = datetime.datetime.now()
 save_date = now.strftime('%b ') + str(now.day) + now.strftime(' %H:%M')
 
+
+def ra_list():
+    """Ra.achievementsJson for RA's set 9407 (its public page's titles, descriptions, points, badges and rarity) with
+    the made-up unlocks of clips.py, in rc_client's groups: RECENTLY UNLOCKED, LOCKED, UNLOCKED. The pictures as the
+    app keeps them (b_<badge>.png, g_<icon>.png), here from the work folder as file:// URLs"""
+    s = json.load(open(clips.RA_SET, encoding='utf-8'))
+    A = s['achievements']
+    pic = lambda n: 'file://' + os.path.join(clips.RA_BADGES, n) if os.path.exists(os.path.join(clips.RA_BADGES, n)) else ''
+    t_recent = int(datetime.datetime(2026, 12, 4, 17, 52).timestamp())
+    t0, t1 = int(datetime.datetime(2026, 11, 7, 20, 0).timestamp()), int(datetime.datetime(2026, 12, 3, 22, 0).timestamp())
+    un = clips.RA_UNLOCKED
+
+    def row(i, b, time):
+        a = A[i]
+        return {'b': b, 'id': a['id'], 'pts': a['points'], 'title': a['title'], 'desc': a['desc'], 'prog': '', 'pct': 0,
+                'time': time, 'type': 0, 'rarity': a['rarity'], 'badge': pic('b_%s.png' % a['badge'])}
+    rows = [row(clips.RA_RECENT, 5, t_recent)]
+    rows += [row(i, 1, 0) for i in range(len(A)) if i not in un and i != clips.RA_RECENT]
+    rows += [row(i, 2, t0 + (t1 - t0) * j // max(1, len(un) - 1)) for j, i in enumerate(un)]
+    got = un + [clips.RA_RECENT]
+    return {'title': s['title'], 'icon': pic('g_%s.png' % s['icon']), 'unlocked': len(got), 'total': len(A),
+            'points': sum(A[i]['points'] for i in got), 'pointsTotal': sum(a['points'] for a in A), 'unsupported': 0,
+            'list': rows}
+
+
+ach = ra_list() if c.get('ra') else None
+if ach:   # SETTINGS > RETROACHIEVEMENTS' state (Host.info().ra): on, a set loaded; no account shown in these clips
+    info['ra'] = {'on': True, 'user': 'PLAYER', 'points': '', 'saved': '', 'state': 'in', 'err': '', 'loading': False,
+                  'noSet': False, 'gameErr': '', 'game': ach['title'], 'unlocked': ach['unlocked'], 'total': ach['total']}
+# CONTROLLER BUTTONS (0.21, 0.23): the rows as Keymap.describe gives them on the Duo (tests/menutest.py's defaults)
+BINDS = [{'name': n, 'keys': ks} for n, ks in (
+    ('UP', ['D-PAD UP']), ('DOWN', ['D-PAD DOWN']), ('LEFT', ['D-PAD LEFT']), ('RIGHT', ['D-PAD RIGHT']), ('A', ['A']),
+    ('B', ['B']), ('X', ['X']), ('Y', ['Y']), ('L', ['L1']), ('R', ['R1']), ('START', ['START', 'ENTER']),
+    ('SELECT', ['SELECT']), ('PAUSE MENU', ['MODE', 'ESC']), ('LINK PANEL', ['L2']), ('SWAP SCREENS', ['R2']),
+    ('QUICK SAVE', ['L3']), ('QUICK LOAD', ['R3']), ('FAST FORWARD', []), ('REWIND', []))]
+BINDS += [{'name': 'COMBO KEY', 'head': 'COMBOS', 'keys': ['L3']}, {'name': 'SAVE SLOT 1', 'keys': ['L3 & L1']},
+          {'name': 'LOAD SLOT 1', 'keys': ['L3 & L2']}, {'name': 'FAST FORWARD', 'keys': ['L3 & R1']},
+          {'name': 'REWIND', 'keys': ['L3 & X']}]
+CAPTURE = dict(c.get('capture', []))
+
 MOCK = """
 (function(){
   window.__info = %s; window.__thumbs = %s; window.__shot = %s; window.__saveDate = %s; window.__calls = [];
+  window.__ach = %s; window.__binds = %s; window.__wait = -1;
   function I(){ var i = window.__info; i.dominus = i.screenMode === 3; i.wideSingle = i.screenMode === 4; }
   window.Host = {
     info: function(){ return JSON.stringify(window.__info); },
@@ -76,12 +117,27 @@ MOCK = """
     busy: function(){ return false; },
     thumb: function(n){ return __thumbs[n] || ''; },
     set: function(key, v){ __info[key] = v; },
-    setInt: function(key, v){ __info[key] = v; if (key === 'screenMode') __info.swap = false; I(); },
+    setInt: function(key, v){ __info[key] = v; __calls.push(['setInt', key, v]); if (key === 'screenMode') __info.swap = false; I(); },
     panel: function(){ __calls.push(['panel']); }, quit: function(){ __calls.push(['quit']); },
-    exitApp: function(){ __calls.push(['exit']); }
+    exitApp: function(){ __calls.push(['exit']); },
+    binds: function(){ return JSON.stringify(window.__binds); },
+    rebind: function(i){ __calls.push(['rebind', i]); window.__wait = i; },
+    cancelRebind: function(){ __calls.push(['cancel']); window.__wait = -1; },
+    resetBinds: function(){ __calls.push(['reset']); },
+    raList: function(){ return JSON.stringify(window.__ach); }
+  };
+  if (window.__info.ra) Host.raOn = function(v){ __calls.push(['raOn', v]); };
+  // the key pressed while a function's row waits (MainActivity.capture -> Keymap.assign, then onRebind): a key that
+  // already does something swaps, the other function getting this one's old key (none, for FAST FORWARD at first)
+  window.__capture = function(name){
+    var r = window.__wait, B = window.__binds; if (r < 0) return 'no row waiting';
+    for (var j = 0; j < 19; j++) if (j !== r && B[j].keys.indexOf(name) >= 0) {
+      B[j].keys = B[j].keys.filter(function(x){ return x !== name; }).concat(B[r].keys.slice(0, 1)); }
+    B[r].keys = [name]; window.__wait = -1; __calls.push(['captured', r, name]); onRebind(r); return 'ok';
   };
 })();
-""" % (json.dumps(info), json.dumps({str(n): u for n, u in thumbs.items()}), json.dumps(paused), json.dumps(save_date))
+""" % (json.dumps(info), json.dumps({str(n): u for n, u in thumbs.items()}), json.dumps(paused), json.dumps(save_date),
+       json.dumps(ach), json.dumps(BINDS))
 
 calls, errors = [], []
 with sync_playwright() as p:
@@ -102,6 +158,10 @@ with sync_playwright() as p:
             pg.evaluate('window.show && show(true)')        # MainActivity.openMenu
         if f in pads and clips.menu_shown(c, f):
             pg.evaluate("window.pad('%s')" % pads[f])
+        if f in CAPTURE and clips.menu_shown(c, f):
+            r = pg.evaluate("__capture(%s)" % json.dumps(CAPTURE[f]))
+            if r != 'ok':
+                errors.append('%d: capture %s: %s' % (f, CAPTURE[f], r))
         t_now = round((f + 1) * 1000 / 30)
         pg.clock.run_for(t_now - t_prev)
         t_prev = t_now
@@ -115,5 +175,8 @@ end = c['launch'] - 1 if 'launch' in c else c['pause'][1] - 1
 want = 'load' if c.get('saveto') or c.get('pause_load') else 'start' if 'launch' in c else 'resume'
 ok = any(cl[0] == end and cl[1] == want for cl in calls)
 print('%s: menu frames done, calls %s, page errors %d, %s at %d: %s' % (k, calls, len(errors), want, end, 'yes' if ok else 'NO'))
+ts = [(cl[0], cl[3]) for cl in calls if cl[1] == 'setInt' and cl[2] == 'tabSize']
+if ts != [tuple(x) for x in c.get('tabsize', [])]:   # panel.py lays the page out again at the clip's frames
+    print('   TAB SIZE set at %s, but the clip tells the panel %s: NO' % (ts, c.get('tabsize', [])))
 for e in errors[:5]:
     print('  ', e)

@@ -182,14 +182,152 @@ def caption_at(f):
         name = lambda g: clips.MODE_NAME[clips.layout_at(c, g)]
     elif c.get('caption') == 'border':
         name = lambda g: clips.BORDER_NAME[clips.border_at(c, g)]
+    elif c.get('caption'):   # a fixed text (0.31's Europe clip: ROM: EUROPE), from the launcher's CONTINUE on
+        name = lambda g: c['caption']
     else:
         return None, 1
     t, f0 = name(f), f
-    while f0 > 0 and name(f0 - 1) == t:
+    while f0 > c.get('launch', 0) and name(f0 - 1) == t:
         f0 -= 1
     if t not in _plates:
         _plates[t] = caption_plate(t)
     return _plates[t], 1.0 if f0 == 0 else min(1.0, (f - f0 + 1) / 6)   # a new name fades in over 6 frames
+
+
+# The app's own messages over the game picture (0.31's clips), drawn as ScreenView draws them, in the Duo's own
+# Roboto (/system/fonts/Roboto-Regular.ttf, the variable font Android's DEFAULT and DEFAULT_BOLD come from; pulled
+# from the Duo to WORK/fonts). One DS pixel px = the picture's height / 192.
+#   OSD (showOsd, 1.5 s): gold DEFAULT_BOLD at 11 px, letter spacing 0.08, on night blue, 36 px under the picture's top
+#   card (showCard, 4.5 s): lilac heading 7 px (spacing 0.08), gold bold title 10 px, text 8 px; the picture 32 px at
+#   the left; up to 236 px wide, 8 px over the picture's foot, a gold edge
+_rf = {}
+
+
+def roboto(size, bold):
+    key = (round(size, 2), bold)
+    if key not in _rf:
+        from PIL import ImageFont
+        f = ImageFont.truetype(os.path.join(W, 'fonts', 'Roboto-Regular.ttf'), size)
+        try:
+            axes = f.get_variation_axes()
+            f.set_variation_by_axes([(700 if bold else 400) if a.get('name', b'') in (b'Weight', 'Weight') else a['default']
+                                     for a in axes])
+        except Exception:
+            pass
+        _rf[key] = f
+    return _rf[key]
+
+
+def text_w(s, f, sp):
+    """Paint.measureText with letter spacing sp (in pixels a glyph)"""
+    return f.getlength(s) + (sp * len(s) if sp else 0)
+
+
+def draw_text(d, x, base, s, f, sp, fill):
+    if not sp:
+        d.text((x, base), s, font=f, fill=fill, anchor='ls')
+        return
+    x += sp / 2
+    for ch in s:
+        d.text((x, base), ch, font=f, fill=fill, anchor='ls')
+        x += f.getlength(ch) + sp
+
+
+def wrap(s, f, sp, w, mx):
+    """ScreenView.wrap: words to lines no wider than w, at most mx, the last ending in ..."""
+    out, line = [], ''
+    for word in s.split():
+        t = word if not line else line + ' ' + word
+        if text_w(t, f, sp) <= w:
+            line = t
+            continue
+        if line:
+            out.append(line)
+        line = word
+        while text_w(line, f, sp) > w and len(line) > 1:
+            n = len(line)
+            while n > 1 and text_w(line[:n], f, sp) > w:
+                n -= 1
+            out.append(line[:n])
+            line = line[n:]
+    if line:
+        out.append(line)
+    if len(out) > mx:
+        out = out[:mx]
+        last = out[-1]
+        while last and text_w(last + '...', f, sp) > w:
+            last = last[:-1]
+        out[-1] = last.strip() + '...'
+    return out
+
+
+_pics = {}
+
+
+def card_picture(name):
+    if name == 'icon':
+        s = json.load(open(clips.RA_SET, encoding='utf-8'))
+        p = os.path.join(clips.RA_BADGES, 'g_%s.png' % s['icon'])
+    else:
+        p = os.path.join(clips.RA_BADGES, 'b_%s.png' % name.split(':', 1)[1])
+    if p not in _pics:
+        _pics[p] = Image.open(p).convert('RGBA') if os.path.exists(p) else None
+    return _pics[p]
+
+
+def with_messages(img, f, src_w):
+    """the OSD and the card over a display's game picture (ScreenView.onDraw: drawOsd, then drawCard)"""
+    text, (card, age) = clips.osd_at(c, f), clips.card_at(c, f)
+    if not text and not card:
+        return img
+    w, h = img.size
+    s = min(w / src_w, h / 192)
+    L, T, R, B = (w - src_w * s) / 2, (h - 192 * s) / 2, (w + src_w * s) / 2, (h + 192 * s) / 2
+    px = (B - T) / 192
+    o = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(o)
+    box = (0x0A, 0x09, 0x20, 0xC0)
+    gold = (0xE8, 0xC1, 0x5A, 255)
+    if text:
+        fo = roboto(11 * px, True)
+        sp = 0.08 * 11 * px
+        tw, pad = text_w(text, fo, sp), 6 * px
+        cx, top = (L + R) / 2, T + 36 * px
+        d.rectangle([cx - tw / 2 - pad, top, cx + tw / 2 + pad, top + 19 * px], fill=box)
+        draw_text(d, cx - tw / 2, top + 14 * px, text, fo, sp, gold)
+    if card:
+        head, title, desc, picname = card
+        fh, ft, fd = roboto(7 * px, False), roboto(10 * px, True), roboto(8 * px, False)
+        sph = 0.08 * 7 * px
+        pad, cw = 6 * px, min((R - L) - 16 * px, 236 * px)
+        pic = card_picture(picname) if picname else None
+        im = 32 * px if pic is not None else 0
+        gap = pad if pic is not None else 0
+        inner = cw - 2 * pad - im - gap
+        hl, tl, dl = wrap(head, fh, sph, inner, 1), wrap(title, ft, 0, inner, 2), wrap(desc, fd, 0, inner, 3)
+        th = len(hl) * 9 * px + len(tl) * 12 * px + len(dl) * 10 * px
+        ch = pad * 2 + max(th, im)
+        left, bottom = (L + R) / 2 - cw / 2, B - 8 * px
+        top = bottom - ch
+        d.rectangle([left, top, left + cw, bottom], fill=box)
+        sw = max(1, round(px * 0.75))
+        d.rectangle([left - sw / 2, top - sw / 2, left + cw + sw / 2, bottom + sw / 2], outline=gold, width=sw)
+        if pic is not None:
+            n = round(im)
+            o.alpha_composite(pic.resize((n, n), Image.BILINEAR), (round(left + pad), round(top + pad)))
+        x, y = left + pad + im + gap, top + pad
+        for t in hl:
+            draw_text(d, x, y + 7 * px, t, fh, sph, (0xB4, 0xA6, 0xFF, 255))
+            y += 9 * px
+        for t in tl:
+            draw_text(d, x, y + 10 * px, t, ft, 0, gold)
+            y += 12 * px
+        for t in dl:
+            draw_text(d, x, y + 8 * px, t, fd, 0, (0xF2, 0xF0, 0xFF, 255))
+            y += 10 * px
+    out = img.convert('RGBA')
+    out.alpha_composite(o)
+    return out.convert('RGB')
 
 
 def with_caption(top, f):
@@ -275,6 +413,11 @@ for f in range(NF):
             low = finger(low, fx, fy, age, kind == 'drag')
         else:
             top = finger(top, fx, fy, age, kind == 'drag')
+    # the app's OSD and RetroAchievements cards, on whichever display has the game (0.31's clips)
+    if mode in ('wide', 'swapped'):
+        top = with_messages(top, f, wide.width if mode == 'wide' else 256)
+    elif mode in ('original', 'wideswap'):
+        low = with_messages(low, f, wide.width if mode == 'wideswap' else 256)
     top = with_caption(top, f)
     if clips.menu_shown(c, f):   # the pause menu covers the top display (the game paused under it)
         top = Image.open(os.path.join(menu_dir, 'm%04d.png' % f)).convert('RGB')

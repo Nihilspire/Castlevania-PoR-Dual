@@ -1,4 +1,31 @@
-# 3D colours (0.13)
+# Colours (0.13, 0.32)
+
+## 0.32: every 2D colour was swapped, and 0.13 had only half the story
+
+The user on 0.31: "The ui colors are still swapped. e.g. health bar is blue instead of read. the gilded picture on
+second screen when startng a new game menu should be golden not blue, and cbes are blue not red" (the Change Cube
+is blue; 0.31 drew it orange-red).
+
+0.13 checked only 3D pixels against their palettes and took the screen buffer to be blue-first. Checked against
+palette RAM (the driver's `vdump`), the 2D layers and sprites came out with red and blue swapped too: the HP bar's
+pixels matched its OBJ palette only swapped (its red drawn blue), and the name entry's red marble drawn blue. The
+composed line is red in the low byte for 2D and for the native 3D alike (as display capture reads it); the swap
+was on the way out, in `nds_screens_rgba` (`core/nds_api_video.c`, upstream's `from_bgra`) and our wide rows
+(`gpu2d/line.c` `wide_rgba`). 0.13's swapped 3D copy in `gpu2d/compose.c` put the 3D right on top of that wrong
+swap. 0.32 drops both: pixels leave the core as they are, and the 3D is composed as it is. The 3D pixels are byte
+for byte what 0.13-0.31 showed; every 2D pixel changes (the HUD, menus, the map screen, the name entry, pickups).
+`POR_OLD_COLOURS=1` (desktop build only, `wide.h`) draws the 0.13-0.31 way.
+
+| File | What |
+|---|---|
+| `check32.sh` | The new game's name entry and forest, as built and with `POR_OLD_COLOURS=1`: the HP bar and the name entry against palette RAM (`palcheck.py`), Jonathan and the forest below the HUD against their ROM palettes, the wide middle against the game's screen. A few minutes. Run in place |
+| `palcheck.py VDUMP IMG BOX LABEL` | A box's pixels against the play engine's palette RAM from `vdump`, as is and swapped |
+
+0.31 / 0.32: HP bar 66 / 191 of 1024 explained as is (swapped 191 / 66); the name entry 9,547 / 27,565 of 49,152;
+Jonathan 414 of 799 both; the forest below the HUD 1,271 of 2,550 both; the wide middle 0 pixels from the game's
+screen. Pictures (game art): `..\..\..\Renders\colour-0.32`.
+
+## 0.13: the 3D colours
 
 Through 0.12 every 3D-drawn picture had red and blue swapped (the user saw it on the players: Jonathan's
 red coat and blond hair blue, Charlotte's blue outfit red, the HUD portraits grey-blue; the rooms too, the
@@ -6,7 +33,8 @@ forest orange where the game's palettes are blue). The texture palettes in VRAM 
 native 3D rasterizer writes red in the low byte, as display capture reads it, but `gpu2d/compose.c`
 composed that line into the screen's blue-first pixels as it was. 0.13 gives the display a red/blue-swapped
 copy of each 3D line (capture keeps the rasterizer's own). Upstream SeedlessDS has hires 3D on by default
-and rarely takes this path.
+and rarely takes this path. (0.32: wrong in part. The screen isn't blue-first: the swap was on the way out of
+the core, so every 2D colour stayed wrong; see above. `POR_3D_RGB_AS_IS` is gone; `POR_OLD_COLOURS` replaces it.)
 
 | File | What |
 |---|---|
