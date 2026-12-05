@@ -249,15 +249,21 @@ static uint32_t rd32m(uint32_t a)
     return peek8(a) | peek8(a + 1) << 8 | peek8(a + 2) << 16 | (uint32_t)peek8(a + 3) << 24;
 }
 
+/* Europe (0.27): the game's RAM from 0x020F61B0 to past 0x02122C00 is USA's moved by por_ram_shift (0x3520;
+ * gpu2d/wide.c, set each frame from the game code), so warp, where and settle add it (Dec 4, for the showcase
+ * reel's Europe clips). The game object G is at 0x020F6270 (+ the shift); USA reads it from [0x020CA580]. */
+extern volatile uint32_t por_ram_shift;
+#define RS(a) ((uint32_t)(a) + por_ram_shift)
+
 /* The game's TeleportPlayer (0x02032D90) and TriggerRoomTransition (0x02032CF4), as the RAM
  * writes they are (both only write RAM; the warp-room screen calls them in this order), done
  * between frames. G is the game object ([0x020CA580], 0x020F6270). Refused where
  * TriggerRoomTransition would refuse (another transition under way, or none allowed). */
 static int warp(int area, int sector, int room, int x, int y)
 {
-    uint32_t G = rd32m(0x020CA580u);
+    uint32_t G = por_ram_shift ? RS(0x020F6270u) : rd32m(0x020CA580u);
     if (G < 0x02000000u || G >= 0x02400000u) return 0;
-    if (peek8(0x020F6284u) != 2) return 0;                 /* in play */
+    if (peek8(RS(0x020F6284u)) != 2) return 0;             /* in play */
     uint8_t pri = peek8(G + 0x1E);
     if (pri >= 3 || peek8(G + 0x1D) == 0) return 0;
     uint32_t B = G + 0x1B000u;
@@ -273,20 +279,20 @@ static int warp(int area, int sector, int room, int x, int y)
     poke(B + 0x4D4, 6, 1);                                 /* 0x02111744 = 6 */
     poke(B + 0x4D5, 0, 1);
     poke(G + 0x1B, 1, 1);
-    poke(0x020F6204u, rd32m(0x020F6204u) & ~4u, 4);
-    poke(0x020F61F8u, rd32m(0x020F61F8u) | 1u, 4);
+    poke(RS(0x020F6204u), rd32m(RS(0x020F6204u)) & ~4u, 4);
+    poke(RS(0x020F61F8u), rd32m(RS(0x020F61F8u)) | 1u, 4);
     poke(B + 0x4DC, rd32m(B + 0x4DC) | 0x200u, 4);         /* 0x0211174C global flags */
     return 1;
 }
 
 static void where(void)
 {
-    uint32_t e = rd32m(0x02111F98u);
-    if (e < 0x020FC500u || e >= 0x02111740u) e = 0x020FCA80u;
+    uint32_t e = rd32m(RS(0x02111F98u));
+    if (e < RS(0x020FC500u) || e >= RS(0x02111740u)) e = RS(0x020FCA80u);
     printf("where area %u sector %u room %u meta %08x player %d %d state %02x hp %u/%u dev %d\n",
-           peek8(0x02111785u), peek8(0x02111A32u), peek8(0x02111A33u), rd32m(0x02111768u),
-           (int32_t)rd32m(e + 0x30) >> 12, (int32_t)rd32m(e + 0x34) >> 12, peek8(0x020F6284u),
-           rd32m(0x0211216Cu) & 0xFFFFu, rd32m(0x0211216Cu) >> 16, por_dev_get());
+           peek8(RS(0x02111785u)), peek8(RS(0x02111A32u)), peek8(RS(0x02111A33u)), rd32m(RS(0x02111768u)),
+           (int32_t)rd32m(e + 0x30) >> 12, (int32_t)rd32m(e + 0x34) >> 12, peek8(RS(0x020F6284u)),
+           rd32m(RS(0x0211216Cu)) & 0xFFFFu, rd32m(RS(0x0211216Cu)) >> 16, por_dev_get());
     fflush(stdout);
 }
 
@@ -667,11 +673,11 @@ int main(int argc, char **argv)
             /* after a warp: run until the room transition is over (TriggerRoomTransition's
              * priority byte back under 3, the bottom map out of state 6, in play), then N more */
             long max = a1[0] ? atol(a1) : 600, i = 0, more = a2[0] ? atol(a2) : 0;
-            uint32_t G = rd32m(0x020CA580u);
+            uint32_t G = por_ram_shift ? RS(0x020F6270u) : rd32m(0x020CA580u);
             while (i < max) {
                 if (!run_frames(1)) break;
                 i++;
-                if (i > 4 && peek8(G + 0x1E) < 3 && peek8(0x02111744u) != 6 && peek8(0x020F6284u) == 2) break;
+                if (i > 4 && peek8(G + 0x1E) < 3 && peek8(RS(0x02111744u)) != 6 && peek8(RS(0x020F6284u)) == 2) break;
             }
             int ok = i < max;
             if (more > 0) run_frames((uint64_t)more);

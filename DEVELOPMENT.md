@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.31
+# Portrait of Ruin Dual 0.32
 
 *Castlevania: Portrait of Ruin* (DS, USA or Europe) as a Dual: the game you play and the DS's other screen (the
 map and status), each on its own display, with a **slide-out panel** over the map of things the game
@@ -232,8 +232,32 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
   dropped fetch and the unload, a state saved meanwhile given the same bytes, put in when the set loads; 96 checks.
 - `tests/ra/ra.sh` run F (0.31): the same in the driver: a state with progress loaded after `ra unload`, then the set
   loaded again; the count goes on from the save's.
+- `tests/colour/check32.sh` (0.32): every colour against the game's own palettes, 2D (the HP bar, the name entry,
+  against palette RAM from the driver's `vdump`) and 3D (Jonathan, the forest, against the ROM), as built and the
+  0.13-0.31 way (`POR_OLD_COLOURS=1`); the wide middle against the game's screen. A few minutes. Run in place.
 
 ## Changes
+
+### 0.32 (2026-12-05)
+**Every 2D colour fixed** (the user on 0.31: "The ui colors are still swapped. e.g. health bar is blue instead of
+read. the gilded picture on second screen when startng a new game menu should be golden not blue, and cbes are blue
+not red"). The HP bar was blue and is red; the name entry's frame was blue and is gold, its marble red-brown;
+the Change Cube was orange-red and is blue; the map screen's parchment is the game's blue-grey; menus and pickups
+alike.
+- The core's composed screens are red in the low byte, 2D and 3D alike, but `nds_screens_rgba` (upstream's
+  `from_bgra`, `core/nds_api_video.c`) and our wide rows (`gpu2d/line.c` `wide_rgba`) swapped red and blue on the way
+  out. 0.13 found the 3D swapped and swapped it back in `gpu2d/compose.c`, which left every 2D colour wrong. 0.32
+  drops both: the pixels leave the core as they are and the 3D is composed as it is. The 3D on screen is byte for
+  byte as in 0.13-0.31.
+- `POR_OLD_COLOURS=1` (desktop only) draws the old way for comparisons; `POR_3D_RGB_AS_IS` is gone.
+
+**Tested on the PC:** `tests/colour/check32.sh`: the HP bar's pixels against its OBJ palette, 191 of 1024 explained
+as they are (0.31: 66; swapped 191), the name entry 27,565 of 49,152 (0.31: 9,547); Jonathan 414 of 799 and the
+forest 1,271 of 2,550 against their ROM palettes as before; the wide middle equal to the game's screen.
+`tests/edges/offcheck.sh`: 88 of 88 game screens identical with room edges on and off, 12 of 12 wide frames at shift
+0. The Change Cube in place 21 of 21. The release library has no `POR_OLD_COLOURS`, DEV code or build paths. Installed
+on the Duo (Dec 5), not yet looked at there. A photo of the same room from another emulator agrees with the PC: the HP
+bar red in a gold frame, the Change Cube blue, the map screen blue.
 
 ### 0.31 (2026-12-04)
 The two places Secret of Mana Dual 0.34 did better (Dual Playbook 13 "Not everywhere yet"; the user: "Yes fix"):
@@ -256,7 +280,8 @@ The two places Secret of Mana Dual 0.34 did better (Dual Playbook 13 "Not everyw
 progress clears it) and the saved JSON (4 lists); `tests/ra/ra.sh` A-F with the driver rebuilt (F: 202 at the save,
 204 once the set loaded again, 304 100 frames on; B still "no progress file" for a state saved before any set);
 `menutest.py` (row 7 reads LOCKED, row 0 still "12% OF PLAYERS HAVE IT"). The APK: no DEV code, no build paths, no
-ROM pieces. **Not on a device yet.**
+ROM pieces. **On the Duo** (Dec 4 17:43, over 0.30, saves and login kept): it starts with no crash; not yet tried
+there.
 
 ### 0.30 (2026-12-04)
 - **RA's warning entry hidden** (the user: "Yes, hide it"). For a client it doesn't know, RA's server adds an entry

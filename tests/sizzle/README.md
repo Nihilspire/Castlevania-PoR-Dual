@@ -18,6 +18,15 @@ the lower screen as the Dual draws it.
   for `film.sh`, `--work ~/por-work/reel-more` for `reel.py`). New keys there: `saveto` (01: the launcher's LOAD
   of a state saved in the clip's room), `prestate` + `pause_load` (12: the pause menu's LOAD of a state saved in
   another room before the take), slot pictures by name (`('01', 'slot3')`, the shot `game.py` took as it saved).
+- **2026-12-04 0.31 GIFs, `NEW` in `clips.py`:** the user's "Okay make some sizzle gifs of the new features", then
+  "Just film 14, 17, 18, 19, 19 and 21 combined": 14 REWIND, 17 CONTROLLER BUTTONS (FAST FORWARD given R3, then
+  used), 18 TAB SIZE, 19 the Europe ROM, 20 RetroAchievements' cards and the ACHIEVEMENTS page. GIFs only, the drafted
+  titles (`NEW_TITLES`). `SIZZLE_SET=new` (`VERSION` 0.31), work folder `~/por-work/reel-new`. New keys (the comment
+  above `NEW`): `rewind` (the driver's `rwhold`), `ff` (four game frames a film frame), `osd` and `cards` (drawn by
+  `compose.py` as `ScreenView` draws them, in Roboto pulled from the Duo to `WORK/fonts`), `capture` (the key pressed
+  while CONTROLLER BUTTONS waits), `tabsize` (the panel page's `Native.tabSize` and `relayout()` at that frame), `rom`
+  'eu' (the Europe ROM and its root `~/por-work/eu/root`), `ra` (RA's real set 9407 from its public page,
+  `WORK/ra/set9407.json` and `WORK/ra/badges`, with the made-up unlocks `RA_UNLOCKED`), `caption` as a fixed text.
 - **2026-12-03 untitled cut:** the same with `TITLES = {}` (a blank band) and 02, 07, 11 in their earlier rooms
   (Sandy Grave's sunset, the Entrance, Dark Academy), described in that folder's README.
 - **2026-12-02 reel (0.15):** nine 10 s clips with the user's band titles. Its `clips.py` is gone; its titles
@@ -52,7 +61,20 @@ python3 tests/sizzle/reel.py all "<project>/Sizzle reel renders <date>"
 # the second takes (GIFs only)
 SIZZLE_SET=more WORK=~/por-work/reel-more bash tests/sizzle/film.sh all
 SIZZLE_SET=more python3 tests/sizzle/reel.py gif "<project>/Sizzle reel renders 2026-12-03 more GIFs" --work ~/por-work/reel-more
+
+# 0.31 GIFs (needs WORK/fonts/Roboto-Regular.ttf from the Duo, WORK/ra from RA's public game page, WORK/font)
+SIZZLE_SET=new WORK=~/por-work/reel-new bash tests/sizzle/film.sh all
+SIZZLE_SET=new python3 tests/sizzle/reel.py gif "<project>/Sizzle reel renders 2026-12-04 0.31 GIFs" --work ~/por-work/reel-new
 ```
+
+0.31's set needs, in `~/por-work/reel-new`:
+- `fonts/Roboto-Regular.ttf`: `adb pull /system/fonts/Roboto-Regular.ttf`, Android's variable Roboto (weight 700 =
+  DEFAULT_BOLD).
+- `ra/set9407.json` and `ra/badges/`: RA's set from its public game page. RA's site turns curl and the built-in
+  browser away (Cloudflare), so the user saved the page. The badges come from `media.retroachievements.org/Badge/`,
+  as the app fetches them. Only the set's public part is kept; the page's account and player parts are never read,
+  and the saved page itself goes to the Recycle Bin once the set is taken from it.
+- `font/`: `font.py` once.
 
 `compose.py` needs the band font in the work folder: `python3 tests/sizzle/font.py <work>` once for a new one.
 
@@ -95,3 +117,11 @@ made up; slot 3 is saved in the clip.
   finish it, so space the A's and check the last frames are back in play (11's second take needed two re-timings).
 - **A LOAD into another room** (12's second take) gives one frame of black wide sides as the new room comes up
   (driver output; not seen on a device).
+- **REWIND in WIDE has black sides on every held frame** (0.31's 14, first take: frames 185-244 exactly, the
+  side-column check below). Each step loads a state, and a frame right after a load has no wide sides; an app fault
+  since 0.24, not fixed. 14 is filmed in SWAPPED. Check a take: `w*.ppm` side columns (43 a side) over 90% black.
+- **Europe and the driver:** `warp`, `where` and `settle` add `por_ram_shift` since Dec 4 (Europe's RAM is USA's +
+  0x3520; the game object at 0x020F6270 + the shift), so Europe clips warp like USA's. The made-up pokes are USA
+  addresses: Europe clips have `pokes=False`.
+- **The ACHIEVEMENTS page's pad:** from the first row, `down` already goes into the next group, and `right` past the
+  last group lands on BACK, then `down` wraps to the top. Plan the path: `right` per group, `down` within one.

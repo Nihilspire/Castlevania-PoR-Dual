@@ -34,7 +34,8 @@ os.makedirs(out, exist_ok=True)
 for f in os.listdir(out):
     os.remove(os.path.join(out, f))
 P = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-rom = open(os.path.expanduser('~/por-work/rom.nds'), 'rb').read()
+rom = open(os.path.expanduser('~/por-work/eu/eu.nds' if c.get('rom') == 'eu' else '~/por-work/rom.nds'), 'rb').read()
+TABSIZE = dict(c.get('tabsize', []))   # film frame: SETTINGS > TAB SIZE picked then (0.26, Native.tabSize)
 RAM_LO = 0x020F0000
 rams = {}
 missed = set()
@@ -100,12 +101,14 @@ localStorage.setItem('pd.tab', '%s');
   }
   window.__calls = [];
   window.__playing = true;
+  window.__tabSize = 0;
   window.Native = {
     rom: function(off, len){ return get('rom', off, len); },
     ram: function(a, len){ return get('ram', a, len); },
     romReady: function(){ return true; }, playing: function(){ return window.__playing; }, dual: function(){ return true; },
     version: function(){ return '%s'; }, panel: function(o){ window.__calls.push(!!o); },
-    minScale: function(){ return %d; }, fixed: function(){ return %s; }, devUsed: function(){ return false; }
+    minScale: function(){ return %d; }, fixed: function(){ return %s; }, devUsed: function(){ return false; },
+    tabSize: function(){ return window.__tabSize; }
   };
 })();
 """ % (c['tab'], rnd, port, clips.VERSION, minscale, 'true' if fixed else 'false')
@@ -185,6 +188,8 @@ with sync_playwright() as p:
         pg = pages[v]
         for pp in pages.values():
             pp.evaluate('window.__playing = %s' % ('true' if playing else 'false'))
+            if f in TABSIZE:   # MainActivity: Host.setInt -> applySettings -> arrangeViews -> relayout()
+                pp.evaluate('window.__tabSize = %d; window.relayout && relayout()' % TABSIZE[f])
         for e in c['page']:
             kind = e[0]
             if kind in ('tap', 'tapxy') and e[1] == f:

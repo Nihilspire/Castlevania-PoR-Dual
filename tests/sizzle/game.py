@@ -3,7 +3,9 @@
 nothing interrupts the take). Per film frame (two game frames): the wide picture (w%04d.ppm, as WIDE
 draws it), both DS screens a frame later (s%04d_top.ppm = the map, _bot.ppm = the game's own 4:3
 screen); every 4th film frame the RAM the panel reads (d%04d.bin, 0x020F0000-0x0212FFFF).
-WORK defaults to ~/por-work/reel; frames go to WORK/K/raw (game art: they stay in WSL)."""
+WORK defaults to ~/por-work/reel; frames go to WORK/K/raw (game art: they stay in WSL).
+0.31's clips (SIZZLE_SET=new): REWIND held (rwhold) where the clip says, fast forward as four game frames a film
+frame, the Europe ROM and its own root (rom 'eu')."""
 import os
 import subprocess
 import sys
@@ -43,20 +45,26 @@ for s, sp in clips.SP.items():
 if c.get('pokes') is False:
     pokes = []
 G = clips.gcount(c)        # game frames filmed (fewer than the clip's film frames where a menu covers the game)
+# game frames run per filmed frame: two, four under fast forward (the app's x2 shows every other frame)
+STEPS = [4 if clips.in_ff(c, clips.film_of(c, g)) else 2 for g in range(G)]
+START = [0]
+for s in STEPS:
+    START.append(START[-1] + s)
+PRESSED = {}               # a press holds its key 4 game frames from the first of its film frame
+for fp, key in c['press']:
+    gp = clips.gframe(c, fp)
+    if gp is not None:
+        for i in range(4):
+            PRESSED.setdefault(START[gp] + i, set()).add(key)
 
 
-def keys_at(gf):
-    """the keys held in game frame gf (holds and presses are given in the clip's film frames)"""
-    g = gf // 2
+def keys_at(g, i):
+    """the keys held in the i-th game frame of filmed frame g (holds and presses are given in film frames)"""
     f = clips.film_of(c, g)
-    ks = set()
+    ks = set(PRESSED.get(START[g] + i, ()))
     for f0, f1, keys in c['hold']:
         if f0 <= f < f1:
             ks.update(keys)
-    for fp, key in c['press']:
-        gp = clips.gframe(c, fp)
-        if gp is not None and 0 <= gf - 2 * gp < 4:
-            ks.add(key)
     return ''.join(sorted(ks))
 
 
@@ -75,18 +83,27 @@ if c.get('who') == 'J':
     L += ['tap X 4', 'run 90', 'peek 0x02111F98 4']
 if c.get('saveto'):   # the launcher's LOAD: this state saved, its picture shot, and loaded as the app starts it
     L += ['save %d' % c['saveto'], 'shot %s/slot%d' % (raw, c['saveto']), 'load %d' % c['saveto'], 'where']
+if c.get('rewind'):   # REWIND on (the app's default), its history from the first filmed frame
+    L += ['rewind 1 2 64']
 borders = {clips.gframe(c, f): b for f, b in c.get('border', [])}
+rw = {}
+for f0, f1 in c.get('rewind', []):
+    rw[clips.gframe(c, f0)] = 'rwhold 1'
+    rw[clips.gframe(c, f1)] = 'rwhold 0'
 for f in range(G):
     if f in borders:
         L.append('border %d' % borders[f])
+    if f in rw:
+        L += [rw[f], 'rwinfo']
     if c.get('pause_load') and f == c['pause'][0]:   # the menu's LOAD as it shuts: on from that state
         L += ['load %d' % c['pause_load'], 'where']
-    for half in (0, 1):
-        ks = keys_at(2 * f + half)
+    n = STEPS[f]
+    for i in range(n):
+        ks = keys_at(f, i)
         L.append('run 1 %s' % ks if ks else 'run 1')
-        if half == 0:
+        if i == n - 2:
             L.append('wshot %s/w%04d.ppm' % (raw, f))
-        else:
+        elif i == n - 1:
             L.append('shot %s/s%04d' % (raw, f))
     if f % 4 == 0:
         L.append('dump %s/full%04d.bin' % (raw, f))
@@ -102,7 +119,11 @@ env = dict(os.environ, ROOT=os.path.join(W, 'root%s' % k))
 root = env['ROOT']
 slot = c.get('load', 1)
 src = c.get('src', '~/por-work/scan/root')
-if not os.path.exists(os.path.join(root, 'User', 'savestates', 'rom_%d.dss' % slot)):
+if c.get('rom') == 'eu':   # Europe: its ROM, and the 1000% file's own root (eu.dsv, eu_1.dss at Master's Keep)
+    env['POR_ROM'] = os.path.expanduser('~/por-work/eu/eu.nds')
+    if not os.path.exists(os.path.join(root, 'User', 'savestates', 'eu_%d.dss' % slot)):
+        subprocess.check_call(['bash', '-c', 'mkdir -p "%s" && cp -r ~/por-work/eu/root/. "%s/"' % (root, root)])
+elif not os.path.exists(os.path.join(root, 'User', 'savestates', 'rom_%d.dss' % slot)):
     subprocess.check_call(['bash', '-c', 'mkdir -p "%s/User/savestates" "%s/User/backup" && cp -r ~/por-work/scan/root/system "%s/" && '
                            'cp ~/por-work/scan/root/User/backup/* "%s/User/backup/" && cp %s/User/savestates/rom_%d.dss "%s/User/savestates/"'
                            % (root, root, root, root, src, slot, root)])
