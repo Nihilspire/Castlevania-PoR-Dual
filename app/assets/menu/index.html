@@ -12,6 +12,8 @@ h1{margin:0;font-size:7vh;letter-spacing:.12em;color:#e8c15a;text-shadow:0 .3vh 
 h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight:normal;text-shadow:0 .25vh 0 #10081e}
 .list{display:flex;flex-direction:column;gap:1.2vh;min-width:42vh}
 .it{padding:1.3vh 3vh;border:.3vh solid #5b4fb8;background:rgba(14,10,36,.84);font-size:3.2vh;letter-spacing:.08em;text-align:center;cursor:pointer}
+.list.dense{gap:.7vh}
+.list.dense .it{padding:.75vh 3vh;font-size:2.9vh}
 .it.sel{border-color:#e8c15a;color:#e8c15a;background:rgba(52,36,110,.9)}
 .it.off{opacity:.38}
 #msg{margin-top:2.2vh;min-height:3vh;font-size:2.4vh;color:#b4a6ff;letter-spacing:.06em;text-align:center;max-width:80vw}
@@ -170,6 +172,10 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
       // TAB SIZE (0.26, as Shantae's LINK BUTTONS): the Link panel's MASTERY / QUESTS / DROPS / TALK tabs taller
       var ts = Math.max(0, Math.min(2, info.tabSize || 0));
       s.push(['TAB SIZE: ' + ['NORMAL', 'LARGE', 'LARGER'][ts], function(){ H.setInt('tabSize', (ts + 1) % 3); I(); render(); }]);
+      // HIGHLIGHT LAST KILL (0.34, the user's ask; ON unless turned off): the panel's DROPS picks the enemy just killed
+      s.push(['HIGHLIGHT LAST KILL: ' + (info.followKills === false ? 'OFF' : 'ON'), function(){ H.set('followKills', info.followKills === false); I(); render(); }]);
+      // HELD DROPS IN GREEN (0.34, the user's ask; ON unless turned off): DROPS shows a drop you hold or wear in green
+      s.push(['HELD DROPS IN GREEN: ' + (info.markHeld === false ? 'OFF' : 'ON'), function(){ H.set('markHeld', info.markHeld === false); I(); render(); }]);
       // REWIND (0.24): hold its combo (L3 & X) or key to go back; off, nothing is kept (and no time spent)
       s.push(['REWIND: ' + (info.rewind === false ? 'OFF' : 'ON'), function(){ H.set('rewind', info.rewind === false); I(); render(); }]);
       // RETROACHIEVEMENTS (0.28): its own page (on / off, log in and out, what's loaded)
@@ -355,7 +361,8 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
     } else {
       var a = items();
       if (sel >= a.length) sel = a.length - 1;
-      html += '<div class="list">' + a.map(function(it, i){ return '<div class="it' + (i === sel ? ' sel' : '') + (it[2] ? ' off' : '') + '" data-i="' + i + '">' + it[0] + '</div>'; }).join('') + '</div>';
+      // 0.34: past 8 rows (SETTINGS with HIGHLIGHT LAST KILL and HELD DROPS IN GREEN) the rows close up to fit
+      html += '<div class="list' + (a.length > 8 ? ' dense' : '') + '">' + a.map(function(it, i){ return '<div class="it' + (i === sel ? ' sel' : '') + (it[2] ? ' off' : '') + '" data-i="' + i + '">' + it[0] + '</div>'; }).join('') + '</div>';
       // 0.27: USA or Europe; the launcher says which is in
       if (page === 'ra') html += '<div id="msg">' + (msg ? esc(msg) + '<br>' : '') + raLines().join('<br>') + '</div>';
       else html += '<div id="msg">' + (msg || (!info.rom ? 'PICK YOUR OWN PORTRAIT OF RUIN (USA OR EUROPE) .NDS FILE'

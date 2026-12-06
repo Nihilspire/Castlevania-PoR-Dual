@@ -6,7 +6,7 @@
  * One canvas, drawn at a whole number of screen pixels per page pixel, in the game's 8 px font. */
 (function () {
   'use strict';
-  var VERSION = '0.32';
+  var VERSION = '0.35';
   var N = window.Native, POR = window.POR, ART = window.ART;
   var cv = document.getElementById('c'), cx = cv.getContext('2d');
   var W = 360, H = 270, S = 1;
@@ -75,7 +75,7 @@
   var state = {
     tab: localStorage.getItem('pd.tab') || 'mastery',
     scroll: { mastery: 0, quests: 0, drops: 0, detail: 0, shop: 0, talk: 0 }, shopView: false,
-    quest: 0, dropSel: -1, ram: null, loaded: false, art: false, error: ''
+    quest: 0, dropSel: -1, lastKill: -1, ram: null, loaded: false, art: false, error: ''
   };
   if (!TABS.some(function (t) { return t[0] === state.tab; })) state.tab = 'drops';
   var hits = [];
@@ -92,10 +92,10 @@
   function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
 
   function poll() {
-    if (!N.playing || !N.playing()) { state.ram = null; return; }
+    if (!N.playing || !N.playing()) { state.ram = null; killPrev = null; return; }
     var r = {};
     var g = hex(0x020F6284, 1);
-    if (!g) { state.ram = null; return; }
+    if (!g) { state.ram = null; killPrev = null; return; }
     r.mode = g[0];
     var pos = hex(0x02111768, 0x20);
     r.room = u32(pos, 0);
@@ -110,6 +110,7 @@
     r.kills = hex(0x02111D76, 155 * 2);
     r.seen = hex(0x02111AAC, 0x24);
     r.equip = hex(0x0211217C, 14);
+    r.equip2 = hex(0x021121E8, 14);   // the second player's (0.34, HELD DROPS IN GREEN)
     // story flags (0x02111BB0, 0x02111BB4, 0x02111BF0) and the held items: a 4-bit count per item, low nibble
     // first, one block per kind from 0x02111BF8 (0.18: `have`; 0.14-0.17 read them as one run by global id,
     // right for consumables only)
@@ -128,6 +129,39 @@
     state.ram = r;
     shopWatch(r);
     endWatch(r);
+    killWatch(r);
+  }
+
+  // ---- HIGHLIGHT LAST KILL (0.34, SETTINGS, on by default; the user: "auto highlight the last enemy killed in DROPS
+  // tab. The player can still selection others and scroll but this would make grinding easier as you can see the
+  // drop rates"). The game counts each enemy's kills (0x02111D76, 155 u16, the bestiary's). From one poll to the next
+  // (250 ms), a count or a few going up a little is a kill; any count going down, or many at once, is a state loaded,
+  // a rewind or a new game, and picks nothing (so does the first poll after the menu: the counts start again). A kill
+  // picks that enemy's DROPS card as a tap would (the gold edge, its line in the text box, LAST KILL before it) and
+  // scrolls it into view the next time DROPS is drawn; taps and scrolls after that are the player's. An enemy the
+  // place's list doesn't have (one another enemy calls up, as the Great Ghost) gets a card at the end while you stay
+  // there. Bosses aren't picked. Native.followKills() answers the setting; a page without it (the Link, a test) has
+  // it off.
+  var killPrev = null, dropJump = -1;
+  function followKills() { try { return !!(N.followKills && N.followKills()); } catch (e) { return false; } }
+  function killWatch(r) {
+    var k = r.kills, prev = killPrev;
+    killPrev = k;
+    if (!k || !prev) return;
+    var rose = [], total = 0;
+    for (var e = 0; e < 155; e++) {
+      var d = u16(k, e * 2) - u16(prev, e * 2);
+      if (d < 0) return;
+      if (d > 0) { rose.push(e); total += d; }
+    }
+    if (!rose.length || rose.length > 3 || total > 8) return;
+    rose = rose.filter(function (id) { return POR.enemies[id] && !POR.enemies[id].boss; });
+    if (!rose.length) return;
+    var here = areaEnemies().map(function (en) { return en.id; });
+    var id = rose.filter(function (x) { return here.indexOf(x) >= 0; })[0];
+    if (id === undefined) id = rose[0];
+    state.lastKill = id; state.lastKillAt = r.area + ':' + r.sector;
+    if (followKills()) { state.dropSel = id; dropJump = id; }
   }
   function owned(r, s) { return r && r.owned ? ((r.owned[s >> 1] >> ((s & 1) * 4)) & 15) !== 0 : false; }
   // each kind's block of held counts (the game's own count read, ov0 0x021E45A4): [first global id, count,
@@ -143,6 +177,27 @@
     }
     return 0;
   }
+  // HELD DROPS IN GREEN (0.34, SETTINGS, on by default; the user: "On DROPS tab, can we also highlight if the player has
+  // that drop in their inventory, like change the text color to green or something. Also be a toggable option"):
+  // held in the bag (have) or worn by either player. Each player's equipment (0x0211217C, 0x021121E8): u16 weapon,
+  // sub-weapon, body, head, legs, accessory 1, 2, each its index in its own kind, 0 none ("---", the first of each
+  // kind in POR.items: Master Ring is 294 + 0x0E); the sub-weapon is a skill, not an item. Native.markHeld()
+  // answers the setting; a page without it (the Link, a test) has it off.
+  // 0.35 (the user: "Fix the gap"): a drop that is a skill (global id 0x150 + its index: Jonathan's sub-weapons such
+  // as the Axe Armor's Axe, Charlotte's spells such as the Skeleton's Summon Skeleton) is held once it's owned, by the
+  // owned-skills counts (0x02111A6C, every skill of both players, not only MASTERY's sub-weapons). 0.34 checked only
+  // the bag and the gear, so every skill drop stayed white.
+  var WORN = [[0, 96], [2, 169], [3, 227], [4, 265], [5, 294], [6, 294]];   // [slot, the kind's first global id]
+  var SKILL0 = 0x150;   // the first skill's global id: the item kinds above end at 294 + 42 = 336
+  function holds(r, g) {
+    if (!r || g < 0) return false;
+    if (g >= SKILL0) return owned(r, g - SKILL0);
+    if (have(r, g) > 0) return true;
+    return [r.equip, r.equip2].some(function (eq) {
+      return !!eq && WORN.some(function (w) { var v = u16(eq, w[0] * 2); return v > 0 && w[1] + v === g; });
+    });
+  }
+  function markHeld() { try { return !!(N.markHeld && N.markHeld()); } catch (e) { return false; } }
 
   // ---- quest item warnings (0.14, the user's pick from the research's complaints: quest items can be
   // sold or used up and some have no other source). Every item an unfinished quest needs, held or not;
@@ -696,7 +751,7 @@
     while (s.length > 1 && tw(s + '..') > w) s = s.slice(0, -1);
     return s + '..';
   }
-  function drawCard(e, x, y, w, L, kills, sel) {
+  function drawCard(e, x, y, w, L, kills, sel, mark) {
     var cc = cardColours() || { header: [96, 60, 40], bar: [64, 100, 120], box: [10, 8, 18] };
     cx.fillStyle = css(C.dark, 0.75); cx.fillRect(x, y, w, CARD_H);
     cx.strokeStyle = css(sel ? C.gold : C.faint); cx.lineWidth = 1; cx.strokeRect(x + 0.5, y + 0.5, w - 1, CARD_H - 1);
@@ -725,7 +780,8 @@
       txt(String(i + 1), hx + 3, dy + 1, C.white);
       if (d[0] < 0) { txt('-', hx + 14, dy + 1, C.silver); return; }
       var pct = d[1] ? POR.dropPct(d[1], L).toFixed(2) + '%' : '';
-      txt(clip(POR.itemName(d[0]), hw - 20 - tw(pct)), hx + 14, dy + 1, C.white);
+      // HELD DROPS IN GREEN (0.34): a drop you hold or wear, its name in green
+      txt(clip(POR.itemName(d[0]), hw - 20 - tw(pct)), hx + 14, dy + 1, mark && holds(state.ram, d[0]) ? C.green : C.white);
       if (pct) txt(pct, hx + hw - 3, dy + 1, C.white, 'right');
     });
     // weaknesses and resistances (the element boxes on the game's card)
@@ -755,16 +811,31 @@
       state.scroll.drops = 0;
       if (!flipRaf) flipRaf = requestAnimationFrame(animate);
     }
-    dropsKey = key; dropsList = list;
+    dropsKey = key;
     txt(place + ': ' + list.length + ' kinds', b.x, b.y, C.white);
+    // HIGHLIGHT LAST KILL (0.34): an enemy killed here that the list doesn't have, its card at the end while you stay
+    var lk = state.lastKill >= 0 ? POR.enemies[state.lastKill] : null;
+    if (lk && r && state.lastKillAt === r.area + ':' + r.sector && list.indexOf(lk) < 0) list = list.concat([lk]);
+    dropsList = list;
     txt('LCK ' + L, b.x + b.w, b.y, C.silver, 'right');
     var colsN = Math.max(1, Math.floor((b.w + 6) / 236)), gap = 6;
     var cw = Math.floor((b.w - gap * (colsN - 1)) / colsN), rowH = CARD_H + gap;
     var y0 = b.y + 14, view = b.h - 14;
     var n = Math.max(list.length, flip ? flip.old.length : 0);
     var maxScroll = Math.max(0, Math.ceil(n / colsN) * rowH - gap - view);
+    // the last kill's card into view, once (not while the cards turn over or a finger is on the list)
+    if (dropJump >= 0 && !flip && !drag) {
+      var ji = -1;
+      list.forEach(function (en, i) { if (en.id === dropJump) ji = i; });
+      if (ji >= 0) {
+        var top = Math.floor(ji / colsN) * rowH;
+        if (top < state.scroll.drops) state.scroll.drops = top;
+        else if (top + CARD_H > state.scroll.drops + view) state.scroll.drops = top + CARD_H - view;
+      }
+      dropJump = -1;
+    }
     state.scroll.drops = Math.max(0, Math.min(maxScroll, state.scroll.drops));
-    var now = performance.now(), TURN = 170, STEP = 45;
+    var now = performance.now(), TURN = 170, STEP = 45, mark = markHeld();
     cx.save(); cx.beginPath(); cx.rect(b.x - 2, y0, b.w + 4, view); cx.clip();
     for (var i = 0; i < n; i++) {
       var x = b.x + (i % colsN) * (cw + gap), y = y0 + Math.floor(i / colsN) * rowH - state.scroll.drops;
@@ -780,16 +851,16 @@
       var kills = r ? u16(r.kills, who.id * 2) : 0;
       cx.save();
       if (s < 1) { cx.translate(x + cw / 2, 0); cx.scale(s, 1); cx.translate(-(x + cw / 2), 0); }
-      drawCard(who, x, y, cw, L, kills, !showOld && state.dropSel === who.id);
+      drawCard(who, x, y, cw, L, kills, !showOld && state.dropSel === who.id, mark);
       if (s < 1) { cx.fillStyle = 'rgba(0,0,0,' + (0.6 * (1 - s)).toFixed(2) + ')'; cx.fillRect(x, y, cw, CARD_H); }
       cx.restore();
-      if (!showOld && s >= 1) clipHit({ x: x, y: y, w: cw, h: CARD_H, act: (function (id) { return function () { state.dropSel = state.dropSel === id ? -1 : id; }; })(who.id) }, y0, view);
+      if (!showOld && s >= 1) clipHit({ x: x, y: y, w: cw, h: CARD_H, card: who.id, act: (function (id) { return function () { state.dropSel = state.dropSel === id ? -1 : id; }; })(who.id) }, y0, view);
     }
     cx.restore();
     if (flip && now - flip.t0 > TURN * 2 + STEP * n) flip = null;
     scrollHit('drops', b.x - 2, y0, b.w + 4, view, maxScroll);
     var sel = state.dropSel >= 0 ? POR.enemies[state.dropSel] : null;
-    help = sel && list.indexOf(sel) >= 0 ? sel.name + ': ' + sel.desc
+    help = sel && list.indexOf(sel) >= 0 ? (state.dropSel === state.lastKill ? 'LAST KILL: ' : '') + sel.name + ': ' + sel.desc
          : 'Tap a card for its description. Drop chances use the game\'s own formula at your LCK.';
   }
   var dropsList = [];
@@ -1103,6 +1174,13 @@
       if (t) { t.shown = t.id >= 0 ? t.id : randomTalk(t, state.ram); t.faces = POR.speeches(t.shown).map(function (sp) { return sp.portrait; }); }
       return t;
     },
+    // DROPS' cards with each drop and whether HELD DROPS IN GREEN marks it (0.34, tests/lastkill)
+    marks: function () {
+      var m = markHeld();
+      return dropsList.map(function (e) {
+        return { id: e.id, drops: [e.drop1, e.drop2].map(function (g) { return [g, m && holds(state.ram, g)]; }) };
+      });
+    },
     // every item held, as the shop view lists it (tests/textcheck/items7.sh)
     held: function () {
       poll();
@@ -1124,12 +1202,14 @@
     hits: function () {
       var bb = cv.getBoundingClientRect(), k = bb.width / W;
       return hits.map(function (h) {
-        return { name: h.name || '', top: !!h.top, scroll: h.scroll || '', act: !!h.act, r: [bb.left + h.x * k, bb.top + h.y * k, h.w * k, h.h * k] };
+        return { name: h.name || '', top: !!h.top, scroll: h.scroll || '', act: !!h.act, card: h.card === undefined ? -1 : h.card,
+                 r: [bb.left + h.x * k, bb.top + h.y * k, h.w * k, h.h * k] };
       });
     },
     state: function () {
       return { tab: state.tab, scroll: JSON.parse(JSON.stringify(state.scroll)), dropSel: state.dropSel, quest: state.quest,
-               TH: TH, S: S, W: W, H: H, slop: slop() };
+               TH: TH, S: S, W: W, H: H, slop: slop(), lastKill: state.lastKill, help: help,
+               drops: dropsList.map(function (e) { return e.id; }) };
     },
     scroll: function (key, v) {
       state.scroll[key] = v; draw();

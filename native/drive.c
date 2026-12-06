@@ -17,6 +17,7 @@
  *   dump file             main RAM, 4 MiB (0x02000000-0x023FFFFF)
  *   save N / load N       state slot N (0-9) in User/
  *   asave N               state slot N asked for as the app asks (nds_state_save), not waited on
+ *   stshot N prefix       slot N's picture as the app shows it: prefix_top.ppm, prefix_bot.ppm (0.33)
  *   peek ADDR [n]         n bytes (default 4) at a DS address, hex
  *   poke ADDR VAL [size]  write 1, 2 or 4 bytes (default 1)
  *   wait ADDR VAL [max]   run until the byte at ADDR equals VAL (max frames)
@@ -591,6 +592,22 @@ int main(int argc, char **argv)
             nds_state_save(N, atoi(a1));   /* as the app's QUIT TO TITLE: asked for, not waited on */
         } else if (!strcmp(cmd, "load")) {
             state_op(atoi(a1), 1);
+        } else if (!strcmp(cmd, "stshot")) {
+            /* 0.33: state slot N's picture as the app reads it (porjni.c stateShot: RGB565, red on top) */
+            static uint16_t t16[256 * 192], b16[256 * 192];
+            static uint32_t px[256 * 192];
+            int r = nds_snapshot_slot(N, atoi(a1), t16, b16);
+            if (r != 0 && r != -2) { fprintf(stderr, "drive: stshot %s: no picture (%d)\n", a1, r); continue; }
+            char p[1024];
+            for (int s = 0; s < 2; s++) {
+                const uint16_t *src = s ? b16 : t16;
+                for (int i = 0; i < 256 * 192; i++) {
+                    uint32_t v = src[i];
+                    px[i] = ((v << 5) & 0xfc00u) | ((v & 0x1fu) << 19) | ((v >> 8) & 0xf8u) | 0xff000000u;
+                }
+                snprintf(p, sizeof p, "%s_%s.ppm", a2, s ? "bot" : "top");
+                write_ppm(p, px, 256, 192);
+            }
         } else if (!strcmp(cmd, "peek")) {
             uint32_t a = (uint32_t)strtoul(a1, NULL, 16);
             int n = a2[0] ? atoi(a2) : 4;

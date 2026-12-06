@@ -36,14 +36,21 @@ P = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 NF = clips.n_of(c)
 
 
-def shot_url(clip, g):
+def shot_url(clip, g, how=None):
     """a game screen (s%04d_bot.ppm, 256 x 192; or a named shot game.py took as it saved a state) as the PNG data
-    URL MainActivity.thumb returns"""
+    URL MainActivity.thumb returns. The 0.34 GIFs (SIZZLE_SET=v34) show it as the state keeps it, RGB565
+    (Native.stateShot); how='rb' as 0.32 kept it: red and blue swapped (tests/colour/check33.sh)"""
     p = os.path.join(W, clip, 'raw', (g + '_bot.ppm') if isinstance(g, str) else 's%04d_bot.ppm' % g)
     if not os.path.exists(p):
         return ''
+    im = Image.open(p).convert('RGB')
+    if clips.VERSION >= '0.33' or how:
+        r, gr, bl = im.split()
+        q5, q6 = (lambda v: (v >> 3) * 255 // 31), (lambda v: (v >> 2) * 255 // 63)
+        r, gr, bl = r.point(q5), gr.point(q6), bl.point(q5)
+        im = Image.merge('RGB', (bl, gr, r) if how == 'rb' else (r, gr, bl))
     b = io.BytesIO()
-    Image.open(p).convert('RGB').save(b, 'PNG')
+    im.save(b, 'PNG')
     return 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
 
 
@@ -56,7 +63,8 @@ for n in range(1, 5):
 started = 'pause' in c
 info = {'version': clips.VERSION, 'rom': True, 'romExact': True, 'started': started, 'canContinue': True, 'slots': slots,
         'screenMode': 2, 'borderMode': 0, 'smooth': False, 'second': True, 'dominus': False, 'wideSingle': False,
-        'swap': False, 'tabSize': 0, 'rewind': True, 'romRegion': 'EUROPE' if c.get('rom') == 'eu' else 'USA'}
+        'swap': False, 'tabSize': 0, 'rewind': True, 'romRegion': 'EUROPE' if c.get('rom') == 'eu' else 'USA',
+        'followKills': True, 'markHeld': True}   # 0.34's DROPS settings, both on as the app starts
 paused = shot_url(k, clips.gframe(c, c['pause'][0])) if started else ''
 now = datetime.datetime.now()
 save_date = now.strftime('%b ') + str(now.day) + now.strftime(' %H:%M')

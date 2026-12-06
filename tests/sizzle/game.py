@@ -31,7 +31,9 @@ for q, v in clips.QUESTS.items():
 # held counts: a block per kind from 0x02111BF8 (0.18, app.js HELD): [first global id, count, offset]
 HELD = [(0, 96, 0x00), (96, 73, 0x34), (169, 58, 0x5C), (227, 38, 0x7C), (265, 29, 0x90), (294, 42, 0xA0)]
 items = bytearray(base[0x111BF8:0x111BF8 + 0xC0])
-for g, n in clips.ITEMS.items():
+ITEMS = dict(clips.ITEMS)
+ITEMS.update(c.get('items', {}))   # a clip's own made-up counts (0.34's 23: the Zombie's drops not held)
+for g, n in ITEMS.items():
     first, _, off = next(h for h in HELD if h[0] <= g < h[0] + h[1])
     i, sh = off + ((g - first) >> 1), ((g - first) & 1) * 4
     items[i] = (items[i] & ~(15 << sh) & 0xFF) | (n << sh)

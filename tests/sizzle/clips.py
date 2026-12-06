@@ -49,8 +49,9 @@ Panel page geometry at 1100 x 960 (3 screen pixels a page pixel, page 366 x 320)
 y 14, x 63 / 182 / 301; DROPS cards at page x 183, y 90 + 74 i; the quest list's rows at page
 y 47 + 11 i - scroll; the back button from art.js (panel.py finds it).
 
-Three sets: CLIPS (the 2026-12-03 reel, 0.19), MORE (the second takes, 0.20) and NEW (0.31's GIFs, 2026-12-04):
-SIZZLE_SET=more or new in the environment makes that set the CLIPS every script reads (film.sh, reel.py)."""
+Four sets: CLIPS (the 2026-12-03 reel, 0.19), MORE (the second takes, 0.20), NEW (0.31's GIFs, 2026-12-04) and V34
+(0.33's and 0.34's GIFs, 2026-12-06): SIZZLE_SET=more, new or v34 in the environment makes that set the CLIPS every
+script reads (film.sh, reel.py)."""
 import os
 
 N = 300          # film frames: 10 s at 30 fps (the user's ask; 12 s until 2026-12-02's second cut)
@@ -458,11 +459,76 @@ NEW = [
          layout=[(0, 'wide')], page=[], still=0.3),
 ]
 
+# The 0.34 GIFs (2026-12-06; the user: "sizzle gif the new features, Save state fix, Auto focus drop card, and obtained
+# drops highlighted"): 0.33's save state pictures and 0.34's two DROPS settings. GIFs only, numbered on from 20; filmed
+# with the 0.33/0.34 driver (the core is the same). SIZZLE_SET=v34, frames in ~/por-work/reel-34. New keys:
+#   follow, mark  the panel's Native.followKills() / markHeld() (SETTINGS > HIGHLIGHT LAST KILL / HELD DROPS IN GREEN,
+#                 both on in the app; earlier sets were filmed without them)
+#   items         made-up held counts over ITEMS for this clip (23: the bag without the Zombie's two drops)
+#   slots         a picture may be (clip, frame, 'rb'): as 0.32 stored it (red and blue swapped: the core's a565 took
+#                 red from the byte where the screen keeps blue; tests/colour/check33.sh). Every slot picture is
+#                 shown at RGB565, as Native.stateShot gives it
+# The scenes: 21 Burnt Paradise (6:0:4, MORE 05's room), where 0.32's swap turns the blue curtains orange; 22 Forest of
+# Doom's long room on 02's walk, which kills three kinds (Maneating Plant at film frame 64, Moldy Corpses at 188 and
+# 244, a Tombstone at 280); 23 City of Haze's square on MORE 02's moves, a Zombie's drop picked up (the take found by
+# a search over pre-waits: the game's random draws decide drops; README "0.34")
+V34_TITLES = {
+    '21': 'Save State Pictures in True Color',
+    '22': 'DROPS Jumps to Your Last Kill',
+    '23': 'Drops You Already Have Turn Green',
+}
+# 23's pre-wait: 7 game frames after the warp's settle. A search over waits 0-15 (the clip's moves, the peeks of the
+# two nibbles and the kill counts) found the Hobo's Clothes picked up at film frame 92 and the Rotten Meat at 180 for
+# waits 5-11 (Zombie kills at 44, 72, 148, 240 for 7); waits 0-4 pick one up at 44 (too soon to read) or none
+CITY_WAIT = 7
+
+V34 = [
+    # SAVE STATES in the pause menu in Burnt Paradise (6:0:4, MORE 05's room: blue curtains, pink Skeleton Trees):
+    # slots 1-3 saved with 0.32 (their pictures with red and blue swapped: slot 1, this room, has orange curtains and
+    # blue trees), slot 1 saved over now (SURE?, then the save), its picture in the screen's own colours beside the two
+    # old ones for 2.5 s; back, RESUME. First take (Dec 6) showed the new picture 1.6 s: too short to compare
+    dict(k='21', name='Save states - pictures in the right colors, saved over a 0.32 slot', who='C', room=(6, 0, 4),
+         at=(200, 150), tab='mastery', open=False, n=300, pause=(66, 242),
+         pad=[(80, 'down'), (90, 'down'), (102, 'ok'), (140, 'ok'), (154, 'ok'), (228, 'back'), (241, 'ok')],
+         slots={1: ('DEC 5 21:47', ('21', 34, 'rb')), 2: ('DEC 5 19:02', ('22', 150, 'rb')),
+                3: ('DEC 4 23:15', ('23', 60, 'rb'))},
+         hold=[(6, 34, 'R'), (246, 276, 'R')],
+         press=[(40, 'Y'), (52, 'Y'), (282, 'Y'), (294, 'Y')],
+         layout=[(0, 'wide')], page=[], still=0.6),
+    # HIGHLIGHT LAST KILL: DROPS open at the top of Forest of Doom's 18 kinds; Jonathan's whip kills a Maneating Plant
+    # and the list goes to its card (gold, LAST KILL in the text box); a finger scrolls back up and picks another card;
+    # a Moldy Corpse killed, the list goes to its card; a Tombstone, the same
+    dict(k='22', name='Last kill - DROPS goes to the enemy you just killed', who='J', room=(7, 0, 9),
+         at=(470, 150), tab='drops', open=True, follow=True, mark=True, n=330,
+         hold=[(10, 40, 'R'), (90, 140, 'R'), (195, 235, 'R')],
+         press=[(45, 'Y'), (60, 'Y'), (75, 'Y'), (145, 'Y'), (160, 'Y'), (175, 'Y'), (240, 'Y'), (255, 'Y'),
+                (270, 'Y'), (285, 'Y'), (300, 'Y')],
+         layout=[(0, 'wide')],
+         page=[('drag', 112, 128) + lowxy(183, 100) + lowxy(183, 235), ('tap', 140) + lowxy(183, 150)],
+         still=0.25),
+    # HELD DROPS IN GREEN: City of Haze's Zombies; DROPS open, every drop this file holds in green but the Zombie's two
+    # (made up: the bag without Rotten Meat and Hobo's Clothes); a Zombie drops one, Charlotte walks over it, and its
+    # name turns green; later the other. No Amanita either: with ITEMS' two (Poison vs. Poison accepted) the game
+    # checks quests at a pickup, and the first take had "Quest Successful! Poison vs. Poison" over the first pickup.
+    # Without it the draws after the first pickup went otherwise: Hobo's Clothes at film frame 92, Rotten Meat at 264
+    # (not 180), so the clip runs to 336 for the second green to stay 2 s
+    dict(k='23', name='Held drops - a Zombie drop picked up turns green', who='C', room=(1, 0, 19),
+         at=(200, 150), tab='drops', open=True, follow=True, mark=True, items={72: 0, 171: 0, 71: 0}, n=336,
+         pre=['run %d' % CITY_WAIT] if CITY_WAIT else [],
+         hold=[(10, 35, 'R'), (85, 115, 'R'), (170, 200, 'R')],
+         press=[(40, 'Y'), (52, 'Y'), (64, 'Y'), (76, 'Y'), (120, 'Y'), (132, 'Y'), (144, 'Y'), (156, 'Y'),
+                (205, 'Y'), (217, 'Y'), (229, 'Y'), (241, 'Y'), (253, 'Y'), (265, 'Y'), (290, 'Y'), (302, 'Y'),
+                (314, 'Y')],
+         layout=[(0, 'wide')], page=[], still=0.6),
+]
+
 MAIN = CLIPS
 if os.environ.get('SIZZLE_SET') == 'more':
     CLIPS, VERSION = MORE, '0.20'
 elif os.environ.get('SIZZLE_SET') == 'new':
     CLIPS, VERSION, TITLES = NEW, '0.31', NEW_TITLES
+elif os.environ.get('SIZZLE_SET') == 'v34':
+    CLIPS, VERSION, TITLES = V34, '0.34', V34_TITLES
 
 
 def n_of(c):

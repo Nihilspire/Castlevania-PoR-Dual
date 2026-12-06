@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.32
+# Portrait of Ruin Dual 0.35
 
 *Castlevania: Portrait of Ruin* (DS, USA or Europe) as a Dual: the game you play and the DS's other screen (the
 map and status), each on its own display, with a **slide-out panel** over the map of things the game
@@ -121,6 +121,12 @@ NORMAL (20 page pixels, 16 before 0.26), LARGE (26), LARGER (32); the labels sta
   one), number, name, kills, HP, EXP, SP, both drops with their chance, its weaknesses and
   resistances. Tap a card for its description. When you move to a new area the cards turn over to
   the new area's enemies.
+  - **The last kill** (0.34, SETTINGS > HIGHLIGHT LAST KILL, on at first): the enemy you just killed is picked (gold
+    border, its description below headed LAST KILL), and the list scrolls to show its whole card. You can still pick
+    and scroll as you like; the next kill moves it again. An enemy from elsewhere gets its card at the end until you
+    change places. State loads, rewinds and bosses don't count (`tests/lastkill/README.md`).
+  - **Drops you hold** (0.34, SETTINGS > HELD DROPS IN GREEN, on at first): a drop's name is green when it's in your
+    bag or either character is wearing it, or (0.35) when it's a sub-weapon or spell you already have.
 - **TALK** (0.18): what the pause menu's TALK command would say right now, as a script: each line with who says it
   and the game's own portrait of them as they say it, Charlotte's on the left (turned to face the text) and
   Jonathan's on the right. The panel picks the talk the way the game does:
@@ -176,7 +182,8 @@ side: SETTINGS > BORDERS, GILDED FRAME, STONE or ROOM MIRRORED. How it works and
 CONTINUE (back where you left off; the app saves there when it goes to the background), START GAME,
 SAVE STATES (four slots, a picture each, SAVE and LOAD, press again to confirm), CHANGE ROM, SETTINGS
 (SCREENS ORIGINAL / SWAPPED / WIDE, BORDERS GILDED FRAME / STONE / ROOM MIRRORED in WIDE, SMOOTH
-PICTURE, TAB SIZE NORMAL / LARGE / LARGER (0.26), REWIND ON / OFF (0.24), RETROACHIEVEMENTS (0.28: ON / OFF,
+PICTURE, TAB SIZE NORMAL / LARGE / LARGER (0.26), HIGHLIGHT LAST KILL and HELD DROPS IN GREEN ON / OFF (0.34),
+REWIND ON / OFF (0.24), RETROACHIEVEMENTS (0.28: ON / OFF,
 LOG IN / LOG OUT), CONTROLLER BUTTONS), EXIT. In play the pause menu has RESUME, LINK PANEL, SAVE
 STATES, SETTINGS, QUIT TO TITLE. The launcher's last line says which release is in (ROM: USA or ROM: EUROPE, 0.27).
 With a RetroAchievements set loaded (0.29), ACHIEVEMENTS follows SAVE STATES in the launcher and the pause menu, and
@@ -235,8 +242,70 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
 - `tests/colour/check32.sh` (0.32): every colour against the game's own palettes, 2D (the HP bar, the name entry,
   against palette RAM from the driver's `vdump`) and 3D (Jonathan, the forest, against the ROM), as built and the
   0.13-0.31 way (`POR_OLD_COLOURS=1`); the wide middle against the game's screen. A few minutes. Run in place.
+- `tests/colour/check33.sh` (0.33): save states' pictures against the screens they were saved from, read as the app
+  reads them (the driver's `stshot`), as built and the old way. Under a minute. Run in place.
+- `tests/lastkill/` (0.34): DROPS' last kill and held drops (skill drops since 0.35). `mkdumps.sh` takes RAM around
+  real kills in the driver (about a minute), `killtest.py` feeds it to the page in headless Chromium (a few seconds).
+  `README.md` there.
 
 ## Changes
+
+### 0.35 (2026-12-06)
+**HELD DROPS IN GREEN marks skill drops you have** (the user: "Fix the gap", found filming the 0.34 GIFs: City of
+Haze's Skeleton listed Summon Skeleton in white on a file that has the spell).
+- 20 enemies drop a skill: Jonathan's sub-weapons (the Axe Armor's Axe, Skelerang's Boomerang, the Armor Knight's
+  Javelin, ...) and Charlotte's spells (the Skeleton's Summon Skeleton, Malachi's Nightmare, Vapula's Hex, ...). Their
+  global ids are 0x150 + the skill's index, past every item kind, so 0.34's bag and gear check never found them: all
+  were white. `app.js` `holds` now takes a skill drop as held when the owned-skills counts (0x02111A6C, every skill of
+  both characters) have it.
+- MASTERY is unchanged: it lists only Jonathan's sub-weapons because only they can be mastered. The ROM's SP to master
+  is set for his 23 masterable sub-weapons (24,000 in all) and 0 for all 42 of Charlotte's spells; spells never gain
+  SP in the game (research/por-research-notes.md 1.5).
+- The library is 0.34's (no native change).
+
+**Tested on the PC:** `tests/lastkill/killtest.py`, with a new section: a sub-weapon drop (the Axe) and a spell drop
+(Summon Skeleton) green when owned, white once the skill is taken away, every other mark unchanged; Forest of Doom's
+four skill drops (Boomerang, Summon Frog, Stone Circle, Nightmare) now green, so all 21 of its drops are on the 1000%
+file. Everything else as in 0.34. Not on a device.
+
+### 0.34 (2026-12-06)
+**DROPS follows your kills and shows what you hold** (the user: "an option toggles on that will auto highlight the
+last enemy killed in DROPS tab. The player can still selection others and scroll but this would make grinding easier
+as you can see the drop rates", then "highlight if the player has that drop in their inventory, like change the text
+color to green or something. Also be a toggable option").
+- **HIGHLIGHT LAST KILL** (SETTINGS, ON at first): each poll compares the bestiary's kill counts with the last one's.
+  One to three enemies up by eight or less in all is a kill; anything else (a state load, a rewind, a new file) is
+  passed over, and so are bosses. The enemy's card is picked and scrolled into view once, its description headed
+  LAST KILL. Picking and scrolling work as before until the next kill. An enemy not in the place's list gets its card
+  at the end until the place changes. Off, nothing moves.
+- **HELD DROPS IN GREEN** (SETTINGS, ON at first): a drop's name is green when the bag has one or either character
+  wears it (P2's equipment, 0x021121E8, is read for this: the Link's `ra.js` asks for it too).
+- `app.js` `killWatch`, `holds`; prefs `followKills`, `markHeld` (`Native.followKills()` / `markHeld()`). Without
+  them (the Link, the Guide) both are off.
+- SETTINGS now has 10 rows in WIDE with RA (9 in ORIGINAL), which ran over the footer at every window size
+  (`menutest.py`'s layout check). A list of more than 8 rows closes up a little (`.list.dense`: rows 0.75vh
+  padding, 2.9vh text, 0.7vh apart); shorter pages are as before.
+
+**Tested on the PC:** `tests/lastkill/killtest.py` on real RAM from the driver (Forest of Doom, kills of enemies 71,
+68 and 67): the kill picked and in view, a user's pick and scroll kept, rewinds, a far-off state, the menu and other
+tabs passed over, four kinds, nine kills and a boss ignored, the added card and its going, follow off; green on 17 of
+21 drops exactly where the test's own reading of the bag and both players' gear says, an item taken out of the bag and
+one worn by P2, marks off. `menutest.py` (the two rows, OFF / ON, the prefs, the layout at five sizes),
+`textcheck.sh` and `tabtap.sh` as before. Installed on the Duo (Dec 6), not yet tried there.
+
+### 0.33 (2026-12-06)
+**Save state pictures in the right colours** (the user on 0.32: "Savestates images still show the inverted
+coloring"). The picture saved with each state is packed by the core when it saves (`frontend/video_out.c` `a565`),
+apart from the screen output 0.32 fixed, and it took red from the byte where the screen keeps blue: in 0.31 a
+state's picture had its 2D swapped like the screen, in 0.32 all of it. Now red comes from the low byte.
+- States saved before 0.33 keep the picture they were saved with until the slot is saved over.
+- `POR_OLD_COLOURS=1` (desktop) packs the old way too. The driver's new `stshot N prefix` writes slot N's picture.
+
+**Tested on the PC:** `tests/colour/check33.sh`: the forest (3D and 2D) and the name entry (2D), both screens, the
+picture equal to the screen at 5-6-5 bits (0 of 49,152 differ, before and after the save); 0.32's packer would have
+stored them with red and blue swapped. A state saved by 0.33 loads back into play. `check32.sh` as for 0.32 (the
+screens unchanged). The release library has no `POR_OLD_COLOURS`, DEV code or build paths. Installed on the Duo
+(Dec 6), not yet looked at there.
 
 ### 0.32 (2026-12-05)
 **Every 2D colour fixed** (the user on 0.31: "The ui colors are still swapped. e.g. health bar is blue instead of

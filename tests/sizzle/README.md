@@ -27,6 +27,15 @@ the lower screen as the Dual draws it.
   while CONTROLLER BUTTONS waits), `tabsize` (the panel page's `Native.tabSize` and `relayout()` at that frame), `rom`
   'eu' (the Europe ROM and its root `~/por-work/eu/root`), `ra` (RA's real set 9407 from its public page,
   `WORK/ra/set9407.json` and `WORK/ra/badges`, with the made-up unlocks `RA_UNLOCKED`), `caption` as a fixed text.
+- **2026-12-06 0.34 GIFs, `V34` in `clips.py`:** the user's "sizzle gif the new features, Save state fix, Auto focus
+  drop card, and obtained drops highlighted": 21 save state pictures in the screen's colours (0.33), 22 HIGHLIGHT
+  LAST KILL and 23 HELD DROPS IN GREEN (0.34). GIFs only, drafted titles (`V34_TITLES`). `SIZZLE_SET=v34` (`VERSION`
+  0.34), work folder `~/por-work/reel-34`. New keys (the comment above `V34`): `follow` and `mark` (the panel's
+  `Native.followKills()` / `markHeld()`), `items` (the clip's own made-up held counts over `ITEMS`, merged by
+  `game.py`), a slot picture `(clip, frame, 'rb')` (as 0.32 stored it, red and blue swapped). With `VERSION` 0.33 or
+  later `menu.py` shows every slot picture at RGB565, as `Native.stateShot` gives it. 23's take was found by a
+  search: a drop is the game's random draw, so the same moves after a pre-wait of 0-15 game frames (`pre`
+  `run W`) were run with the two items' nibbles and the kill counts peeked; wait 7 picks up both (`CITY_WAIT`).
 - **2026-12-03 untitled cut:** the same with `TITLES = {}` (a blank band) and 02, 07, 11 in their earlier rooms
   (Sandy Grave's sunset, the Entrance, Dark Academy), described in that folder's README.
 - **2026-12-02 reel (0.15):** nine 10 s clips with the user's band titles. Its `clips.py` is gone; its titles
@@ -65,6 +74,11 @@ SIZZLE_SET=more python3 tests/sizzle/reel.py gif "<project>/Sizzle reel renders 
 # 0.31 GIFs (needs WORK/fonts/Roboto-Regular.ttf from the Duo, WORK/ra from RA's public game page, WORK/font)
 SIZZLE_SET=new WORK=~/por-work/reel-new bash tests/sizzle/film.sh all
 SIZZLE_SET=new python3 tests/sizzle/reel.py gif "<project>/Sizzle reel renders 2026-12-04 0.31 GIFs" --work ~/por-work/reel-new
+
+
+# 0.34 GIFs (needs WORK/font: font.py once)
+SIZZLE_SET=v34 WORK=~/por-work/reel-34 bash tests/sizzle/film.sh all
+SIZZLE_SET=v34 python3 tests/sizzle/reel.py gif "<project>/Sizzle reel renders 2026-12-06 0.34 GIFs" --work ~/por-work/reel-34
 ```
 
 0.31's set needs, in `~/por-work/reel-new`:
@@ -89,6 +103,10 @@ Bread, Amanita, Spade, Heart), and SP part-way to mastery for five sub-weapons. 
 Not in THE END's clip (`pokes` False): the card shows the save's own numbers after the ending
 `tests/endcard/mkending.py` played. The pause menu's slots 1 and 2 (dates, pictures from two other clips) are
 made up; slot 3 is saved in the clip.
+
+0.34's set: 21's slots 1-3 (dates, and pictures from 21, 22 and 23 with red and blue swapped, as 0.32 stored them)
+are made up; slot 1 is saved over in the clip. 23's bag holds no Rotten Meat and no Hobo's Clothes (`items`), so
+their names start white; its pre-wait (7 game frames) picks the take in which a Zombie drops both.
 
 ## What bit us
 
@@ -123,5 +141,7 @@ made up; slot 3 is saved in the clip.
 - **Europe and the driver:** `warp`, `where` and `settle` add `por_ram_shift` since Dec 4 (Europe's RAM is USA's +
   0x3520; the game object at 0x020F6270 + the shift), so Europe clips warp like USA's. The made-up pokes are USA
   addresses: Europe clips have `pokes=False`.
+- **The driver's `peek` prints `02111c1c: 50`**, a colon after the address: a script matching the address must strip
+  it (0.34's pickup search first read none and reported no pickups).
 - **The ACHIEVEMENTS page's pad:** from the first row, `down` already goes into the next group, and `right` past the
   last group lands on BACK, then `down` wraps to the top. Plan the path: `right` per group, `down` within one.
