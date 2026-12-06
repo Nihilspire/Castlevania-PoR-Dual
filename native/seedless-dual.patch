@@ -779,6 +779,40 @@ index 45aa7fb..ded373c 100644
      if (__atomic_load_n(&g->quit_request, __ATOMIC_ACQUIRE) != 0) { wr32(dst, 0x4000000u); return; }
  
      if (g->rom_load_request != 0) {
+diff --git a/src/frontend/video_out.c b/src/frontend/video_out.c
+index 76ff759..b89aa46 100644
+--- a/src/frontend/video_out.c
++++ b/src/frontend/video_out.c
+@@ -15,6 +15,7 @@
+ #include "gpu/output_color.h"
+ #include "mem_access.h"
+ #include "seedlessds/control.h"
++#include "gpu/gpu2d/wide.h"
+ 
+ uint64_t script_register_library(const char *name, const void *functions, unsigned count);
+ void video_out_snapshot_filter(uint32_t *dst, unsigned char *src,
+@@ -737,12 +738,16 @@ typedef void *(*fn_memset)(void *, int, size_t);
+ 
+ 
+ 
++/* A screen pixel into the save state's picture, RGB565 with red on top (as the app's stateShot reads it).
++ * Portrait of Ruin Dual 0.33: the composed screens are red in the low byte (0.32, nds_api_video.c from_screen),
++ * but this took red from the third byte, as upstream's did, so every state's picture had red and blue swapped:
++ * the 2D through 0.31 (0.13-0.31 had turned only the 3D around), all of it in 0.32. POR_OLD_COLOURS=1 (desktop
++ * only, wide.h) packs the old way. */
+ static uint16_t a565(uint32_t px) {
+-    uint32_t green = (px >> 5) & 0x7e0u;
+-    uint32_t red  = (px >> 8) & 0xf800u;
+-
+-    green = (green & ~0x1fu) | ((px >> 3) & 0x1fu);
+-    return (uint16_t)(green | red);
++#ifdef POR_HOST
++    if (por_old_colours()) px = (px & 0xff00ff00u) | ((px & 0xffu) << 16) | ((px >> 16) & 0xffu);
++#endif
++    return (uint16_t)(((px & 0xf8u) << 8) | ((px >> 5) & 0x7e0u) | ((px >> 19) & 0x1fu));
+ }
+ 
+ void video_out_dump_screen_rgb565(void *dest, unsigned int screen) {
 diff --git a/src/gpu/gpu.c b/src/gpu/gpu.c
 index c9e2cda..50414a9 100644
 --- a/src/gpu/gpu.c

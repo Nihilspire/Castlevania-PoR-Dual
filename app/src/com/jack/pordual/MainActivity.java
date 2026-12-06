@@ -53,7 +53,7 @@ import java.util.Locale;
 /** Portrait of Ruin Dual: the game (the DS lower screen, where it's played) on this display, the DS upper screen
  *  (map and status) with the Link page sliding over it on the second display. */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.32";
+    static final String VERSION = "0.35";
     static final int PICK_ROM = 7;
     static final int SLOT_AUTO = 8, SLOT_QUICK = 7;   // core state slots; the player's are 1-4
     /** SCREENS (0.6, the user's three): ORIGINAL as on the DS (the map on the top display, the game on the
@@ -598,6 +598,14 @@ public class MainActivity extends Activity {
      *  (0-2); the page asks Native.tabSize() when it lays out, which applySettings' arrangeViews makes it do. */
     int tabSize() { return Math.max(0, Math.min(2, prefs.getInt("tabSize", 0))); }
 
+    /** SETTINGS > HIGHLIGHT LAST KILL (0.34, the user's ask, ON by default): the panel's DROPS tab picks the enemy just
+     *  killed and scrolls its card into view; the page asks Native.followKills() at each kill. */
+    boolean followKills() { return prefs.getBoolean("followKills", true); }
+
+    /** SETTINGS > HELD DROPS IN GREEN (0.34, the user's ask, ON by default): a DROPS card's drop you hold or wear
+     *  has its name in green; the page asks Native.markHeld() as it draws DROPS. */
+    boolean markHeld() { return prefs.getBoolean("markHeld", true); }
+
     void openMenu() {
         menuOpen = true;
         rebindTarget = -1;
@@ -1044,6 +1052,8 @@ public class MainActivity extends Activity {
                 o.put("smooth", prefs.getBoolean("smooth", false));
                 o.put("rewind", rewindOn());
                 o.put("tabSize", tabSize());
+                o.put("followKills", followKills());   // 0.34
+                o.put("markHeld", markHeld());         // 0.34
                 o.put("second", presentation != null);
                 o.put("dominus", dominus());
                 o.put("wideSingle", wideSingle());
@@ -1119,6 +1129,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean fixed() { return dominus(); }
         /** SETTINGS > TAB SIZE (0.26): 0 NORMAL, 1 LARGE, 2 LARGER. */
         @JavascriptInterface public int tabSize() { return MainActivity.this.tabSize(); }
+        /** SETTINGS > HIGHLIGHT LAST KILL (0.34): DROPS picks the enemy just killed. */
+        @JavascriptInterface public boolean followKills() { return MainActivity.this.followKills(); }
+        /** SETTINGS > HELD DROPS IN GREEN (0.34): DROPS shows drops you hold in green. */
+        @JavascriptInterface public boolean markHeld() { return MainActivity.this.markHeld(); }
         /** THE END card's mark (0.16): a DEV option was on in this game. Always false in the release. */
         @JavascriptInterface public boolean devUsed() { return devUsed; }
     }

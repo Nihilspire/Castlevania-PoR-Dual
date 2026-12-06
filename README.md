@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.32
+# Portrait of Ruin Dual 0.35
 
 *Castlevania: Portrait of Ruin* (Nintendo DS, USA or Europe) companion application: A guide panel slides out over the screen with information taken from the running game's RAM addresses. It shows what the game keeps to itself or allows for easier access to the information:
 Sub-weapon mastery, what each of Wind's quests needs and where to find it, and every enemy's drops with your real chance of getting them, a dialogue log and some more improvements (Like widescreen support).
@@ -18,6 +18,8 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
   it, where they live and your chance at your current LCK.
 - **DROPS:** every kind of enemy in the area you're in, as a card like the game's own enemy page: picture, HP, EXP,
   SP, weaknesses, and both drops with the chance at your LCK. The cards turn over when you enter a new area and only display enemies in the current area.
+  When you kill an enemy, its card is picked and scrolled into view (HIGHLIGHT LAST KILL), and drops you already have
+  are green (HELD DROPS IN GREEN).
 - **TALK:** what the pause menu's TALK would say right now, line by line, with each speaker's portrait. Allows you to see the current room's dialogue without menuing.
 - **Important Item Check:** A panel opens on your items and warns you before you sell one a quest needs, or one you can only
   get once.
@@ -43,7 +45,7 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 - **For RetroAchievements:** the Europe ROM, an internet connection and a RetroAchievements.org account.
 
 ## Install
-1. Download `Portrait.of.Ruin.Dual.0.32.apk` from the Assets of
+1. Download `Portrait.of.Ruin.Dual.0.35.apk` from the Assets of
    [the latest release](https://github.com/Nihilspire/Castlevania-PoR-Dual/releases/latest).
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
@@ -99,6 +101,10 @@ back. Signed cards are kept on the device (up to 30).
 - **SMOOTH PICTURE:** ON or OFF. Default OFF.
 - **TAB SIZE:** NORMAL, LARGE or LARGER: how tall the panel's MASTERY / QUESTS / DROPS / TALK tabs are. Default
   NORMAL.
+- **HIGHLIGHT LAST KILL:** ON or OFF. Default ON. DROPS picks the card of the enemy you just killed and scrolls to it.
+  You can still pick other cards and scroll; the next kill moves it again. Loading a state, rewinding and bosses don't.
+- **HELD DROPS IN GREEN:** ON or OFF. Default ON. On DROPS, a drop's name is green when you already have it: in your
+  bag, worn by Jonathan or Charlotte, or a sub-weapon or spell you've already learned.
 - **REWIND:** ON or OFF. Default ON. Off, nothing is kept for rewinding.
 - **RETROACHIEVEMENTS:** ON or OFF (default OFF), LOG IN or LOG OUT, ACHIEVEMENTS once the set is loaded, and who's
   logged in and how many of the set's achievements you have (see RetroAchievements).
@@ -153,12 +159,13 @@ SETTINGS > RETROACHIEVEMENTS: turn it ON, then LOG IN with your RetroAchievement
   side until the view moves. One Forest of Doom room's scenery doesn't quite line up at its end.
 - The panel is made for the main game with Jonathan and Charlotte. The Richter, Sisters and Old Axe Armor modes
   haven't been checked.
+- Save states made before 0.33 keep a picture with red and blue swapped until you save over that slot.
 - RetroAchievements: unlocks made offline wait in memory; if the app is closed before the connection comes back,
   they aren't sent.
 
 ## Source and licence
 Portrait of Ruin Dual is free software under the GNU General Public License, version 3 or later (`LICENSE`). The
-source for this version is this repository, and `Portrait.of.Ruin.Dual.0.32.source.zip` beside the APK.
+source for this version is this repository, and `Portrait.of.Ruin.Dual.0.35.source.zip` beside the APK.
 `DEVELOPMENT.md` says how to build it.
 
 ## Credits

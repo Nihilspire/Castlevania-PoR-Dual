@@ -108,10 +108,12 @@ localStorage.setItem('pd.tab', '%s');
     romReady: function(){ return true; }, playing: function(){ return window.__playing; }, dual: function(){ return true; },
     version: function(){ return '%s'; }, panel: function(o){ window.__calls.push(!!o); },
     minScale: function(){ return %d; }, fixed: function(){ return %s; }, devUsed: function(){ return false; },
-    tabSize: function(){ return window.__tabSize; }
+    tabSize: function(){ return window.__tabSize; },
+    followKills: function(){ return %s; }, markHeld: function(){ return %s; }
   };
 })();
-""" % (c['tab'], rnd, port, clips.VERSION, minscale, 'true' if fixed else 'false')
+""" % (c['tab'], rnd, port, clips.VERSION, minscale, 'true' if fixed else 'false',
+       'true' if c.get('follow') else 'false', 'true' if c.get('mark') else 'false')
 
 
 # where a named tab plate or button is, in the view's pixels (app.js draw: the plates share the row; __test.layout)

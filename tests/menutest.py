@@ -20,6 +20,8 @@ its bar, missable / progression / win, rarity (0.31: only once unlocked), unsupp
 row in view, BACK and wrapping, a finger's scroll and tap, a refresh reading the list again, back where it was
 opened, no list, the layout at five sizes; RA's pictures (made-up PNGs here): a badge per row, grey while locked, a
 plain square for none or for one that isn't the app's own file, the game's icon, rows kept through pad moves.
+0.34: SETTINGS > HIGHLIGHT LAST KILL and HELD DROPS IN GREEN (ON at first, between TAB SIZE and REWIND), each
+turning off and on and writing its pref; the SETTINGS layout with them at five sizes.
 Fails on any page error.
   python3 tests/menutest.py"""
 import json, os, struct, sys, tempfile, zlib
@@ -45,13 +47,15 @@ for n, rgb in (('b_1.png', (150, 40, 60)), ('b_2.png', (40, 90, 150)), ('g_1.png
 PICS_JS = 'window.__pics = %s;' % json.dumps(['file://' + os.path.join(PICS, n) for n in ('b_1.png', 'b_2.png', 'g_1.png')])
 
 STUB = """
-window.__prefs = {screenMode: 2, borderMode: 0, smooth: false, swap: false, rewind: true, tabSize: 0};
+window.__prefs = {screenMode: 2, borderMode: 0, smooth: false, swap: false, rewind: true, tabSize: 0,
+                  followKills: true, markHeld: true};
 window.__started = false;
 window.__rom = true; window.__region = 'USA';   // 0.27: the release in (USA or EUROPE)
 window.Host = {
   info: function(){ var p = window.__prefs, m = p.screenMode;
         return JSON.stringify({version: '0.11', rom: window.__rom, romRegion: window.__region, started: window.__started,
         canContinue: false, slots: [], screenMode: m, borderMode: p.borderMode, smooth: p.smooth, rewind: p.rewind, tabSize: p.tabSize, second: true,
+        followKills: p.followKills, markHeld: p.markHeld,
         dominus: m === 3, wideSingle: m === 4, swap: (m === 2 || m === 3 || m === 4) && p.swap, ra: window.__ra}); },
   // RETROACHIEVEMENTS (0.28): the app answers with refresh() once it has acted (the test calls it)
   raOn: function(v){ window.__calls.push('raOn ' + v); window.__ra.on = v; },
@@ -244,6 +248,24 @@ with sync_playwright() as p:
         ts['layout']['%dx%d' % (w, h)] = page.evaluate(LAYOUT)
     page.set_viewport_size({'width': 960, 'height': 540})
     print('tab size:', ts['seen'])
+
+    # 0.34: SETTINGS > HIGHLIGHT LAST KILL and HELD DROPS IN GREEN, both ON at first, between TAB SIZE and REWIND;
+    # each turns off and on and writes its pref (the panel asks Native.followKills / markHeld)
+    dk = {}
+    for name, pref in (('HIGHLIGHT LAST KILL', 'followKills'), ('HELD DROPS IN GREEN', 'markHeld')):
+        page.evaluate("window.__prefs.screenMode = 2; window.__prefs.%s = true; window.__started = false; show(false)" % pref)
+        to_settings(page)
+        r = rows(page)
+        k = [i for i, x in enumerate(r) if x.startswith(name)]
+        dk[pref] = {'at': k[0] if k else -1, 'rows': r}
+        if k:
+            for _ in range(k[0]):
+                page.evaluate("pad('down')")
+            page.evaluate("pad('ok')")
+            dk[pref]['off'] = (rows(page)[k[0]], page.evaluate("window.__prefs.%s" % pref), sel_text(page))
+            page.evaluate("pad('ok')")
+            dk[pref]['on'] = (rows(page)[k[0]], page.evaluate("window.__prefs.%s" % pref), sel_text(page))
+    print('drops settings:', {p: (v['at'], v.get('off'), v.get('on')) for p, v in dk.items()})
 
     # CONTROLLER BUTTONS (0.21), from the launcher's SETTINGS
     cb = {}
@@ -564,6 +586,15 @@ need(ts['seen'] == [('TAB SIZE: LARGE', 1), ('TAB SIZE: LARGER', 2), ('TAB SIZE:
      'TAB SIZE cycles, the pref written: %s' % ts['seen'])
 for size, bad in ts['layout'].items():
     need(not bad, 'SETTINGS layout at %s: %s' % (size, bad[:6]))
+for name, pref in (('HIGHLIGHT LAST KILL', 'followKills'), ('HELD DROPS IN GREEN', 'markHeld')):
+    d = dk[pref]
+    r = d['rows']
+    need(name + ': ON' in r and r.index('TAB SIZE: NORMAL') < r.index(name + ': ON') < r.index('REWIND: ON'),
+         'SETTINGS has %s: ON between TAB SIZE and REWIND: %s' % (name, r))
+    need(d.get('off') == (name + ': OFF', False, name + ': OFF') and d.get('on') == (name + ': ON', True, name + ': ON'),
+         '%s turns off and on, the pref written, the mark kept on it: %s %s' % (name, d.get('off'), d.get('on')))
+need(dk['followKills']['rows'].index('HIGHLIGHT LAST KILL: ON') + 1 == dk['followKills']['rows'].index('HELD DROPS IN GREEN: ON'),
+     'the two DROPS rows together: %s' % dk['followKills']['rows'])
 need(cb['heading'] == ['COMBOS'], 'the COMBOS heading: %s' % cb['heading'])
 need('HOLD THE COMBO KEY' in cb['combo_idle_msg'], 'the message on a combo row: %s' % cb['combo_idle_msg'])
 need(cb['after_combos'] == 'BACK TO DEFAULTS', 'down from the last combo: %s' % cb['after_combos'])

@@ -1,4 +1,23 @@
-# Colours (0.13, 0.32)
+# Colours (0.13, 0.32, 0.33)
+
+## 0.33: the save states' pictures
+
+The user on 0.32: "Savestates images still show the inverted coloring". A state's picture (the launcher's and the
+pause menu's LOAD list) isn't the screen at the time you look: the core packs both screens into RGB565 when it
+saves (`state_save_slot_with_screens` → `video_out_dump_screen_rgb565`, `frontend/video_out.c` `a565`), and the app
+reads them back red on top (`porjni.c` stateShot). `a565` took red from the third byte, as upstream's did: through
+0.31 that matched the 3D (0.13 had turned it around) and swapped the 2D, as the screen did then; with 0.32's
+red-first screens it swapped everything. 0.33 takes red from the low byte. `POR_OLD_COLOURS=1` packs the old way.
+
+| File | What |
+|---|---|
+| `check33.sh` | The forest and the name entry loaded, shot, saved to slots 5 and 6, shot again, each slot's picture read as the app reads it (driver `stshot`), as built and with `POR_OLD_COLOURS=1`. Under a minute. Run in place |
+
+0.33: every picture equal to its screen (cut to 5-6-5 bits), both screens, 0 of 49,152 pixels different before and
+after the save; 0.32's packer would have stored the screen with red and blue swapped (25,734 to 49,007 of 49,152
+pixels different). The 0.13-0.31 way also matches its own screen, so states saved then show their 2D swapped as that
+build's screen did. A state's picture is only made again when the slot is saved over: states saved before 0.33 keep
+the picture they were saved with.
 
 ## 0.32: every 2D colour was swapped, and 0.13 had only half the story
 
