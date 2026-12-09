@@ -33,6 +33,12 @@ mirrored at that end like 0.15's left ends, from where the layer's quads end if 
 8:0:2-8:3:7, every room the scans flagged `black`): ends with columns black where the game's screen isn't,
 0.19 27, 0.20 none. Outputs in `~/por-work/roomend/e19` (a driver built from 0.19's `wide3d.c`) and `e20`.
 
+**Other widths (0.36):** `WIDE_E=16` (3:2; 26 16:10, 32 5:3) before any of these runs them at that width: `endref.sh`
+asks the driver for it, steps 16 15 11 8 3 1 0 px (the 43 list scaled) and writes to `..._w16` folders (`endall.py`
+too), `endcmp.py` takes the steps from the files, `endcol.py` and `colcheck.py` place the columns by it. Unset is 43,
+as before. Dark Academy 8:0:3's right end at 3:2 (Dec 9): no black column at any step, walls and pillars 256 of 256
+columns, nothing black where the game isn't (`~/por-work/roomend/reg36_8_0_3r_16`).
+
 Run from WSL with `~/pd` linked to `por-dual` and the room scan's root (`tests/roomscan/setup.sh`). The
 scripts use `ROOT` (default `~/por-work/roomend/root`, a copy of `~/por-work/scan/root`); `endall.py`
 makes its own copies. Pictures are game art: they stay in `~/por-work/roomend`.

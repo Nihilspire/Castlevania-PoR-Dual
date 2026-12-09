@@ -26,6 +26,12 @@ material in `~/por-work` (see `CLAUDE.md`) and work in `~/por-work/edge`: copy t
 | `cubepair.py OUT` (0.8) | The cube at shifts 6/13/20/0, 0.7 above the fix (game art: scratchpad or Renders only) |
 | `regress.sh` (0.8) | The `n3` walk again against its earlier frames (differences only where a room sprite moved), then `offcheck.sh` |
 
+**Other widths (0.36):** `offcheck.sh NAME 16`, `pausecheck.sh` and `borders.sh` already take 3:2; `WIDE_E=16 python3
+drop7.py` (and `../parallax/px17.py`) write their scripts at that width (unset: 43). At 3:2 on Dec 9: `offcheck` 88 of
+88 game screens and 13 of 13 shift-0 wide frames identical, the pause pages as at 16:9, the Change Cube 21 of 21 in
+place, City of Haze's end with K learnt (64.38) and no black side; renders of the borders at both widths in
+`..\Renders\wide-0.36` (game art, local only).
+
 Debug switches (desktop build only): `POR_WIDE_FADE=1` prints master brightness and blend registers per
 frame; `POR_WIDE_POLY=100/60` prints the 3D runs of frame 100 and every 60th after; `POR_WIDE_OAM=1`
 prints OAM every 30 frames (`=N` every N, `=all` every frame); `POR_WIDE_OAM_STILL=1` leaves room

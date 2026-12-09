@@ -13,17 +13,22 @@
 # end frames first, then ref: the room's own K isn't known yet and its sector's is used if another room
 # of its sector learnt one (wide3d.c k_recall).
 # Check with endcmp.py OUT and colcheck.py OUT. Pictures are game art: they stay in ~/por-work.
+# WIDE_E (0.36): the width each side, 43 (16:9) unless set; 16 is 3:2. The distances scale with it (43: 43 42 30
+# 20 9 1 0), the folder gets _w<E> for any other width.
+E=${WIDE_E:-43}
+DS=$(python3 -c "E=$E; print(' '.join(str(d) for d in sorted({E, E - 1, round(E * 0.7), round(E * 0.47), round(E * 0.21), 1, 0}, reverse=True) if d >= 0))")
+WS=$([ "$E" = 43 ] || echo "_w$E")
 A=$1; S_=$2; R=$3; RW=$4; SIDE=${5:-r}; Y=${6:-175}
-out=${7:-$HOME/por-work/roomend/${A}_${S_}_${R}$SIDE${PRE:+_pre}}
+out=${7:-$HOME/por-work/roomend/${A}_${S_}_${R}$SIDE${PRE:+_pre}$WS}
 shift 7 2>/dev/null || shift $#
 mkdir -p "$out"
 rm -f "$out"/*.ppm
 S=$out/script.txt
-if [ "$SIDE" = r ]; then wc=$((RW - 256 - 43)); step=1; else wc=43; step=-1; fi
+if [ "$SIDE" = r ]; then wc=$((RW - 256 - E)); step=1; else wc=$E; step=-1; fi
 pan() { echo "hold $(($2 / 2 - 60)) $3"; echo "run 30"; echo "hold $(($2 / 2 + 60)) $3"; echo "run 30"; }
 shot() { echo "hold $(($1 + 128)) $Y"; echo "run 30"; echo "room c$1"; echo "wshot $out/w$2.ppm"; echo "run 1"; echo "shot $out/s$2"; }
 {
-  echo "wide 43"; echo "edges 1"; echo "border 3"; echo "load 1"; echo "run 4"; echo "god 1"; echo "phase 1"
+  echo "wide $E"; echo "edges 1"; echo "border 3"; echo "load 1"; echo "run 4"; echo "god 1"; echo "phase 1"
   if [ -n "$PRE" ]; then
     read -r pa ps pr <<< "$PRE"
     echo "warp $pa $ps $pr 128 110"; echo "settle 600 40"; echo "where"; pan x 512 $Y
@@ -33,7 +38,7 @@ shot() { echo "hold $(($1 + 128)) $Y"; echo "run 30"; echo "room c$1"; echo "wsh
     echo "warp $A $S_ $R $((RW / 2)) 110"; echo "settle 600 40"; echo "where"; pan x $RW $Y
   fi
   [ -z "$PRE" ] && shot $wc ref
-  for d in 43 42 30 20 9 1 0; do shot $((wc + step * d)) end$d; done
+  for d in $DS; do shot $((wc + step * d)) end$d; done
   [ -n "$PRE" ] && shot $wc ref
   echo "where"
 } > "$S"

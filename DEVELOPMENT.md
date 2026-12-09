@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.35
+# Portrait of Ruin Dual 0.37
 
 *Castlevania: Portrait of Ruin* (DS, USA or Europe) as a Dual: the game you play and the DS's other screen (the
 map and status), each on its own display, with a **slide-out panel** over the map of things the game
@@ -23,12 +23,13 @@ SETTINGS > SCREENS (two displays: Retroid Pocket Duo, AYN Thor):
 |---|---|---|
 | **ORIGINAL** | The map and status (the DS upper screen), with the panel sliding over it | The game, 4:3, as on the DS (Portrait of Ruin is played on its lower screen) |
 | **SWAPPED** | The game, 4:3 | The map and status, with the panel |
-| **WIDE** (default) | The game at 16:9 (below) | The map and status, with the panel |
+| **WIDE** (default) | The game widened to the display's shape (0.36; below): 16:9 on the Duo | The map and status, with the panel |
 | **DOMINUS** | All on one display, as the Dominus Collection does: the game on the left at 4:3 (1152 x 864 on the Duo), the panel always open at the top right, the map and status below it | Black |
-| **WIDE SINGLE SCREEN** | All on one display: the game at 16:9 filling it; L2 or the pull tab slides in the panel; R2 shows the map and status instead of the game | Black |
+| **WIDE SINGLE SCREEN** | All on one display: the game widened to fill it (16:9 on the Duo, 3:2 on a 960 x 640 screen); L2 or the pull tab slides in the panel; R2 shows the map and status instead of the game | Black |
 
-**R2 swaps the screens** in play: ORIGINAL and SWAPPED turn into each other; WIDE puts the game (still
-16:9) on the lower display and the map with the panel on top; DOMINUS puts the map large on the left
+**R2 swaps the screens** in play: ORIGINAL and SWAPPED turn into each other; WIDE puts the game on the lower
+display (since 0.36 at that display's shape: 4:3 on the Duo, where 0.6-0.35 kept it 16:9 with bars) and the map
+with the panel on top; DOMINUS puts the map large on the left
 and the game in its place at the bottom right; WIDE SINGLE SCREEN shows the map in the game's place.
 Press again to go back. SETTINGS shows it ("WIDE, GAME BELOW", "DOMINUS, MAP LEFT", "WIDE SINGLE
 SCREEN, MAP SHOWN"); picking a mode there starts it unswapped.
@@ -166,9 +167,15 @@ The DEV app adds a red line, "DEV GOD MODE / PHASE USED", when either was on.
 
 ## Widescreen
 
-SCREENS: WIDE: **16:9 (342 x 192)**. The DS's 256 in the middle exactly as the game draws it, and 43
-more pixels of the game's own picture each side: the room (drawn by the DS 3D engine), the 2D layers
-and sprites. (The core also does 3:2, 288 x 192, which 0.2-0.5 offered; the app no longer does.)
+SCREENS: WIDE: the DS's 256 in the middle exactly as the game draws it, and more of the game's own picture each
+side: the room (drawn by the DS 3D engine), the 2D layers and sprites. **Since 0.36 the width fits the screen the
+game is on** (the user: "auto select widescreen rendering aspect based on used screen", as Secret of Mana Dual does):
+the widest of **16:9** (342 x 192, 43 px a side), **5:3** (320, 32), **16:10** (308, 26), **3:2** (288, 16) and
+**4:3** (256, none) that fits the game's view, up to 2 DS pixels a side over (`MainActivity.wideFit`). The Duo's top
+display gets 16:9, its lower display (WIDE with R2's swap) 4:3, a 960 x 640 screen (the Konkr) 3:2 in WIDE SINGLE
+SCREEN and 4:3 in WIDE (there the game shares the display with the map, a square). It follows the view as it changes
+(R2, a mode, the window), and SETTINGS says which: "SCREENS: WIDE 16:9". Each width is checked over every room
+(`tests/roomscan`, `SCAN_WIDE`); 0.6-0.35 always used 16:9.
 
 **At a room's start and end the picture stops at the room's edge**, as a wide game's camera would: the
 view is drawn from where a wide camera would stand, every room layer moved by its own scroll speed so
@@ -181,13 +188,14 @@ side: SETTINGS > BORDERS, GILDED FRAME, STONE or ROOM MIRRORED. How it works and
 
 CONTINUE (back where you left off; the app saves there when it goes to the background), START GAME,
 SAVE STATES (four slots, a picture each, SAVE and LOAD, press again to confirm), CHANGE ROM, SETTINGS
-(SCREENS ORIGINAL / SWAPPED / WIDE, BORDERS GILDED FRAME / STONE / ROOM MIRRORED in WIDE, SMOOTH
+(SCREENS ORIGINAL / SWAPPED / WIDE / DOMINUS / WIDE SINGLE SCREEN, the WIDE ones with their shape since 0.36, BORDERS GILDED FRAME / STONE / ROOM MIRRORED in WIDE, SMOOTH
 PICTURE, TAB SIZE NORMAL / LARGE / LARGER (0.26), HIGHLIGHT LAST KILL and HELD DROPS IN GREEN ON / OFF (0.34),
 REWIND ON / OFF (0.24), RETROACHIEVEMENTS (0.28: ON / OFF,
 LOG IN / LOG OUT), CONTROLLER BUTTONS), EXIT. In play the pause menu has RESUME, LINK PANEL, SAVE
 STATES, SETTINGS, QUIT TO TITLE. The launcher's last line says which release is in (ROM: USA or ROM: EUROPE, 0.27).
 With a RetroAchievements set loaded (0.29), ACHIEVEMENTS follows SAVE STATES in the launcher and the pause menu, and
-sits in SETTINGS > RETROACHIEVEMENTS.
+sits in SETTINGS > RETROACHIEVEMENTS. SAVE FILE (0.37, the launcher only, above CHANGE ROM): IMPORT SAVE FILE, EXPORT
+SAVE FILE, PUT BACK THE SAVE CHANGED <date>, BACK.
 
 ## Build
 
@@ -247,8 +255,62 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
 - `tests/lastkill/` (0.34): DROPS' last kill and held drops (skill drops since 0.35). `mkdumps.sh` takes RAM around
   real kills in the driver (about a minute), `killtest.py` feeds it to the page in headless Chromium (a few seconds).
   `README.md` there.
+- Other widths (0.36): `SCAN_WIDE=16 python3 tests/roomscan/scan.py ...` scans every room at that width, and
+  `tests/roomscan/width*.py` compare it with a 16:9 scan (`tests/roomscan/README.md`); `WIDE_E=16` runs the room-end
+  scripts, `drop7.py` and `px17.py` at it. Any width added to `WIDE_FITS` is scanned first.
+- `tests/savefile/savefile.sh` (0.37): `SaveFile.java` on the plain JVM (`SaveFileTest.java`): the formats taken
+  (raw, padded, repeated, `.dsv`, short `.dsv`, Action Replay `.duc`) and refused, `dsv()` byte for byte the core's
+  own `rom.dsv`, the slots with a game against SELECT DATA for five saves, and the store (nothing lost through imports
+  and put-backs, export following the game's writes). 102 checks and 5 saves. A second. Run in place.
+- `tests/savefile/boot.sh` (0.37): imported saves in the driver against the core's own file: SELECT DATA, file 1
+  loaded (the game's memory), saving at the statue into the imported file, booted again, EXPORT. `DUO_SAV=` adds a
+  real `.sav` from another emulator (kept outside the tree). About 4 minutes. Pictures in `~/por-work/savefile`.
 
 ## Changes
+
+### 0.37 (2026-12-09)
+**SAVE FILE: import and export the game's save** (the user: "Where do i add my save game file", then "Yes, build
+0.37"). Through 0.36 the save lived only in the app's private storage (`files/User/backup/rom.dsv`).
+- The launcher's SAVE FILE page (above CHANGE ROM; not in the pause menu: the core reads the save as a game starts
+  and writes into it while it runs). IMPORT SAVE FILE opens Android's file picker; `SaveFile.read` takes a raw `.sav`
+  (also padded or repeated to 128-512 KiB, as some emulators and flash carts write it), DeSmuME's `.dsv` and Action
+  Replay's `.duc`, and refuses anything else: empty, NO$GBA, too small, bigger with something else after it, blank,
+  not starting as every Portrait of Ruin save does, or with no games in it. It goes in as the core's own `.dsv`
+  (footer byte for byte), written beside and renamed over.
+- Nothing is lost: the save it replaces moves to `User/backup/replaced/rom-<time>.dsv`. PUT BACK THE SAVE CHANGED
+  <date> (asks first) swaps the last one back in, keeping the one in use, so pressing it again swaps back.
+- EXPORT SAVE FILE writes the save in use as a raw 64 KiB `.sav`, offered under the ROM's No-Intro name.
+- The page says when the save in use changed and which of SELECT DATA's six slots hold a game (bytes 8-13 of the
+  save, `SaveFile.games`); the import's and PUT BACK's messages say the same.
+- Save states hold the battery save (Ds.config bit 25): a state made before the save changed would bring the old one
+  back into the game, and the game's next save would write it out. CONTINUE and a LOAD of such a state ask first
+  (pref `saveChangedAt` against the state file's time); START GAME plays the new save.
+- App only (`SaveFile.java`, `MainActivity`, the menu). The library is 0.35's.
+
+**Tested on the PC:** `tests/savefile/savefile.sh` (102 checks; the five slot sets match SELECT DATA),
+`tests/savefile/boot.sh` (the 1000% save as raw, `.duc` and padded: the same file as the core's, SELECT DATA and
+file 1 loaded identically, a statue save written into the imported file and loading back with its new time, EXPORT
+of it; the `.sav` beside the user's ROM on the Duo: no games in it, refused), `menutest.py` (the page, the questions,
+the layout at five sizes). Not yet on a device: the file picker, writing to the picked place, the messages there.
+
+### 0.36 (2026-12-09)
+**WIDE fits the screen's shape** (the user: "Can we adapt the Wide screen rendering to suppor 3:2 as well, without
+issues? Kinda of like how Secret of Mana will auto select widescreen rednering aspect based on used screen when
+toggled").
+- WIDE and WIDE SINGLE SCREEN widen the game to the shape of the view it's drawn in: the widest of 16:9, 5:3, 16:10,
+  3:2 and 4:3 that fits (`MainActivity.wideFit`, `WIDE_FITS`). 0.6-0.35 always drew 16:9.
+- The Duo's top display: 16:9 as before. WIDE with R2's swap (the game on the 4:3 lower display): 4:3, filling it,
+  where 0.35 drew 16:9 with bars. A 960 x 640 screen (the Konkr): WIDE SINGLE SCREEN 3:2 (288 x 192, filling it);
+  WIDE 4:3 (the game's pane there is square).
+- It follows the view as it changes (R2, a mode, the window) and SETTINGS says which: "SCREENS: WIDE 16:9".
+- App only: the core took any width all along. The library is 0.35's.
+
+**Tested on the PC:** every room at 3:2, 16:10, 5:3 and 16:9 (`tests/roomscan`, `SCAN_WIDE`, 3,709 shots each):
+the middle the game's own screen, the stop exact at every room end, the HUD in place; where the view hasn't
+stopped each narrower picture is the 16:9 picture's middle, but for the 3D side pass's rounding at the clipped
+edge. The room ends of 69 rooms at 3:2 column by column against the game's screens: nothing black where the game
+isn't. Room edges on and off, the pause pages, the Change Cube, City of Haze's sky and Dark Academy's end at 3:2
+as at 16:9. `menutest.py` (the SCREENS label). `docs/roomscan.md` "0.36". Not yet on a device.
 
 ### 0.35 (2026-12-06)
 **HELD DROPS IN GREEN marks skill drops you have** (the user: "Fix the gap", found filming the 0.34 GIFs: City of
@@ -266,7 +328,7 @@ Haze's Skeleton listed Summon Skeleton in white on a file that has the spell).
 **Tested on the PC:** `tests/lastkill/killtest.py`, with a new section: a sub-weapon drop (the Axe) and a spell drop
 (Summon Skeleton) green when owned, white once the skill is taken away, every other mark unchanged; Forest of Doom's
 four skill drops (Boomerang, Summon Frog, Stone Circle, Nightmare) now green, so all 21 of its drops are on the 1000%
-file. Everything else as in 0.34. Not on a device.
+file. Everything else as in 0.34. Installed on the Duo (Dec 6), not yet tried there. Published on GitHub as v0.35.
 
 ### 0.34 (2026-12-06)
 **DROPS follows your kills and shows what you hold** (the user: "an option toggles on that will auto highlight the

@@ -220,6 +220,43 @@ where the game's screen isn't is a fault (`endcol.py`).
     held after a pan: clean.
   - the rest are dark places (the per-column checks above).
 
+## 0.36: every width the app can pick (3:2, 16:10, 5:3)
+
+The user (Dec 9): "Can we adapt the Wide screen rendering to suppor 3:2 as well, without issues? Kinda of like how
+Secret of Mana will auto select widescreen rednering aspect based on used screen when toggled". Since 0.36 WIDE
+picks the widest of 43 (16:9), 32 (5:3), 26 (16:10), 16 (3:2) and 0 (4:3) px a side that fits the game's view
+(`MainActivity.wideFit`); 0.6-0.35 always used 43, so every fix since 0.6 had been checked at 43 only. The code
+reads the width generically; the scan proves it. Same DEV driver (0.35's library), same script but for `wide`
+(`SCAN_WIDE`), tags `w16`, `w26`, `w32` and `w43` in `~/por-work/scan`, about 5 minutes each.
+
+- **Middle, stop, HUD**: no `middle` or `stop` flag at any width (the picture stops exactly at ±16, ±26, ±32,
+  ±43 at every room end reached), the HUD in place in all 3,709 shots of each.
+- **The same picture, narrower** (`tests/roomscan/widthcrop.py`, then `widthnear.py`): the game runs the same
+  at any width (the game's screens identical between runs), so where the view hasn't stopped (shift 0 in both
+  runs, 1,002 shots in play) a narrower picture must be the 16:9 picture's middle 256 + 2e columns. At 3:2 825
+  are identical; the other 177 differ only in their side columns, never the middle, and 82% of those pixels equal
+  the 16:9 picture one pixel away. The rest are in the same 3D objects (Forest of Doom's trees, Dark Academy's
+  walls, City of Haze's houses, a boss's body, the sky): the 3D side pass clips polygons at the picture's edge,
+  which moves with the width, so the rasterizer rounds them a little differently. Looked at side by side
+  (`..\Renders\wide-0.36\cmp`): the same picture to the eye. 16:10: 815 identical, 187 rounding (80.5%); 5:3:
+  807 and 195 (80.9%).
+- **The scan's rough flags** compare a side with the middle's columns beside it, as many as the side is wide:
+  16 at 3:2, so a dark doorway or a repeating wall trips them more often. At 3:2, new against 16:9: `seam` 329,
+  `black` 85, `wrap` 39 (`widthflags.py`). Every new `black`, `wrap` and `truth` flag on a shift-0 shot is on a
+  picture identical to the 16:9 middle (one has rounding only; `widthflag0.py`): the room's own look through a
+  narrower window. Seams (`widthnew.py`): 272 of 329 have
+  the same jump at the same rows in the game's own screen (tile edges: the scan's cameras sit on whole tiles and
+  16 is two tiles, 43 isn't). `truth` (each side against the room's other screens): 215 shots at 16:9, 130 at 3:2.
+- **Room ends** (`tests/roomend/endall.py` with `WIDE_E=16`; 0.20's 37 rooms of Forest of Doom and Dark Academy
+  plus the 32 rooms with a new flag at a room's end at 3:2, every row, both ends): 222 ends, 180 read column by
+  column, **none with a column black where the game's screen isn't**. The other 42 are holds that stopped short
+  of the camera asked for (two-row rooms' floors). Output `~/por-work/roomend/endall36_w16.txt`, `*_w16` folders.
+- **Regressions at 3:2 and 16:9** (`tests/edges`, `tests/parallax/px17.py`, `tests/roomend/endref.sh`, all with
+  `WIDE_E`): edges on and off 88 of 88 game screens identical at both; the pause pages as at 16:9; the Change
+  Cube 21 of 21 in place at both; City of Haze room 1's end with K learnt (64.38) and no black side; Dark Academy
+  8:0:3's right end: no black column at any step, the walls and pillars 256 of 256 columns, nothing black where
+  the game isn't. The borders drawn at 3:2 (`..\Renders\wide-0.36\borders-3x2-vs-16x9.png`).
+
 ## Other checks
 
 - **Middle and stop**: no shot in either run. The middle is the game's own screen at shift 0, and the

@@ -146,11 +146,14 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
       var a = [];
       if (info.started) { a.push(['RESUME', function(){ H.resume(); }]); if (!info.dominus) a.push(['LINK PANEL', function(){ H.panel(); }]); }
       else {
-        if (info.canContinue) a.push(['CONTINUE', function(){ H.start(true); }]);
+        // 0.37: CONTINUE made before SAVE FILE changed the save holds the old one (states keep the battery save)
+        if (info.canContinue) a.push(['CONTINUE', function(){ H.start(true); }, false, info.continueOld ? OLD_CONTINUE : '']);
         a.push(['START GAME', function(){ H.start(false); }, !info.rom]);
       }
       a.push(['SAVE STATES', function(){ page = 'states'; slotSel = 0; slotBtn = info.started ? 0 : 1; render(); }]);
       if (raSet()) a.push(['ACHIEVEMENTS', openAch]);   // 0.29: while a set is loaded
+      // 0.37: the game's own save, beside CHANGE ROM (the launcher's other file picker)
+      if (!info.started && H.importSave) a.push(['SAVE FILE', function(){ page = 'save'; sel = 0; msg = ''; render(); }]);
       if (!info.started) a.push([info.rom ? 'CHANGE ROM' : 'PICK ROM', function(){ H.pickRom(); }]);
       a.push(['SETTINGS', function(){ page = 'settings'; sel = 0; render(); }]);
       if (info.started) a.push(['QUIT TO TITLE', function(){ H.quit(); }]);
@@ -165,6 +168,9 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
       // that shows here; picking a mode here clears it. BORDERS only matter in the two WIDE modes.
       var mode = info.screenMode === undefined ? 2 : info.screenMode;
       var name = ['ORIGINAL', 'SWAPPED', 'WIDE', 'DOMINUS', 'WIDE SINGLE SCREEN'][mode];
+      // 0.36: the WIDE modes fit the picture to the screen the game is on (16:9 on the Duo's top display, 3:2 on a
+      // 960 x 640 one, 4:3 on the Duo's lower display); the row says which
+      if ((mode === 2 || mode === 4) && info.wideShape) name += ' ' + info.wideShape;
       if (info.swap) name += mode === 2 ? ', GAME BELOW' : mode === 3 ? ', MAP LEFT' : ', MAP SHOWN';
       var s = [['SCREENS: ' + name, function(){ H.setInt('screenMode', (mode + 1) % 5); I(); render(); }]];
       if (mode === 2 || mode === 4) s.push(['BORDERS: ' + ['GILDED FRAME', 'STONE', 'ROOM MIRRORED'][info.borderMode || 0], function(){ H.setInt('borderMode', ((info.borderMode || 0) + 1) % 3); I(); render(); }]);
@@ -195,7 +201,40 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
       a.push(['BACK', leaveRa]);
       return a;
     }
+    if (page === 'save') {
+      // SAVE FILE (0.37; the user: "Where do i add my save game file"): the game's own save (the battery save, the
+      // game's three files), not the app's save states. IMPORT opens Android's file picker; the app checks the file
+      // and keeps the save it replaces. EXPORT writes the save in use as a raw .sav. PUT BACK swaps in the last one
+      // replaced (again: swaps back). Launcher only: never while a game runs.
+      var sf = info.saveFile || {};
+      var s = [['IMPORT SAVE FILE', function(){ msg = ''; H.importSave(); }],
+               ['EXPORT SAVE FILE', function(){ msg = ''; H.exportSave(); }, !sf.has]];
+      if (sf.back) s.push(['PUT BACK THE SAVE CHANGED ' + esc(sf.back), function(){ msg = ''; H.putBackSave(); }, false,
+        'PRESS AGAIN TO PUT BACK THE SAVE CHANGED ' + esc(sf.back) + (sf.backGames ? ' (' + esc(sf.backGames) + ')' : '') +
+        ' · THE ONE IN USE IS KEPT']);
+      s.push(['BACK', leaveSave]);
+      return s;
+    }
     return [];
+  }
+  var OLD_CONTINUE = 'CONTINUE WAS MADE BEFORE THE SAVE FILE CHANGED: IT BRINGS THE OLD SAVE BACK INTO THE GAME. ' +
+    'PRESS AGAIN TO CONTINUE ANYWAY, OR CHOOSE START GAME';
+  /** A row that asks first (its 4th item: what it says): the first press shows that, a second within 5 s acts. */
+  var warned = null, warnTimer = 0;
+  function unwarn(){ if (warned !== null) { warned = null; msg = ''; } clearTimeout(warnTimer); }
+  /** SAVE FILE's lines under its rows: the save in use, what IMPORT takes. */
+  function saveLines(){
+    var sf = info.saveFile || {};
+    return [sf.has ? 'IN USE: CHANGED ' + esc(sf.date) + (sf.games ? ' · ' + esc(sf.games) : '')
+                   : 'NO SAVE FILE YET: START GAME MAKES ONE, OR IMPORT ONE',
+      'IMPORT TAKES A .SAV, .DSV OR .DUC OF THE USA OR EUROPE GAME · THE SAVE IT REPLACES IS KEPT'];
+  }
+  /** Back to the main menu, on its SAVE FILE row. */
+  function leaveSave(){
+    unwarn(); msg = ''; page = 'main';
+    var a = items(); sel = 0;
+    for (var i = 0; i < a.length; i++) if (a[i][0] === 'SAVE FILE') sel = i;
+    render();
   }
   // ACHIEVEMENTS (0.29; the user: "We need a way to check the whole list of achivements on device as well"): the
   // loaded set's every achievement (Host.raList, Ra.achievementsJson), grouped as rc_client groups it for a player.
@@ -340,7 +379,10 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
           '<div class="d">SLOT ' + s.n + ' · ' + s.date + '</div><div class="b">' +
           btn('SAVE', i, 0, !info.started) + btn('LOAD', i, 1, !s.used) + '</div></div>';
       });
-      html += '</div><div id="msg">' + (arm ? 'PRESS AGAIN TO ' + (arm.b ? 'LOAD' : 'SAVE OVER') + ' SLOT ' + (arm.i + 1) : 'B: BACK') + '</div>';
+      // 0.37: a state made before SAVE FILE changed the save brings the old one back; LOAD's SURE? says so
+      var armOld = arm && arm.b && (info.slots || [])[arm.i] && info.slots[arm.i].old;
+      html += '</div><div id="msg">' + (arm ? 'PRESS AGAIN TO ' + (arm.b ? 'LOAD' : 'SAVE OVER') + ' SLOT ' + (arm.i + 1) +
+        (armOld ? ' · IT WAS MADE BEFORE THE SAVE FILE CHANGED AND BRINGS THE OLD SAVE BACK INTO THE GAME' : '') : 'B: BACK') + '</div>';
     } else if (page === 'buttons') {
       var n = binds.length, cst = comboStart(), half = Math.ceil(cst / 2);
       var row = function(b, i){
@@ -365,6 +407,7 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
       html += '<div class="list' + (a.length > 8 ? ' dense' : '') + '">' + a.map(function(it, i){ return '<div class="it' + (i === sel ? ' sel' : '') + (it[2] ? ' off' : '') + '" data-i="' + i + '">' + it[0] + '</div>'; }).join('') + '</div>';
       // 0.27: USA or Europe; the launcher says which is in
       if (page === 'ra') html += '<div id="msg">' + (msg ? esc(msg) + '<br>' : '') + raLines().join('<br>') + '</div>';
+      else if (page === 'save') html += '<div id="msg">' + (msg ? esc(msg) + '<br>' : '') + saveLines().join('<br>') + '</div>';
       else html += '<div id="msg">' + (msg || (!info.rom ? 'PICK YOUR OWN PORTRAIT OF RUIN (USA OR EUROPE) .NDS FILE'
         : !info.started && info.romRegion ? 'ROM: ' + esc(info.romRegion) : '')) + '</div>';
     }
@@ -400,7 +443,14 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
     if (page === 'buttons') { buttonsAct(); return; }
     if (page === 'ach') { leaveAch(); return; }   // its BACK, tapped
     var a = items(), it = a[sel];
-    if (it && !it[2]) it[1]();
+    if (!it || it[2]) return;
+    if (it[3] && warned !== it[0]) {   // 0.37: a row that asks first
+      warned = it[0]; msg = it[3]; clearTimeout(warnTimer);
+      warnTimer = setTimeout(function(){ if (warned !== null) { warned = null; msg = ''; render(); } }, 5000);
+      render(); return;
+    }
+    unwarn();
+    it[1]();
   }
   window.pad = function(k){
     if (page === 'states') {
@@ -417,15 +467,16 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
     if (page === 'buttons') { buttonsPad(k); return; }
     if (page === 'ach') { achPad(k); return; }
     var a = items();
+    if (k !== 'ok') unwarn();
     if (k === 'up') sel = (sel + a.length - 1) % a.length;
     else if (k === 'down') sel = (sel + 1) % a.length;
     else if (k === 'ok') { act(); return; }
-    else if (k === 'back') { if (page === 'ra') { leaveRa(); return; } if (page !== 'main') { page = 'main'; sel = 0; } else if (info.started) { H.resume(); return; } }
+    else if (k === 'back') { if (page === 'ra') { leaveRa(); return; } if (page === 'save') { leaveSave(); return; } if (page !== 'main') { page = 'main'; sel = 0; } else if (info.started) { H.resume(); return; } }
     render();
   };
   window.say = function(m){ msg = m; render(); };
   window.refresh = function(){ if (page === 'ach') loadAch(); render(); };   // 0.29: the list read again
-  window.show = function(){ stopWaiting(); page = 'main'; sel = 0; msg = ''; arm = null; render(); if (window.sceneWake) sceneWake(); };
+  window.show = function(){ stopWaiting(); unwarn(); page = 'main'; sel = 0; msg = ''; arm = null; render(); if (window.sceneWake) sceneWake(); };
   window.sleep = function(){ if (window.sceneSleep) sceneSleep(); };   // the app hides the menu (play)
   render();
 })();

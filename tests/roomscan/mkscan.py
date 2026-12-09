@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """mkscan.py ROOMS.json OUTDIR SCRIPT KEYS...: a driver script that visits the given rooms in WIDE
-(wide 43, edges 1, gilded border) with GOD and PHASE on, and pans each one.
+(wide 43, edges 1, gilded border; SCAN_WIDE=16 for 3:2, 0.36) with GOD and PHASE on, and pans each one.
 
 KEYS are "area:sector:room". For each room: `load 1` (the 1000% save at a Master's Keep save
 statue), `warp` to the room's middle (the game's TeleportPlayer + TriggerRoomTransition), `settle`,
@@ -12,6 +12,7 @@ later; the driver's screen snapshot lags by one). Rooms one screen wide get one 
 
 Echo lines the checker reads: `ROOM a s r meta w h`, `SHOT a s r k x y`."""
 import json
+import os
 import sys
 
 rooms = {(r['area'], r['sector'], r['room']): r for r in json.load(open(sys.argv[1]))}
@@ -20,7 +21,8 @@ keys = [tuple(int(v) for v in k.split(':')) for k in sys.argv[4:]]
 STEP, RUN_STEP, RUN_ROW, RUN_END = 128, 16, 44, 26
 WARP_AT_START = {(3, 0, 8), (3, 0, 10), (4, 0, 10)}
 
-L = ['wide 43', 'edges 1', 'border 3', 'load 1', 'run 4', 'god 1', 'phase 1', 'run 2']
+# SCAN_WIDE (0.36): the width each side, 43 (16:9) unless set; 16 is 3:2, as a 960 x 640 screen gets
+L = ['wide %d' % int(os.environ.get('SCAN_WIDE', '43')), 'edges 1', 'border 3', 'load 1', 'run 4', 'god 1', 'phase 1', 'run 2']
 for key in keys:
     r = rooms[key]
     a, s, n = key

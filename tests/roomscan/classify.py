@@ -19,7 +19,7 @@ from collections import Counter
 work = sys.argv[1]
 show_all = '--all' in sys.argv
 only_truth = '--truth' in sys.argv
-E = 43
+E = int(os.environ.get('SCAN_WIDE', '43'))   # the scan's width each side (0.36: SCAN_WIDE=16 for 3:2)
 lay = {}
 for f in glob.glob(os.path.join(work, 'logs', '*.log')):
     for ln in open(f, errors='replace'):

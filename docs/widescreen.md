@@ -2,6 +2,34 @@
 
 Measured on the desktop driver (2026-11-30). Pictures: `..\Renders\dev\wide*.png` (game art, local only).
 
+## 0.36: the width fits the screen
+
+The user (Dec 9): "Can we adapt the Wide screen rendering to suppor 3:2 as well, without issues? Kinda of like how
+Secret of Mana will auto select widescreen rednering aspect based on used screen when toggled". Secret of Mana Dual
+0.39 picks its width from the shape of the view the game is drawn in (`wideFit`, `wideFitNow`, `applyWide`,
+`gameSized`, `wideShape` in its `MainActivity`); 0.36 does the same here.
+
+- **App only.** The core always took any `extra` to 64 and every part of the wide code reads it
+  (`extra_now` per frame; the game patch from `2*extra`; the side passes, borders, room ends, sprites and
+  backdrops by it); the app's frame loop and touch take the width from each frame (`info[0]`). Width changes
+  mid-game were proven safe in 0.3. Library unchanged from 0.35.
+- `MainActivity.wideFit(w, h)`: the DS pixels a side that would fill a w x h view, `(192 w / h - 256) / 2`, then
+  the widest of `WIDE_FITS` = 43 (16:9), 32 (5:3), 26 (16:10), 16 (3:2), 0 (4:3) no more than 2 over it (a
+  screen a hair short of a shape keeps it, with a thin bar above and below). Only scanned widths are used.
+- `wideFitNow()`: the `game` view's size once laid out, before that the display's (landscape).
+  `applyWide()` (from `applySettings`, where 0.6-0.35 called `Native.wide(43 or 0, 1)`) and `gameSized()`, from an
+  `OnLayoutChangeListener` on the game view: when the fit changes (R2 moves the game to the other display, a mode
+  change, a window change), `Native.wide` again and the menu's `refresh()` if it's open.
+- What it picks: the Duo's top display 1920 x 1080 43; its lower display 1280 x 960 (WIDE with R2's swap) 0, where
+  0.6-0.35 drew 16:9 with bars; the Konkr's 960 x 640: WIDE SINGLE SCREEN 16 (288 x 192), WIDE 0 (the game's
+  pane there is 640 x 640: one display, the game beside the map).
+- SETTINGS: `Host.info().wideShape` ("16:9", "5:3", "16:10", "3:2" or "4:3", `wideShape()`, the nearest to
+  (256 + 2e) / 192) in WIDE and WIDE SINGLE SCREEN; the row reads "SCREENS: WIDE 3:2" (and ", GAME BELOW" after).
+- **Checked (Dec 9):** every room at 16, 26, 32 and 43 and the wide regressions at 16 and 43
+  (`docs/roomscan.md` "0.36"); `menutest.py` (the label at five shapes, the five modes, with and without the
+  swap, `refresh()`, the page at five window sizes); `wideFit` from the source on the PC's JVM at 30 sizes.
+  Not on a device yet.
+
 ## 0.20: Dark Academy's walls, and far layers, at a room's end
 
 The user saw it in the 0.19 showcase reel's clip 12: "the background runs out and its black background". At
@@ -170,7 +198,7 @@ border fades with the game's master brightness. Three looks, SETTINGS > BORDERS,
   differing only in the cube's box (its old place and its new). `offcheck.sh` as before: 88 of 88 game
   screens identical, 12 of 12 wide shots at shift 0, 13.52 s against 13.30 s off.
 
-## Where it stood in 0.3: 3:2 by default, 16:9 as a setting
+## Where it stood in 0.3: 3:2 by default, 16:9 as a setting (0.6-0.35: 16:9 only; 0.36: fitted)
 
 The play screen (DS lower screen) at 288 x 192 (3:2, 16 px a side) or 342 x 192 (16:9, 43 px a side):
 the DS's 256 in the middle exactly as the game draws it, the rest from the game's own picture. The user
