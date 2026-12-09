@@ -40,7 +40,9 @@ def one(t):
     with lock:
         slot = free.pop()
     try:
-        name = '%d_%d_%d%s%s%s' % (a, s, r, side, '_row%d' % row if h > 1 else '', '_pre' if pre else '')
+        E = int(os.environ.get('WIDE_E', '43'))   # 0.36: WIDE_E=16 for 3:2, its own folders
+        name = '%d_%d_%d%s%s%s%s' % (a, s, r, side, '_row%d' % row if h > 1 else '', '_pre' if pre else '',
+                                     '' if E == 43 else '_w%d' % E)
         out = os.path.join(HOME, 'por-work/roomend', name)
         env = dict(os.environ, ROOT=roots[slot])
         if pre:

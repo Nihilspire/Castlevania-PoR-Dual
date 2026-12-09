@@ -53,25 +53,71 @@ import java.util.Locale;
 /** Portrait of Ruin Dual: the game (the DS lower screen, where it's played) on this display, the DS upper screen
  *  (map and status) with the Link page sliding over it on the second display. */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.35";
-    static final int PICK_ROM = 7;
+    static final String VERSION = "0.37";
+    static final int PICK_ROM = 7, PICK_SAVE = 8, MAKE_SAVE = 9;   // 0.37: SAVE FILE's IMPORT and EXPORT
     static final int SLOT_AUTO = 8, SLOT_QUICK = 7;   // core state slots; the player's are 1-4
     /** SCREENS (0.6, the user's three): ORIGINAL as on the DS (the map on the top display, the game on the
-     *  lower one, 4:3), SWAPPED (the game on top, 4:3), WIDE (the game on top at 16:9, docs/widescreen.md).
+     *  lower one, 4:3), SWAPPED (the game on top, 4:3), WIDE (the game on top at 16:9, docs/widescreen.md; since
+     *  0.36 at its display's shape, wideFit: 16:9 on the Duo, 3:2 on a 960 x 640 screen).
      *  Portrait of Ruin is played on the DS's lower screen.
      *  DOMINUS (0.9 as SINGLE SCREEN, named for the Dominus Collection's layout the user asked for):
      *  everything on the main display, the game on the left at 4:3, the Link panel always open at the top
      *  right (L2 does nothing), the DS's other screen (map and status) below it; a second display stays black.
      *  R2 swaps the DS screens (0.10, the user's): ORIGINAL and SWAPPED into each other; in WIDE and DOMINUS
-     *  the `swap` pref (WIDE: the game at 16:9 on the lower display, the map on top; DOMINUS: the map large
+     *  the `swap` pref (WIDE: the game on the lower display, at its shape since 0.36, the map on top; DOMINUS: the map large
      *  on the left, the game in its place). Picking a mode in SETTINGS clears `swap`.
-     *  WIDE SINGLE SCREEN (0.11, the user's): one display, the game at 16:9 filling it; L2 or the pull tab
+     *  WIDE SINGLE SCREEN (0.11, the user's): one display, the game widened to fill it (wideFit); L2 or the pull tab
      *  slides in the Link panel alone, DOMINUS's column wide and the display's height (0.12, the user's: 0.11
      *  had the map under it); R2 swaps the game for the map, filling the display (0.12, the user's: "the
      *  second screen is covered there by R2").
      *  In DOMINUS and the drawer the panel draws at 3x (Native.minScale), the size of the lower display's. */
     static final int SCREEN_ORIGINAL = 0, SCREEN_SWAPPED = 1, SCREEN_WIDE = 2, SCREEN_DOMINUS = 3, SCREEN_WIDE_SINGLE = 4;
-    static final int WIDE_EXTRA = 43;   // 16:9: 342 x 192 (the core also takes 16 for 3:2)
+    /** WIDE's width (0.36; the user: "adapt the Wide screen rendering to suppor 3:2 as well ... auto select widescreen
+     *  rendering aspect based on used screen", as Secret of Mana Dual 0.39 does): the DS pixels each side (the core's
+     *  `extra`) that give the picture the shape of the view it's drawn in, at most 43 (16:9, 342 x 192, which 0.6-0.35
+     *  always used) and 0 on a view 4:3 or narrower. The Duo's top display gives 43; its lower one (1280 x 960, WIDE with
+     *  R2's swap) 0; the Konkr's 960 x 640 16 (288 x 192, 3:2, 0.2-0.5's default). The core takes any width to 64,
+     *  but only the widths in WIDE_FITS are used, each checked over every room (tests/roomscan, SCAN_WIDE): the widest
+     *  that fits the view, so a shape between two gets the narrower with thin bars, never a width not checked. A fit
+     *  may be up to 2 DS pixels a side wider than the view (thin bars above and below instead): a screen a hair
+     *  short of 16:9 or 3:2 (1919 x 1080, 1490 x 1000) keeps that shape rather than dropping to the next. */
+    static final int WIDE_MAX = 43;
+    static final int[] WIDE_FITS = { 43, 32, 26, 16, 0 };   // 16:9, 5:3, 16:10, 3:2, 4:3
+    static int wideFit(float w, float h) {
+        if (w <= 0 || h <= 0) return WIDE_MAX;
+        float e = (192f * w / h - 256f) / 2f;   // the DS pixels a side that would fill the view exactly
+        for (int f : WIDE_FITS) if (f <= e + 2f) return f;
+        return 0;
+    }
+    /** The fit for the game's view as laid out, or before that the display's own shape (landscape). */
+    int wideFitNow() {
+        if (game != null && game.getWidth() > 0 && game.getHeight() > 0) return wideFit(game.getWidth(), game.getHeight());
+        android.graphics.Point p = new android.graphics.Point();
+        getWindowManager().getDefaultDisplay().getRealSize(p);
+        return wideFit(Math.max(p.x, p.y), Math.min(p.x, p.y));
+    }
+    /** The width WIDE gives the game now: the fit in WIDE and WIDE SINGLE SCREEN, 0 (4:3) in the others. */
+    int wideWanted() { return wideRender() ? wideFitNow() : 0; }
+    int wideNow = -1;                   // the width last given to the core
+    void applyWide() {
+        wideNow = wideWanted();
+        Native.wide(wideNow, 1);
+    }
+    /** The game's view changed size: fit WIDE to it again, and the SETTINGS page's SCREENS row with it. */
+    void gameSized() {
+        if (prefs == null || wideWanted() == wideNow) return;
+        applyWide();
+        if (menuOpen) evalMenu("window.refresh&&refresh()");
+    }
+    /** The usual shape nearest a width's picture (256 + 2 * extra by 192), for SETTINGS' SCREENS row. */
+    static String wideShape(int extra) {
+        float r = (256f + 2 * extra) / 192f;
+        String[] n = { "16:9", "16:10", "5:3", "3:2", "4:3" };
+        float[] v = { 16f / 9, 1.6f, 5f / 3, 1.5f, 4f / 3 };
+        int best = 0;
+        for (int i = 1; i < v.length; i++) if (Math.abs(v[i] - r) < Math.abs(v[best] - r)) best = i;
+        return n[best];
+    }
 
     int screenMode() {
         if (prefs.contains("screenMode")) return Math.max(0, Math.min(4, prefs.getInt("screenMode", SCREEN_WIDE)));
@@ -130,6 +176,8 @@ public class MainActivity extends Activity {
     final Handler ui = new Handler(Looper.getMainLooper());
     SharedPreferences prefs;
     File romFile, stateDir;
+    /** The game's battery save, User/backup/rom.dsv as the core names it, and the saves SAVE FILE replaced (0.37). */
+    File saveDir;
 
     /** topPane: the main (top) display, with the menu over it; lowPane: the second (lower) display, or beside
      *  the game on one display. The game, the map and the Link panel go in them by SCREENS (arrangeViews). */
@@ -160,6 +208,7 @@ public class MainActivity extends Activity {
         keys.loadCombos(prefs.getString("comboBinds", ""));   // 0.23; before it, none: the defaults
         romFile = new File(getFilesDir(), "rom.nds");
         stateDir = new File(getFilesDir(), "User/savestates");
+        saveDir = new File(getFilesDir(), "User/backup");
         installSystemFiles();
         // API level > 28 makes the core use ASharedMemory for its memory mirrors (its /dev/ashmem path is for old Android).
         Native.init(getFilesDir().getAbsolutePath(), Math.max(29, Build.VERSION.SDK_INT));
@@ -170,6 +219,12 @@ public class MainActivity extends Activity {
 
         game = new ScreenView(this);
         game.touch = new ScreenView.Touch() { public void touch(boolean d, int x, int y) { touchDown = d; touchX = x; touchY = y; } };
+        // 0.36: WIDE's width follows the shape of the view the game is drawn in (a layout, R2's swap, a display)
+        game.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (r - l != or - ol || b - t != ob - ot) gameSized();
+            }
+        });
         map = new ScreenView(this);
         menu = web("file:///android_asset/menu/index.html", new Host(), "Host");
         link = web("file:///android_asset/link/index.html", new LinkBridge(), "Native");
@@ -579,7 +634,7 @@ public class MainActivity extends Activity {
     }
 
     void applySettings() {
-        Native.wide(wideRender() ? WIDE_EXTRA : 0, 1);   // WIDE and WIDE SINGLE SCREEN 16:9, the rest 4:3
+        applyWide();   // WIDE and WIDE SINGLE SCREEN fitted to the game's view (0.36; 16:9 before), the rest 4:3
         Native.border(BORDER_STYLE[borderMode()]);
         game.smooth = prefs.getBoolean("smooth", false);
         map.smooth = game.smooth;
@@ -925,7 +980,10 @@ public class MainActivity extends Activity {
     /** Copied to a temporary file and checked (size, game code, SHA-1); a wrong file never replaces a good one. */
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req != PICK_ROM || res != RESULT_OK || data == null || data.getData() == null) return;
+        if (res != RESULT_OK || data == null || data.getData() == null) return;
+        if (req == PICK_SAVE) { importSaveFrom(data.getData()); return; }
+        if (req == MAKE_SAVE) { exportSaveTo(data.getData()); return; }
+        if (req != PICK_ROM) return;
         final Uri uri = data.getData();
         evalMenu("window.say&&say('CHECKING THE ROM...')");
         new Thread(new Runnable() { public void run() {
@@ -964,6 +1022,140 @@ public class MainActivity extends Activity {
         } }).start();
     }
 
+    // ------------------------------------------------------------------ SAVE FILE (0.37)
+    // The user: "Where do i add my save game file", then "Yes, build 0.37". The launcher's SAVE FILE page: IMPORT a
+    // .sav / .dsv / .duc from another emulator or a flash cart (SaveFile.read checks it), EXPORT the save in use as a
+    // raw .sav, PUT BACK the last save replaced. Only while no game runs: the core reads rom.dsv as a game starts and
+    // writes into it while it runs (and flushes it before Native.run returns, so `running` false = written).
+    // Save states hold the battery save as it was when they were made (Ds.config's bit 25), so a state made before the
+    // save changed would bring the old one back into the game: `saveChangedAt` marks CONTINUE and LOAD to ask first.
+
+    boolean saveIdle() { return !started && !running; }
+
+    /** False, and the menu says so, while a game runs or is still closing (QUIT TO TITLE: the core flushes the save as
+     *  it stops). */
+    boolean saveIdleOrSay() {
+        if (saveIdle()) return true;
+        sayMenu("THE GAME IS STILL CLOSING: TRY AGAIN IN A MOMENT");
+        return false;
+    }
+
+    void pickSave() {
+        if (!saveIdleOrSay()) return;
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        try { startActivityForResult(i, PICK_SAVE); } catch (Exception ex) {
+            Intent g = new Intent(Intent.ACTION_GET_CONTENT); g.setType("*/*"); g.addCategory(Intent.CATEGORY_OPENABLE);
+            try { startActivityForResult(g, PICK_SAVE); } catch (Exception e2) { sayMenu("THIS DEVICE HAS NO FILE PICKER"); }
+        }
+    }
+
+    /** The name a raw .sav is offered under: the ROM's own No-Intro name, which emulators look for beside the ROM. */
+    String saveName() {
+        return Ds.region(romCode()) == 1 ? "Castlevania - Portrait of Ruin (Europe) (En,Fr,De,Es,It).sav"
+                                         : "Castlevania - Portrait of Ruin (USA).sav";
+    }
+
+    void makeSave() {
+        if (!saveIdleOrSay()) return;
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/octet-stream");
+        i.putExtra(Intent.EXTRA_TITLE, saveName());
+        try { startActivityForResult(i, MAKE_SAVE); } catch (Exception ex) { sayMenu("THIS DEVICE HAS NO FILE PICKER"); }
+    }
+
+    void sayMenu(String m) { evalMenu("window.say&&say(" + JSONObject.quote(m) + ");window.refresh&&refresh()"); }
+
+    /** The picked file is read and checked off the UI thread; it goes in on the UI thread, where a game starts, so
+     *  none can start halfway. */
+    void importSaveFrom(final Uri uri) {
+        sayMenu("CHECKING THE SAVE FILE...");
+        new Thread(new Runnable() { public void run() {
+            SaveFile.Read r;
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                byte[] b = SaveFile.readAll(in, SaveFile.MAX_FILE);
+                r = b == null ? SaveFile.refuse("THAT FILE IS FAR TOO BIG FOR A SAVE") : SaveFile.read(b);
+            } catch (Exception ex) {
+                r = SaveFile.refuse("COULD NOT READ THAT FILE");
+            }
+            final SaveFile.Read got = r;
+            ui.post(new Runnable() { public void run() {
+                String msg;
+                if (got.error != null) msg = got.error + ": NOTHING CHANGED";
+                else if (!saveIdle()) msg = "A GAME IS RUNNING: NOTHING CHANGED";
+                else try {
+                    boolean had = new File(saveDir, SaveFile.CUR).exists();
+                    long now = System.currentTimeMillis();
+                    SaveFile.install(saveDir, got.raw, now);
+                    prefs.edit().putLong("saveChangedAt", now).apply();
+                    msg = "SAVE FILE IMPORTED (" + got.kind + ", " + SaveFile.slotWords(got.games())
+                        + "). CHOOSE START GAME TO PLAY IT" + (had ? " · THE ONE IT REPLACED IS KEPT" : "");
+                } catch (Exception ex) {
+                    msg = "COULD NOT IMPORT IT: NOTHING CHANGED";
+                }
+                sayMenu(msg);
+            } });
+        } }).start();
+    }
+
+    /** The save in use is read on the UI thread (no game running), then written to the picked place off it. */
+    void exportSaveTo(final Uri uri) {
+        byte[] got = null;
+        try { if (saveIdle()) got = SaveFile.export(saveDir); } catch (Exception e) { got = null; }
+        if (got == null) { sayMenu(saveIdle() ? "NO SAVE FILE YET: NOTHING WRITTEN" : "A GAME IS RUNNING: NOTHING WRITTEN"); return; }
+        final byte[] raw = got;
+        new Thread(new Runnable() { public void run() {
+            String msg;
+            try {
+                OutputStream o;
+                try { o = getContentResolver().openOutputStream(uri, "wt"); }
+                catch (Exception e) { o = getContentResolver().openOutputStream(uri, "w"); }
+                if (o == null) throw new Exception("no stream");
+                try { o.write(raw); } finally { o.close(); }
+                msg = "SAVE FILE EXPORTED: A RAW .SAV (64 KB) THAT OTHER EMULATORS TAKE";
+            } catch (Exception ex) {
+                msg = "COULD NOT WRITE THE SAVE FILE THERE";
+            }
+            sayMenu(msg);
+        } }).start();
+    }
+
+    void putBackSave() {
+        if (!saveIdleOrSay()) return;
+        try {
+            long now = System.currentTimeMillis();
+            File last = SaveFile.lastReplaced(saveDir);
+            String when = saveDate(last), games = SaveFile.slotWords(last);
+            SaveFile.putBack(saveDir, now);
+            prefs.edit().putLong("saveChangedAt", now).apply();
+            sayMenu("THE SAVE CHANGED " + when + (games.isEmpty() ? "" : " (" + games + ")") + " IS BACK · THE ONE IT REPLACED IS KEPT");
+        } catch (Exception e) {
+            sayMenu("COULD NOT PUT IT BACK: NOTHING CHANGED");
+        }
+    }
+
+    static String saveDate(File f) {
+        if (f == null) return "";
+        return new SimpleDateFormat("MMM d HH:mm", Locale.US).format(new Date(f.lastModified())).toUpperCase(Locale.US);
+    }
+
+    /** A state made before the save file last changed (SAVE FILE): it holds the old save. */
+    boolean stateOld(File f) { return f.exists() && f.lastModified() < prefs.getLong("saveChangedAt", 0); }
+
+    /** The menu's view of the save (Host.info's "saveFile"): in use, when it last changed and which slots hold a game;
+     *  the same for the last one replaced. */
+    JSONObject saveJson() throws Exception {
+        JSONObject s = new JSONObject();
+        File cur = new File(saveDir, SaveFile.CUR), last = SaveFile.lastReplaced(saveDir);
+        boolean has = cur.isFile() && cur.length() > 0;
+        s.put("has", has);
+        if (has) { s.put("date", saveDate(cur)); s.put("games", SaveFile.slotWords(cur)); }
+        if (last != null) { s.put("back", saveDate(last)); s.put("backGames", SaveFile.slotWords(last)); }
+        return s;
+    }
+
     String romB64(int off, int len) {
         if (!romOk() || off < 0 || len <= 0 || len > (8 << 20)) return "";
         try (RandomAccessFile f = new RandomAccessFile(romFile, "r")) {
@@ -986,6 +1178,7 @@ public class MainActivity extends Activity {
             o.put("n", n);
             o.put("used", f.exists());
             o.put("date", f.exists() ? fmt.format(new Date(f.lastModified())).toUpperCase(Locale.US) : "EMPTY");
+            o.put("old", stateOld(f));   // 0.37: made before SAVE FILE changed the save: LOAD asks first
             a.put(o);
         }
         return a;
@@ -1046,8 +1239,11 @@ public class MainActivity extends Activity {
                 o.put("romRegion", reg >= 0 ? Ds.REGION_NAMES[reg] : "");
                 o.put("started", started);
                 o.put("canContinue", new File(stateDir, "rom_" + SLOT_AUTO + ".dss").exists() && romOk());
+                o.put("continueOld", stateOld(new File(stateDir, "rom_" + SLOT_AUTO + ".dss")));   // 0.37
+                o.put("saveFile", saveJson());   // 0.37: SAVE FILE
                 o.put("slots", slotsJson());
                 o.put("screenMode", screenMode());
+                if (wideRender()) o.put("wideShape", wideShape(wideFitNow()));   // 0.36: SCREENS: WIDE 16:9 / 3:2 / ...
                 o.put("borderMode", borderMode());
                 o.put("smooth", prefs.getBoolean("smooth", false));
                 o.put("rewind", rewindOn());
@@ -1063,6 +1259,10 @@ public class MainActivity extends Activity {
             } catch (Exception e) { return "{}"; }
         }
         @JavascriptInterface public void pickRom() { ui.post(new Runnable() { public void run() { MainActivity.this.pickRom(); } }); }
+        /** SAVE FILE (0.37): IMPORT (a file picker), EXPORT (a place to write it), PUT BACK the last one replaced. */
+        @JavascriptInterface public void importSave() { ui.post(new Runnable() { public void run() { pickSave(); } }); }
+        @JavascriptInterface public void exportSave() { ui.post(new Runnable() { public void run() { makeSave(); } }); }
+        @JavascriptInterface public void putBackSave() { ui.post(new Runnable() { public void run() { MainActivity.this.putBackSave(); } }); }
         @JavascriptInterface public void start(final boolean cont) { ui.post(new Runnable() { public void run() { startGame(cont ? SLOT_AUTO : -1); } }); }
         @JavascriptInterface public void resume() { ui.post(new Runnable() { public void run() { if (started) closeMenu(); } }); }
         @JavascriptInterface public void save(final int n) { if (running) Native.stateSave(n); }

@@ -32,7 +32,9 @@ def runs(xs):
     return ' '.join('%d-%d' % tuple(r) for r in out) or '-'
 
 args = sys.argv[1:]
-wide, games = 'end43', ['ref', 'end43']
+E = int(os.environ.get('WIDE_E', '43'))   # 0.36: the width each side (16 for 3:2); the full-shift picture is end<E>
+FULL = 'end%d' % E
+wide, games = FULL, ['ref', FULL]
 if '--wide' in args:      # any wide picture, e.g. spotcol.sh's: --wide mid --games mid,left,right
     i = args.index('--wide'); wide = args[i + 1]; del args[i:i + 2]
 if '--games' in args:
@@ -53,16 +55,16 @@ for line in open(os.path.join(d, 'log'), errors='replace'):
     if m and last:
         cam[m.group(1)] = last; shots[m.group(1)] = int(m.group(2))
 shift = shots.get(wide)
-if any(g not in cam for g in games + [wide]) or (wide == 'end43' and shift not in (43, -43)):
+if any(g not in cam for g in games + [wide]) or (wide == FULL and shift not in (E, -E)):
     print('%s shift %s: not at a room end (narrow room, or the hold stopped short)' % (wide, shift))
     sys.exit(0)
 W = ppm(os.path.join(d, 'w%s.ppm' % wide))
-wx, wy = cam[wide][0] + shift, cam[wide][1]       # the wide camera: wide column w is room x wx - 43 + w
+wx, wy = cam[wide][0] + shift, cam[wide][1]       # the wide camera: wide column w is room x wx - E + w
 best = {}
 for name in games:
     G = ppm(os.path.join(d, 's%s_bot.ppm' % name))
     gx, gy = cam[name]
-    dx, dy = gx - wx + 43, gy - wy
+    dx, dy = gx - wx + E, gy - wy
     for c in range(256):
         w = c + dx
         if not 0 <= w < W[0]: continue
@@ -78,9 +80,9 @@ wrong = [w for w in sorted(best) if best[w][2] > 0.9 and best[w][1] < 0.5]
 lo, hi = min(best), max(best)
 n90 = sum(1 for v in best.values() if v[0] >= 0.9)
 low = [w for w in sorted(best) if best[w][0] < 0.5]
-if wide == 'end43':
+if wide == FULL:
     what = '%s end' % ('right' if shift < 0 else 'left')
-    off = '' if cam['ref'][0] == wx else ' (cameras: ref %d,%d, end %d,%d)' % (cam['ref'] + cam['end43'])
+    off = '' if cam['ref'][0] == wx else ' (cameras: ref %d,%d, end %d,%d)' % (cam['ref'] + cam[FULL])
 else:
     what = 'w%s shift %d' % (wide, shift)
     off = ' (cameras: %s)' % ', '.join('%s %d,%d' % ((g,) + cam[g]) for g in games)

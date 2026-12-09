@@ -40,9 +40,10 @@ for line in open(os.path.join(d, 'log')):
 R = ppm(os.path.join(d, 'wref.ppm'))
 print('ref shift %s, black cols %s' % (shifts.get('ref'), runs(black(R))))
 print('band starts  ' + ' '.join('%4d' % (i * 16) for i in range((R[0] + 15) // 16)))
-for k in (43, 42, 30, 20, 9, 1, 0):
+# the distances endref.sh took (43 42 30 20 9 1 0 at 16:9; 0.36: scaled for WIDE_E), from the files
+ks = sorted((int(m.group(1)) for m in (re.match(r'wend(\d+)\.ppm$', f) for f in os.listdir(d)) if m), reverse=True)
+for k in ks:
     p = os.path.join(d, 'wend%d.ppm' % k)
-    if not os.path.exists(p): continue
     I = ppm(p)
     b = bands(R, I)
     print('end%-2d sh %3s %s | %6d px, black cols %s' % (k, shifts.get('end%d' % k), ' '.join('%4s' % (v or '.') for v in b), sum(b), runs(black(I))))

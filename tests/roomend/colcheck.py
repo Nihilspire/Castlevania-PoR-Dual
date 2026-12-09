@@ -17,15 +17,16 @@ def px(I, x, y):
     o = (y * I[0] + x) * 3
     return I[2][o:o + 3]
 
+E = int(os.environ.get('WIDE_E', '43'))   # 0.36: the width each side (16 for 3:2)
 d = sys.argv[1]
-name = sys.argv[2] if len(sys.argv) > 2 else 'end43'
+name = sys.argv[2] if len(sys.argv) > 2 else 'end%d' % E
 y0, y1 = (int(sys.argv[3]), int(sys.argv[4])) if len(sys.argv) > 4 else (30, 180)
 G = ppm(os.path.join(d, 'sref_bot.ppm'))
 W = ppm(os.path.join(d, 'w%s.ppm' % name))
 rows = range(y0, y1 + 1)
 res = []
 for c in range(256):
-    m = sum(1 for y in rows if px(G, c, y) == px(W, c + 43, y))
+    m = sum(1 for y in rows if px(G, c, y) == px(W, c + E, y))
     res.append(100.0 * m / len(rows))
 full = sum(1 for v in res if v == 100)
 print('w%s rows %d-%d: %d of 256 columns match the game frame at the stop point in every row' % (name, y0, y1, full))

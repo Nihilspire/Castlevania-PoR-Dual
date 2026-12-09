@@ -29,6 +29,22 @@ python3 sheets.py ~/por-work/scan/run3 ~/por-work/scan/rooms.json "<Renders>/roo
 Run `scan.py` from a terminal or a background task that stays open: a process started with `nohup ...
 &` inside `wsl -e bash -c` dies when that call returns.
 
+**Other widths (0.36, the app's WIDE fits the screen):** `SCAN_WIDE=16 python3 scan.py ... --tag w16` scans at
+that width (`mkscan.py`; 16 is 3:2, 26 16:10, 32 5:3, 43 16:9 and the default); set it for `classify.py` too. The
+other checks take the width from the pictures. Every width the app can pick (`MainActivity.WIDE_FITS`) is scanned
+and compared room by room with a 43 scan from the same driver (`docs/roomscan.md` "0.36"); scan any width added
+there before shipping it. The comparison, run from the scan folder (`~/por-work/scan`, with the tags as folders):
+
+```bash
+python3 ~/pd/tests/roomscan/widthflags.py w43 w16     # flags per shot: new and gone
+python3 ~/pd/tests/roomscan/widthcrop.py w43 w16      # shift 0: the 3:2 picture = the 16:9 middle? (writes w16/cropdiff.json)
+python3 ~/pd/tests/roomscan/widthnear.py w43 w16      # of the pixels that differ, how many are one pixel off (rounding)
+python3 ~/pd/tests/roomscan/widthflag0.py w43 w16     # new flags on shift-0 shots: on pictures identical to 16:9?
+python3 ~/pd/tests/roomscan/widthnew.py w43 w16       # the rest against the room (seams against the game's screen)
+python3 ~/pd/tests/roomscan/widthsheet.py w43 w16 "<Renders>/wide-0.36/cmp" 7:1:17:4   # look at one (game art)
+```
+Room ends at that width: `WIDE_E=16 python3 ../roomend/endall.py ...` (`../roomend/README.md`).
+
 ## Scripts
 
 | Script | What |

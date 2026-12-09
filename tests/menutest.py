@@ -21,7 +21,12 @@ row in view, BACK and wrapping, a finger's scroll and tap, a refresh reading the
 opened, no list, the layout at five sizes; RA's pictures (made-up PNGs here): a badge per row, grey while locked, a
 plain square for none or for one that isn't the app's own file, the game's icon, rows kept through pad moves.
 0.34: SETTINGS > HIGHLIGHT LAST KILL and HELD DROPS IN GREEN (ON at first, between TAB SIZE and REWIND), each
-turning off and on and writing its pref; the SETTINGS layout with them at five sizes.
+turning off and on and writing its pref; the SETTINGS layout with them at five sizes. 0.36: the SCREENS row with
+WIDE's fitted shape. 0.37: SAVE FILE (the launcher only, above CHANGE ROM): IMPORT, EXPORT (off with no save), PUT
+BACK (only with a save kept, asking first, saying what it holds), what each asks the app, the app's answer and the
+lines (when the save in use changed, its slots with a game), BACK on its row; CONTINUE and a LOAD of a state made
+before the save changed ask first (a move or 5 s takes the question away), the others don't; the main menu at its
+fullest and the page at five sizes.
 Fails on any page error.
   python3 tests/menutest.py"""
 import json, os, struct, sys, tempfile, zlib
@@ -54,8 +59,12 @@ window.__rom = true; window.__region = 'USA';   // 0.27: the release in (USA or 
 window.Host = {
   info: function(){ var p = window.__prefs, m = p.screenMode;
         return JSON.stringify({version: '0.11', rom: window.__rom, romRegion: window.__region, started: window.__started,
-        canContinue: false, slots: [], screenMode: m, borderMode: p.borderMode, smooth: p.smooth, rewind: p.rewind, tabSize: p.tabSize, second: true,
+        // 0.37: CONTINUE and the slots (with `old`: made before SAVE FILE changed the save), the save itself
+        canContinue: !!window.__canContinue, continueOld: !!window.__continueOld, slots: window.__slots || [], saveFile: window.__saveFile,
+        screenMode: m, borderMode: p.borderMode, smooth: p.smooth, rewind: p.rewind, tabSize: p.tabSize, second: true,
         followKills: p.followKills, markHeld: p.markHeld,
+        // 0.36: the WIDE modes' fitted shape (MainActivity.wideShape), only when the test sets one
+        wideShape: (m === 2 || m === 4) ? window.__wideShape : undefined,
         dominus: m === 3, wideSingle: m === 4, swap: (m === 2 || m === 3 || m === 4) && p.swap, ra: window.__ra}); },
   // RETROACHIEVEMENTS (0.28): the app answers with refresh() once it has acted (the test calls it)
   raOn: function(v){ window.__calls.push('raOn ' + v); window.__ra.on = v; },
@@ -65,7 +74,11 @@ window.Host = {
   raList: function(){ return JSON.stringify(window.__list); },
   setInt: function(k, v){ window.__prefs[k] = v; if (k === 'screenMode') window.__prefs.swap = false; },
   set: function(k, v){ window.__prefs[k] = v; },
-  start: function(){}, pickRom: function(){}, resume: function(){}, save: function(){}, load: function(){},
+  start: function(c){ window.__calls.push('start ' + c); }, pickRom: function(){}, resume: function(){}, save: function(){},
+  load: function(n){ window.__calls.push('load ' + n); },
+  // SAVE FILE (0.37): the app answers with say() and refresh() once it has acted (the test calls them)
+  importSave: function(){ window.__calls.push('importSave'); }, exportSave: function(){ window.__calls.push('exportSave'); },
+  putBackSave: function(){ window.__calls.push('putBackSave'); },
   busy: function(){ return false; }, thumb: function(){ return ''; }, panel: function(){}, quit: function(){}, exitApp: function(){},
   // CONTROLLER BUTTONS (0.21): the app's list, as Keymap.describe gives it; calls kept for the checks
   binds: function(){ return JSON.stringify(window.__binds); },
@@ -248,6 +261,31 @@ with sync_playwright() as p:
         ts['layout']['%dx%d' % (w, h)] = page.evaluate(LAYOUT)
     page.set_viewport_size({'width': 960, 'height': 540})
     print('tab size:', ts['seen'])
+
+    # 0.36: WIDE fitted to its screen; SCREENS says the shape in WIDE and WIDE SINGLE SCREEN (with R2's swap too),
+    # not in the others; refresh() (the app's call when the game's view changes size) reads it again; the page fits
+    # with the longest label at five window sizes (the Konkr's 960 x 640 among them)
+    ws = {'rows': {}, 'refresh': None, 'layout': {}}
+    for shape in ('16:9', '3:2', '4:3', '16:10', '5:3'):
+        for mode in (2, 4, 3, 0, 1):
+            for sw in (False, True):
+                page.evaluate("window.__wideShape = %s; window.__prefs.screenMode = %d; window.__prefs.swap = %s; "
+                              "window.__started = false; show(false)" % (json.dumps(shape), mode, 'true' if sw else 'false'))
+                to_settings(page)
+                ws['rows'][(shape, mode, sw)] = rows(page)[0]
+    page.evaluate("window.__wideShape = '16:9'; window.__prefs.screenMode = 4; window.__prefs.swap = false; show(false)")
+    to_settings(page)
+    before = rows(page)[0]
+    page.evaluate("window.__wideShape = '3:2'; refresh()")
+    ws['refresh'] = (before, rows(page)[0], sel_text(page))
+    for w, h in ((1920, 1080), (960, 540), (1024, 768), (640, 480), (960, 640)):
+        page.set_viewport_size({'width': w, 'height': h})
+        page.evaluate("window.__wideShape = '16:10'; window.__prefs.screenMode = 4; window.__prefs.swap = true; show(false)")
+        to_settings(page)
+        ws['layout']['%dx%d' % (w, h)] = (rows(page)[0], page.evaluate(LAYOUT))
+    page.set_viewport_size({'width': 960, 'height': 540})
+    page.evaluate("window.__wideShape = undefined; window.__prefs.screenMode = 2; window.__prefs.swap = false")
+    print('wide shape: %d rows; refresh %s; layout %s' % (len(ws['rows']), ws['refresh'], ws['layout']['960x640']))
 
     # 0.34: SETTINGS > HIGHLIGHT LAST KILL and HELD DROPS IN GREEN, both ON at first, between TAB SIZE and REWIND;
     # each turns off and on and writes its pref (the panel asks Native.followKills / markHeld)
@@ -537,6 +575,87 @@ with sync_playwright() as p:
     page.evaluate("window.__list = window.__mklist()")
     print('achievements:', ac['groups'], ac['right'], ac['left'])
     print('pictures:', ac['pics'], 'the page with them:', os.path.join(PICS, 'achievements.png'))
+
+    # 0.37: SAVE FILE (the user: "Where do i add my save game file"): the launcher's row (not the pause menu's), its
+    # page's rows and lines, what each asks the app, the app's answer shown, EXPORT off with no save, PUT BACK only
+    # with one kept and asking first, B back on its row; CONTINUE and a LOAD of a state made before the save changed
+    # ask first, the others don't; the main menu (8 rows) and the page fit at five sizes with their longest lines
+    MSG = "document.getElementById('msg').textContent"
+    sv = {}
+    page.evaluate("window.__started = false; window.__calls = []; window.__saveFile = {has: true, date: 'DEC 9 09:01'}; "
+                  "window.__ra.on = false; window.__region = 'USA'; window.__rom = true; "
+                  "window.__canContinue = true; window.__continueOld = false; show(false)")
+    sv['main'] = rows(page)
+    page.evaluate("window.__started = true; show(true)")
+    sv['pause'] = rows(page)
+    page.evaluate("window.__started = false; show(false); pad('ok')")
+    sv['cont_plain'] = page.evaluate("window.__calls.slice()")
+    page.evaluate("window.__calls = []; window.__continueOld = true; show(false); pad('ok')")
+    sv['cont_warn'] = (page.evaluate("window.__calls.slice()"), page.evaluate(MSG), sel_text(page))
+    page.evaluate("pad('down'); pad('up')")
+    sv['cont_moved'] = (page.evaluate(MSG), page.evaluate("window.__calls.slice()"))
+    page.evaluate("pad('ok'); pad('ok')")
+    sv['cont_twice'] = page.evaluate("window.__calls.slice()")
+    page.evaluate("window.__calls = []; show(false); pad('ok')")
+    page.wait_for_timeout(5400)
+    page.evaluate("pad('ok')")
+    sv['cont_late'] = (page.evaluate("window.__calls.slice()"), page.evaluate(MSG))   # the warning ran out: warns again
+    # the page
+    page.evaluate("window.__calls = []; window.__continueOld = false; show(false)")
+    for _ in range(sv['main'].index('SAVE FILE')):
+        page.evaluate("pad('down')")
+    page.evaluate("pad('ok')")
+    sv['page'] = (rows(page), page.evaluate(MSG), sel_text(page))
+    page.evaluate("pad('ok')")
+    sv['import_call'] = page.evaluate("window.__calls.slice()")
+    page.evaluate("say('SAVE FILE IMPORTED (RAW .SAV). CHOOSE START GAME TO PLAY IT · THE ONE IT REPLACED IS KEPT'); "
+                  "window.__saveFile = {has: true, date: 'DEC 9 10:00', games: 'GAMES IN SLOTS 1, 2, 3, 4 AND 5', "
+                  "back: 'DEC 9 09:01', backGames: 'A GAME IN SLOT 1'}; refresh()")
+    sv['after_import'] = (rows(page), page.evaluate(MSG))
+    page.evaluate("pad('down'); pad('down')")
+    sv['pb_sel'] = sel_text(page)
+    page.evaluate("pad('ok')")
+    sv['pb_warn'] = (page.evaluate("window.__calls.slice()"), page.evaluate(MSG))
+    page.evaluate("pad('ok')")
+    sv['pb_calls'] = page.evaluate("window.__calls.slice()")
+    page.evaluate("window.__calls = []; pad('up'); pad('ok')")
+    sv['export_call'] = (sel_text(page), page.evaluate("window.__calls.slice()"))
+    page.evaluate("window.__calls = []; window.__saveFile = {has: false}; refresh()")
+    sv['none'] = (rows(page), page.evaluate(MSG), page.eval_on_selector_all('.it', 'els => els.map(e => e.classList.contains("off"))'))
+    page.evaluate("pad('ok')")   # EXPORT, off
+    sv['none_calls'] = page.evaluate("window.__calls.slice()")
+    page.evaluate("pad('back')")
+    sv['back'] = (sel_text(page), rows(page)[:2])
+    # LOAD in SAVE STATES: slot 1 made before the change asks with the reason, slot 2 (after) without
+    page.evaluate("window.__saveFile = {has: true, date: 'DEC 9 10:00', back: 'DEC 9 09:01'}; window.__calls = []; "
+                  "window.__slots = [{n: 1, used: true, date: 'DEC 8 10:00', old: true}, {n: 2, used: true, date: 'DEC 9 11:00', old: false}, "
+                  "{n: 3, used: false, date: 'EMPTY', old: false}, {n: 4, used: false, date: 'EMPTY', old: false}]; show(false)")
+    for _ in range(sv['main'].index('SAVE STATES')):
+        page.evaluate("pad('down')")
+    page.evaluate("pad('ok'); pad('ok')")
+    sv['load_old'] = (page.evaluate(MSG), page.evaluate("window.__calls.slice()"))
+    page.evaluate("pad('ok')")
+    sv['load_old_calls'] = page.evaluate("window.__calls.slice()")
+    page.evaluate("window.__calls = []; show(false)")
+    for _ in range(sv['main'].index('SAVE STATES')):
+        page.evaluate("pad('down')")
+    page.evaluate("pad('ok'); pad('right'); pad('right'); pad('ok')")
+    sv['load_new'] = page.evaluate(MSG)
+    # the layout: the main menu at its fullest with CONTINUE's warning, the page with an answer, at five sizes
+    sv['layout'] = {}
+    for w, h in ((1920, 1080), (960, 540), (1024, 768), (640, 480), (960, 640)):
+        page.set_viewport_size({'width': w, 'height': h})
+        page.evaluate("window.__ra.on = true; window.__ra.game = 'Mock Set'; window.__continueOld = true; show(false); pad('ok')")
+        full = (rows(page), page.evaluate(LAYOUT))
+        page.evaluate("pad('back')")
+        for _ in range(rows(page).index('SAVE FILE')):
+            page.evaluate("pad('down')")
+        page.evaluate("pad('ok'); say('THAT FILE IS BIGGER THAN A PORTRAIT OF RUIN SAVE: NOTHING CHANGED'); pad('down'); pad('down'); pad('ok')")
+        sv['layout']['%dx%d' % (w, h)] = (full, rows(page), page.evaluate(LAYOUT))
+    page.set_viewport_size({'width': 960, 'height': 540})
+    page.evaluate("window.__ra.on = false; window.__ra.game = undefined; window.__continueOld = false; window.__canContinue = false; "
+                  "window.__slots = []; window.__saveFile = undefined; show(false)")
+    print('save file:', sv['main'], sv['page'][0], sv['after_import'][0])
     b.close()
 
 ok = True
@@ -586,6 +705,17 @@ need(ts['seen'] == [('TAB SIZE: LARGE', 1), ('TAB SIZE: LARGER', 2), ('TAB SIZE:
      'TAB SIZE cycles, the pref written: %s' % ts['seen'])
 for size, bad in ts['layout'].items():
     need(not bad, 'SETTINGS layout at %s: %s' % (size, bad[:6]))
+# 0.36: the SCREENS row with the fitted shape
+for (shape, mode, sw), label in ws['rows'].items():
+    base = {2: 'WIDE', 3: 'DOMINUS', 4: 'WIDE SINGLE SCREEN', 0: 'ORIGINAL', 1: 'SWAPPED'}[mode]
+    if mode in (2, 4): base += ' ' + shape
+    if sw and mode in (2, 3, 4): base += {2: ', GAME BELOW', 3: ', MAP LEFT', 4: ', MAP SHOWN'}[mode]
+    need(label == 'SCREENS: ' + base, 'SCREENS row for %s mode %d swap %s: %r' % (shape, mode, sw, label))
+need(ws['refresh'] == ('SCREENS: WIDE SINGLE SCREEN 16:9', 'SCREENS: WIDE SINGLE SCREEN 3:2', 'SCREENS: WIDE SINGLE SCREEN 3:2'),
+     'refresh() reads the new shape, the row kept selected: %s' % (ws['refresh'],))
+for size, (label, bad) in ws['layout'].items():
+    need(label == 'SCREENS: WIDE SINGLE SCREEN 16:10, MAP SHOWN' and not bad,
+         'SETTINGS layout with the longest SCREENS label at %s: %s %s' % (size, label, bad[:6]))
 for name, pref in (('HIGHLIGHT LAST KILL', 'followKills'), ('HELD DROPS IN GREEN', 'markHeld')):
     d = dk[pref]
     r = d['rows']
@@ -653,7 +783,7 @@ need('COULD NOT LOG IN: NO RESPONSE' in ra['failed_msg'], 'a failed login says w
 need(ra['back'][1].startswith('RETROACHIEVEMENTS') and ra['back'][0].startswith('SCREENS'), 'back to SETTINGS on its row: %s' % (ra['back'],))
 need(any(r.startswith('RETROACHIEVEMENTS') for r in ra['pause_settings']), 'in the pause menu SETTINGS too: %s' % ra['pause_settings'])
 # ACHIEVEMENTS (0.29)
-need(ac['launcher'] == ['START GAME', 'SAVE STATES', 'ACHIEVEMENTS', 'CHANGE ROM', 'SETTINGS', 'EXIT'],
+need(ac['launcher'] == ['START GAME', 'SAVE STATES', 'ACHIEVEMENTS', 'SAVE FILE', 'CHANGE ROM', 'SETTINGS', 'EXIT'],   # 0.37: SAVE FILE
      'the launcher has ACHIEVEMENTS after SAVE STATES with a set loaded: %s' % ac['launcher'])
 need('ACHIEVEMENTS' not in ac['launcher_noset'] and 'ACHIEVEMENTS' not in ac['launcher_off'],
      'no ACHIEVEMENTS without a set or with RA off: %s %s' % (ac['launcher_noset'], ac['launcher_off']))
@@ -709,5 +839,41 @@ need(ac['empty'][:3] == (0, ['BACK'], 'NO ACHIEVEMENTS LOADED: START A GAME WITH
 need(ac['empty_back'] == 'ACHIEVEMENTS', 'its BACK: %s' % ac['empty_back'])
 if errors:
     print('FAIL: page errors', errors); ok = False
+# 0.37: SAVE FILE
+need(sv['main'] == ['CONTINUE', 'START GAME', 'SAVE STATES', 'SAVE FILE', 'CHANGE ROM', 'SETTINGS', 'EXIT'],
+     'the launcher has SAVE FILE above CHANGE ROM: %s' % sv['main'])
+need(sv['layout']['960x540'][0][0][:6] == ['CONTINUE', 'START GAME', 'SAVE STATES', 'ACHIEVEMENTS', 'SAVE FILE', 'CHANGE ROM'],
+     'with a set loaded, ACHIEVEMENTS stays under SAVE STATES: %s' % sv['layout']['960x540'][0][0])
+need('SAVE FILE' not in sv['pause'], 'no SAVE FILE in the pause menu: %s' % sv['pause'])
+need(sv['cont_plain'] == ['start true'], 'CONTINUE made after the save changed: one press: %s' % sv['cont_plain'])
+need(sv['cont_warn'][0] == [] and 'BEFORE THE SAVE FILE CHANGED' in sv['cont_warn'][1] and 'PRESS AGAIN' in sv['cont_warn'][1]
+     and sv['cont_warn'][2] == 'CONTINUE', 'an old CONTINUE asks first: %s' % (sv['cont_warn'],))
+need(sv['cont_moved'] == ('ROM: USA', []), 'a move takes the question away: %s' % (sv['cont_moved'],))
+need(sv['cont_twice'] == ['start true'], 'two presses continue: %s' % sv['cont_twice'])
+need(sv['cont_late'][0] == [] and 'PRESS AGAIN' in sv['cont_late'][1], 'after 5 s it asks again: %s' % (sv['cont_late'],))
+need(sv['page'][0] == ['IMPORT SAVE FILE', 'EXPORT SAVE FILE', 'BACK'] and 'IN USE: CHANGED DEC 9 09:01' in sv['page'][1]
+     and '.SAV, .DSV OR .DUC' in sv['page'][1] and sv['page'][2] == 'IMPORT SAVE FILE',
+     'the SAVE FILE page: %s' % (sv['page'],))
+need(sv['import_call'] == ['importSave'], 'IMPORT asks the app: %s' % sv['import_call'])
+need(sv['after_import'][0] == ['IMPORT SAVE FILE', 'EXPORT SAVE FILE', 'PUT BACK THE SAVE CHANGED DEC 9 09:01', 'BACK']
+     and sv['after_import'][1].startswith('SAVE FILE IMPORTED')
+     and 'IN USE: CHANGED DEC 9 10:00 · GAMES IN SLOTS 1, 2, 3, 4 AND 5' in sv['after_import'][1],
+     'after an import: PUT BACK, the app\'s answer, the slots with a game: %s' % (sv['after_import'],))
+need(sv['pb_sel'] == 'PUT BACK THE SAVE CHANGED DEC 9 09:01' and sv['pb_warn'][0] == ['importSave']
+     and 'PRESS AGAIN TO PUT BACK THE SAVE CHANGED DEC 9 09:01 (A GAME IN SLOT 1)' in sv['pb_warn'][1],
+     'PUT BACK asks first, saying what it holds: %s %s' % (sv['pb_sel'], sv['pb_warn']))
+need(sv['pb_calls'] == ['importSave', 'putBackSave'], 'PUT BACK on the second press: %s' % sv['pb_calls'])
+need(sv['export_call'] == ('EXPORT SAVE FILE', ['exportSave']), 'EXPORT asks the app: %s' % (sv['export_call'],))
+need(sv['none'][0] == ['IMPORT SAVE FILE', 'EXPORT SAVE FILE', 'BACK'] and sv['none'][2] == [False, True, False]
+     and 'NO SAVE FILE YET' in sv['none'][1], 'no save: EXPORT off, no PUT BACK: %s' % (sv['none'],))
+need(sv['none_calls'] == [], 'EXPORT off does nothing: %s' % sv['none_calls'])
+need(sv['back'][0] == 'SAVE FILE', 'B goes back to the main menu on SAVE FILE: %s' % (sv['back'],))
+need('PRESS AGAIN TO LOAD SLOT 1' in sv['load_old'][0] and 'BEFORE THE SAVE FILE CHANGED' in sv['load_old'][0]
+     and sv['load_old'][1] == [], 'LOAD of a state made before says why: %s' % (sv['load_old'],))
+need(sv['load_old_calls'] == ['load 1'], 'and loads on the second press: %s' % sv['load_old_calls'])
+need(sv['load_new'] == 'PRESS AGAIN TO LOAD SLOT 2', 'LOAD of a state made after: the plain question: %r' % sv['load_new'])
+for size, (full, srows, bad) in sv['layout'].items():
+    need(len(full[0]) == 8 and not full[1], 'the main menu (8 rows, CONTINUE\'s question) at %s: %s %s' % (size, full[0], full[1][:6]))
+    need(srows[2].startswith('PUT BACK') and not bad, 'the SAVE FILE page (PUT BACK asking) at %s: %s' % (size, bad[:6]))
 print('PASS' if ok else 'FAILED')
 sys.exit(0 if ok else 1)

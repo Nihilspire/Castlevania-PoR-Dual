@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.35
+# Portrait of Ruin Dual 0.37
 
 *Castlevania: Portrait of Ruin* (Nintendo DS, USA or Europe) companion application: A guide panel slides out over the screen with information taken from the running game's RAM addresses. It shows what the game keeps to itself or allows for easier access to the information:
 Sub-weapon mastery, what each of Wind's quests needs and where to find it, and every enemy's drops with your real chance of getting them, a dialogue log and some more improvements (Like widescreen support).
@@ -10,7 +10,7 @@ Sub-weapon mastery, what each of Wind's quests needs and where to find it, and e
 An unofficial fan project for Android. You need your own copy of the game: nothing from the game comes with the app.
 
 ## What it does
-- **Widescreen:** the game draws at 16:9, with more of the room at each side instead of black bars. Enemies and items display properly in the expanded space. One-screen rooms, narrow rooms and menus get a changeable border.
+- **Widescreen:** the game draws at the shape of your screen (16:9, 16:10, 5:3 or 3:2), with more of the room at each side instead of black bars. Enemies and items display properly in the expanded space. One-screen rooms, narrow rooms and menus get a changeable border.
 - **Five screen layouts,** Original, Swapped, Wide Rendering, Wide Rendering Single screen and Dominus
 - **MASTERY:** each sub-weapon you own, its SP against what mastering it takes, and the enemy in the current area worth the most
   SP.
@@ -26,6 +26,7 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 - **THE END:** When the credits roll, a card with your run in numbers (time, map rate, quests, bosses, mastery, kills,
   level) appears that you can sign with a finger and keep.
 - **Save states:** Four slots, each with a picture, plus a quick save and CONTINUE.
+- **Save file import and export:** bring your save over from another emulator or a flash cart, or take it out to one.
 - **Rewind, fast forward and combos:** hold L3 and X to rewind up to about a minute, L3 and R1 for fast forward, L3
   and L1 / L2 to save or load slot 1. Every button and combo can be remapped.
 - **RetroAchievements (softcore):** log in with your RetroAchievements.org account and earn Portrait of Ruin's
@@ -45,7 +46,7 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 - **For RetroAchievements:** the Europe ROM, an internet connection and a RetroAchievements.org account.
 
 ## Install
-1. Download `Portrait.of.Ruin.Dual.0.35.apk` from the Assets of
+1. Download `Portrait.of.Ruin.Dual.0.37.apk` from the Assets of
    [the latest release](https://github.com/Nihilspire/Castlevania-PoR-Dual/releases/latest).
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
@@ -54,8 +55,8 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 4. Choose **START GAME**.
 
 **Updating:** install the new APK over the old one.
-**Uninstalling deletes your saves and save states.** They can't be exported yet, and Android's backup doesn't
-include them.
+**Uninstalling deletes your saves and save states.** Export the game's save first (SAVE FILE > EXPORT SAVE FILE).
+Save states can't be exported, and Android's backup doesn't include them.
 
 ## Screens
 SETTINGS > SCREENS. WIDE is the default.
@@ -64,13 +65,13 @@ SETTINGS > SCREENS. WIDE is the default.
 |---|---|---|
 | **ORIGINAL** | The map on upper screen and game on lower, with the panel slide out button | The game, 4:3, as on the DS (this game is played on the DS's lower screen) |
 | **SWAPPED** | The game, 4:3 | The map on lower screen and game on upper, with the panel slide out button |
-| **WIDE** | The game at 16:9, puts game screen on top one | The map and status, with the panel |
+| **WIDE** | The game widened to the screen's shape (16:9 on the Duo), puts game screen on top one | The map and status, with the panel |
 | **DOMINUS** | All on one screen: the game on the left at 4:3, the panel always open at the top right, the map below it | Formatted like the Castlevania Dominus Collection |
-| **WIDE SINGLE SCREEN** | All on one screen: the game at 16:9; L2 slides the panel in from the right | R2 swaps the current displayed screen|
+| **WIDE SINGLE SCREEN** | All on one screen: the game widened to fill it (16:9, or 3:2 on a 3:2 screen); L2 slides the panel in from the right | R2 swaps the current displayed screen|
 
 **R2 swaps the screens** while you play: ORIGINAL and SWAPPED turn into each other; WIDE puts the game on the second
-screen and the map on the main one; DOMINUS puts the map large on the left; WIDE SINGLE SCREEN shows the map in the
-game's place. Press R2 again to go back.
+screen (at that screen's shape: 4:3 on the Duo's) and the map on the main one; DOMINUS puts the map large on the left; WIDE SINGLE SCREEN shows the map in the
+game's place. Press R2 again to go back. SETTINGS shows the shape WIDE picked, e.g. "SCREENS: WIDE 16:9".
 
 ## Controls
 | Button | Does |
@@ -115,6 +116,13 @@ back. Signed cards are kept on the device (up to 30).
 
 ## Saves
 - **The game's own save** (at the save statues) is kept in the app.
+- **SAVE FILE** (in the launcher): **IMPORT SAVE FILE** takes a save from another emulator or a flash cart (`.sav`,
+  `.dsv` or `.duc`, or RetroArch's `.srm`; USA or Europe) in place of the app's. The app checks it first and refuses a file that isn't a
+  Portrait of Ruin save or has no games in it. The save it replaces is kept: **PUT BACK** brings it back. **EXPORT
+  SAVE FILE** writes the app's save as a raw `.sav` (64 KB) that other emulators take. The page says which file slots
+  hold a game.
+- **CONTINUE or a save state made before the save file changed** holds the old save, so the app asks before
+  loading one (press again to load it anyway). Choose START GAME to play the new save.
 - **CONTINUE** starts where you left off: the app saves your place when it goes to the background.
 - **SAVE STATES:** four slots, each with a picture and the date. Press SAVE or LOAD, then again to confirm.
 - **Quick save and load** (L3 / R3) use a separate slot. L3 + L1 and L3 + L2 save and load slot 1.
@@ -165,7 +173,7 @@ SETTINGS > RETROACHIEVEMENTS: turn it ON, then LOG IN with your RetroAchievement
 
 ## Source and licence
 Portrait of Ruin Dual is free software under the GNU General Public License, version 3 or later (`LICENSE`). The
-source for this version is this repository, and `Portrait.of.Ruin.Dual.0.35.source.zip` beside the APK.
+source for this version is this repository, and `Portrait.of.Ruin.Dual.0.37.source.zip` beside the APK.
 `DEVELOPMENT.md` says how to build it.
 
 ## Credits
