@@ -57,9 +57,10 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
    (64 MB), so the file can stay where it is.
 4. Choose **START GAME**.
 
-**Updating:** install the new APK over the old one.
-**Uninstalling deletes your saves and save states.** Export the game's save first (SAVE FILE > EXPORT SAVE FILE).
-Save states can't be exported, and Android's backup doesn't include them.
+**Updating:**: install the new APK over the old one. Your save files will remain through updates.
+
+**Uninstalling**: Deletes your saves and save states. Use ** Export** to get the game's save file first before uninstalling (SAVE FILE > EXPORT SAVE FILE).
+Save states can't be exported currently; only the in-game save is exported.
 
 ## Screens
 SETTINGS > SCREENS. WIDE is the default with two screens, WIDE SINGLE SCREEN with one. On one screen the panel is
