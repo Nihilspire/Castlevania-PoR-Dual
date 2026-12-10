@@ -175,13 +175,13 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
       var s = [['SCREENS: ' + name, function(){ H.setInt('screenMode', (mode + 1) % 5); I(); render(); }]];
       if (mode === 2 || mode === 4) s.push(['BORDERS: ' + ['GILDED FRAME', 'STONE', 'ROOM MIRRORED'][info.borderMode || 0], function(){ H.setInt('borderMode', ((info.borderMode || 0) + 1) % 3); I(); render(); }]);
       s.push(['SMOOTH PICTURE: ' + (info.smooth ? 'ON' : 'OFF'), function(){ H.set('smooth', !info.smooth); I(); render(); }]);
-      // TAB SIZE (0.26, as Shantae's LINK BUTTONS): the Link panel's MASTERY / QUESTS / DROPS / TALK tabs taller
-      var ts = Math.max(0, Math.min(2, info.tabSize || 0));
-      s.push(['TAB SIZE: ' + ['NORMAL', 'LARGE', 'LARGER'][ts], function(){ H.setInt('tabSize', (ts + 1) % 3); I(); render(); }]);
-      // HIGHLIGHT LAST KILL (0.34, the user's ask; ON unless turned off): the panel's DROPS picks the enemy just killed
-      s.push(['HIGHLIGHT LAST KILL: ' + (info.followKills === false ? 'OFF' : 'ON'), function(){ H.set('followKills', info.followKills === false); I(); render(); }]);
-      // HELD DROPS IN GREEN (0.34, the user's ask; ON unless turned off): DROPS shows a drop you hold or wear in green
-      s.push(['HELD DROPS IN GREEN: ' + (info.markHeld === false ? 'OFF' : 'ON'), function(){ H.set('markHeld', info.markHeld === false); I(); render(); }]);
+      // LINK PANEL (0.38): the panel's own settings on a page of their own (TAB SIZE, HIGHLIGHT LAST KILL, HELD DROPS
+      // IN GREEN were rows here from 0.26 and 0.34; at 10 rows SETTINGS had to close up, see 'dense')
+      s.push(['LINK PANEL', function(){ page = 'panel'; sel = 0; render(); }]);
+      // BOSS HELP (0.38, the user: "When in a boss room, can we have the boss HP bar pop up and a tip on how to defeat
+      // them"): the bosses' HP bars over the game and the panel's BOSS page with a tip; the bars alone; neither
+      var bh = Math.max(0, Math.min(2, info.bossHelp || 0));
+      s.push(['BOSS HELP: ' + ['HP BAR AND HINTS', 'HP BAR ONLY', 'OFF'][bh], function(){ H.setInt('bossHelp', (bh + 1) % 3); I(); render(); }]);
       // REWIND (0.24): hold its combo (L3 & X) or key to go back; off, nothing is kept (and no time spent)
       s.push(['REWIND: ' + (info.rewind === false ? 'OFF' : 'ON'), function(){ H.set('rewind', info.rewind === false); I(); render(); }]);
       // RETROACHIEVEMENTS (0.28): its own page (on / off, log in and out, what's loaded)
@@ -189,6 +189,19 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
       if (H.binds) s.push(['CONTROLLER BUTTONS', openButtons]);
       s.push(['BACK', function(){ page = 'main'; sel = 0; render(); }]);
       return s;
+    }
+    if (page === 'panel') {
+      // LINK PANEL (0.38): the slide-out panel's settings, from SETTINGS
+      var p = [];
+      // TAB SIZE (0.26, as Shantae's LINK BUTTONS): the Link panel's MASTERY / QUESTS / DROPS / TALK tabs taller
+      var ts = Math.max(0, Math.min(2, info.tabSize || 0));
+      p.push(['TAB SIZE: ' + ['NORMAL', 'LARGE', 'LARGER'][ts], function(){ H.setInt('tabSize', (ts + 1) % 3); I(); render(); }]);
+      // HIGHLIGHT LAST KILL (0.34, the user's ask; ON unless turned off): the panel's DROPS picks the enemy just killed
+      p.push(['HIGHLIGHT LAST KILL: ' + (info.followKills === false ? 'OFF' : 'ON'), function(){ H.set('followKills', info.followKills === false); I(); render(); }]);
+      // HELD DROPS IN GREEN (0.34, the user's ask; ON unless turned off): DROPS shows a drop you hold or wear in green
+      p.push(['HELD DROPS IN GREEN: ' + (info.markHeld === false ? 'OFF' : 'ON'), function(){ H.set('markHeld', info.markHeld === false); I(); render(); }]);
+      p.push(['BACK', leavePanel]);
+      return p;
     }
     if (page === 'ra') {
       // RETROACHIEVEMENTS (0.28): softcore only. LOG IN opens the app's own box for the name and password (the
@@ -340,6 +353,13 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
     if (top < al.scrollTop) al.scrollTop = top;
     else if (bot > al.scrollTop + al.clientHeight) al.scrollTop = bot - al.clientHeight + 4;
   }
+  /** Back to SETTINGS, on its LINK PANEL row (0.38). */
+  function leavePanel(){
+    msg = ''; page = 'settings';
+    var a = items(); sel = 0;
+    for (var i = 0; i < a.length; i++) if (a[i][0] === 'LINK PANEL') sel = i;
+    render();
+  }
   /** Back to SETTINGS, on its RETROACHIEVEMENTS row. */
   function leaveRa(){
     msg = ''; page = 'settings';
@@ -471,7 +491,7 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
     if (k === 'up') sel = (sel + a.length - 1) % a.length;
     else if (k === 'down') sel = (sel + 1) % a.length;
     else if (k === 'ok') { act(); return; }
-    else if (k === 'back') { if (page === 'ra') { leaveRa(); return; } if (page === 'save') { leaveSave(); return; } if (page !== 'main') { page = 'main'; sel = 0; } else if (info.started) { H.resume(); return; } }
+    else if (k === 'back') { if (page === 'ra') { leaveRa(); return; } if (page === 'save') { leaveSave(); return; } if (page === 'panel') { leavePanel(); return; } if (page !== 'main') { page = 'main'; sel = 0; } else if (info.started) { H.resume(); return; } }
     render();
   };
   window.say = function(m){ msg = m; render(); };

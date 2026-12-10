@@ -57,7 +57,8 @@ final class ScreenView extends View {
         float px = dst.height() / 192f;            // one DS pixel
         osdText.setTextSize(11 * px);
         float tw = osdText.measureText(t), pad = 6 * px;
-        float cx = (dst.left + dst.right) / 2f, top = dst.top + 36 * px;
+        // below the boss bars when there are two or three (0.38)
+        float cx = (dst.left + dst.right) / 2f, top = dst.top + BossBars.osdTop(bossBars.size()) * px;
         c.drawRect(cx - tw / 2f - pad, top, cx + tw / 2f + pad, top + 19 * px, osdBox);
         c.drawText(t, cx - tw / 2f, top + 14 * px, osdText);
     }
@@ -157,6 +158,79 @@ final class ScreenView extends View {
     private final android.graphics.RectF cardImgAt = new android.graphics.RectF();
     private final Paint cardImgPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
 
+    // BOSS HP (0.38; the user: "When in a boss room, can we have the boss HP bar pop up and a tip on how to defeat
+    // them"): a bar for each boss in the fight (BossWatch), at the top right of the picture in the game's HUD row,
+    // right of the partner's portrait (DS x 184 on), stacked when there are two or three. How they come and go is
+    // BossBars' (plain Java, tested on the PC); this draws them. The game's own HUD isn't touched: they're drawn over
+    // the picture, like the OSD and the cards.
+    private final BossBars bossBars = new BossBars();
+    private final Paint bossName = new Paint(Paint.ANTI_ALIAS_FLAG), bossNum = new Paint(Paint.ANTI_ALIAS_FLAG),
+            bossFill = new Paint(), bossEdge = new Paint(), bossBox = new Paint();
+    {
+        bossName.setColor(0xFFE8C15A);            // the launcher's gold
+        bossName.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        bossName.setLetterSpacing(0.06f);
+        bossNum.setColor(0xFFF2F0FF);
+        bossNum.setTextAlign(Paint.Align.RIGHT);
+        bossEdge.setColor(0xFFE8C15A);
+        bossEdge.setStyle(Paint.Style.STROKE);
+        bossBox.setColor(0xC00A0920);             // the launcher's night blue, as the OSD
+    }
+
+    /** This reading's bosses (BossWatch: a key each, HP, full HP, names), or nulls for none. UI thread. */
+    void setBosses(int[] keys, int[] hp, int[] max, String[] names) {
+        bossBars.set(keys, hp, max, names, android.os.SystemClock.uptimeMillis());
+        if (!bossBars.isEmpty()) postInvalidateDelayed(40);   // the animations run on while no frame comes (paused)
+    }
+
+    private void drawBosses(Canvas c) {
+        long now = android.os.SystemClock.uptimeMillis();
+        bossBars.tick(now);
+        if (bossBars.isEmpty()) return;
+        float px = dst.height() / 192f;                // one DS pixel
+        if (px <= 0) return;
+        postInvalidateDelayed(40);
+        float[] lr = BossBars.across(dst.width() / px);
+        float left = dst.left + lr[0] * px, right = dst.left + lr[1] * px;
+        float rowH = BossBars.ROW * px, gap = BossBars.GAP * px, pad = 3 * px;
+        bossName.setTextSize(7 * px);
+        bossNum.setTextSize(7 * px);
+        bossEdge.setStrokeWidth(Math.max(1f, px * 0.75f));
+        int row = 0;
+        for (BossBars.Bar b : bossBars.bars) {
+            float a = b.alpha(now);
+            float top = dst.top + BossBars.TOP * px + row * (rowH + gap), bottom = top + rowH;
+            row++;
+            if (a <= 0f) continue;
+            int al = (int) (a * 255);
+            bossBox.setAlpha((int) (a * 0xC0));
+            c.drawRect(left, top, right, bottom, bossBox);
+            bossEdge.setAlpha(al);
+            c.drawRect(left, top, right, bottom, bossEdge);
+            // the name and the HP (DEFEATED at 0) on one line where both fit; in a narrow corner (4:3 has 68 DS px)
+            // the HP goes beside the bar instead
+            String num = b.label();
+            float numW = bossNum.measureText(num), inner = right - left - 2 * pad;
+            boolean tight = bossName.measureText(b.name) + 4 * px + numW > inner;
+            String nm = b.name;
+            float room = tight ? inner : inner - numW - 4 * px;
+            while (nm.length() > 1 && bossName.measureText(nm) > room) nm = nm.substring(0, nm.length() - 1);
+            bossName.setAlpha(al); bossNum.setAlpha(al);
+            c.drawText(nm, left + pad, top + 8 * px, bossName);
+            c.drawText(num, right - pad, top + (tight ? 15 : 8) * px, bossNum);
+            // the bar: a dark track, the pale stretch just lost, the HP in red with a lighter top line
+            float bl = left + pad, br = right - pad - (tight ? numW + 3 * px : 0), bt = top + 11 * px, bb = top + 14 * px;
+            float w = br - bl, hpX = bl + w * b.hpShare(now), trX = bl + w * b.trailShare(now);
+            bossFill.setColor(0xFF2A0A12); bossFill.setAlpha(al);
+            c.drawRect(bl, bt, br, bb, bossFill);
+            if (trX > hpX) { bossFill.setColor(0xFFF0D8A0); bossFill.setAlpha(al); c.drawRect(hpX, bt, trX, bb, bossFill); }
+            bossFill.setColor(0xFFD83C3C); bossFill.setAlpha(al);
+            c.drawRect(bl, bt, hpX, bb, bossFill);
+            bossFill.setColor(0xFFF47A6A); bossFill.setAlpha(al);
+            c.drawRect(bl, bt, hpX, bt + px, bossFill);
+        }
+    }
+
     /** Copies w*192 RGBA pixels (0xAABBGGRR) in. UI thread. */
     void set(int[] px, int w) {
         if (bmp == null || srcW != w) {
@@ -182,6 +256,7 @@ final class ScreenView extends View {
         place();
         paint.setFilterBitmap(smooth);
         c.drawBitmap(bmp, src, dst, paint);
+        drawBosses(c);
         drawOsd(c);
         drawCard(c);
     }

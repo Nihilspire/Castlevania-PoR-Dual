@@ -10,12 +10,15 @@ as the app's Native.rom answers), and a RAM dump from the desktop driver.
                             [--textcheck=1]   (every text drawn: any two that meet, or past the edge,
                             fail; on QUESTS every quest's page)
                             [--tabsize=0|1|2]   (0.26: SETTINGS > TAB SIZE, the app's Native.tabSize)
+                            (0.38: --tabs=...,boss: the boss page through every fight in BOSS_FIGHTS;
+                            0.39: hint hidden and shown, outprefix_boss_hint.png)
 
 Writes outprefix_<tab>.png; with --card, outprefix_card.png (DROPS with that enemy's card picked);
 with --flip, outprefix_flip.png (DROPS mid-turn to another place's cards) and outprefix_flipped.png.
 Fails on any page error."""
 import base64
 import http.server
+import json
 import os
 import sys
 import threading
@@ -72,10 +75,26 @@ mock = """
     ram: function(a, len){ return get('ram', a, len); },
     romReady: function(){ return true; }, playing: function(){ return true; }, dual: function(){ return true; },
     version: function(){ return 'test'; }, panel: function(o){ window.__panel = o; },
-    minScale: function(){ return %d; }, fixed: function(){ return %s; }, tabSize: function(){ return %d; }
+    minScale: function(){ return %d; }, fixed: function(){ return %s; }, tabSize: function(){ return %d; },
+    // 0.38: BOSS, the fight as the app's BossWatch gives it (window.__boss, a JSON string)
+    boss: function(){ return window.__boss || '[]'; }, bossOpens: function(){ return true; },
+    panelOpen: function(){ return !!window.__panel; }
   };
 })();
 """ % (port, int(opts.get('minscale', '0')), 'true' if opts.get('fixed') == '1' else 'false', int(opts.get('tabsize', '0')))
+
+# 0.38: the BOSS page's fights for --tabs=...,boss: every boss alone, then the fights of several and the odd ones
+# (numbers at 9999 for the widest text)
+def fight(*bosses):
+    return json.dumps([{'id': i, 'n': n, 'hp': hp, 'max': mx} for i, n, hp, mx in bosses])
+BOSS_FIGHTS = [('0x%x' % i, fight((i, 0, 9999, 9999))) for i in range(0x81, 0x9B)] + [
+    ('trio', fight((0x87, 0, 9999, 9999), (0x88, 0, 9999, 9999), (0x89, 0, 9999, 9999))),
+    ('sisters', fight((0x91, 0, 2500, 2500), (0x92, 0, 9999, 9999))),
+    ('stella alone', fight((0x91, 0, 1875, 1875))),
+    ('dracula and death', fight((0x99, 0, 9999, 9999), (0x90, 0, 9999, 9999))),
+    ('two creatures', fight((0x94, 0, 9999, 9999), (0x94, 1, 9999, 9999))),
+    ('defeated', fight((0x8A, 0, 0, 600))),
+]
 
 # --textcheck (0.12): every text the page draws through ART.text, as a box in screen pixels cut to the
 # canvas clip in force (tracked by wrapping the context's save/restore/rect/clip); two boxes that meet,
@@ -152,6 +171,46 @@ with sync_playwright() as p:
     if 'eval' in opts:
         print('eval:', pg.evaluate(opts['eval']))
     for t in tabs:
+        if t == 'boss':
+            # 0.38: the boss page, each fight in BOSS_FIGHTS as one poll, at the top and scrolled to its end; 0.39: it
+            # takes the panel over (no tabs), with the hint hidden behind its plate and then shown
+            pg.evaluate("localStorage.setItem('pd.tab', 'drops')")
+            pg.reload()
+            pg.wait_for_timeout(1500)
+            pg.evaluate("window.__stopPoll = true")
+            for k, (name, js) in enumerate(BOSS_FIGHTS):
+                pg.evaluate("window.__boss = %s; __test.poll()" % json.dumps(js))
+                st = pg.evaluate("__test.boss()")
+                if st['hint']:
+                    pg.evaluate("__test.tap('hint')")
+                nm = pg.evaluate("__test.names()")
+                tabs_up = [n for n in nm if n.startswith('tab:')]
+                if not st['shown'] or not st['tip'] or 'hint' not in nm or tabs_up:
+                    faults.append('boss %s: page %s, tip %r, names %s' % (name, st['shown'], st['tip'][:30], nm))
+                    print('   boss %s: page %s, tip %r, names %s' % (name, st['shown'], st['tip'][:30], nm))
+                if k == 0:
+                    pg.screenshot(path='%s_boss.png' % out)
+                if name == 'trio':
+                    pg.screenshot(path='%s_boss_trio.png' % out)
+                for hint in (False, True):
+                    if hint:
+                        pg.evaluate("__test.tap('hint')")
+                        if not pg.evaluate("__test.boss()")['hint']:
+                            faults.append('boss %s: HINT tapped, not shown' % name)
+                        if k == 0:
+                            pg.screenshot(path='%s_boss_hint.png' % out)
+                    if 'textcheck' in opts:
+                        for end in (0, 9999):
+                            pg.evaluate("__test.scroll('boss', %d)" % end)
+                            r = pg.evaluate(TEXTCHECK)
+                            for f in r['bad']:
+                                where = ('hint, ' if hint else '') + ('scrolled' if end else 'top')
+                                print('   boss %s (%s): %s' % (name, where, f))
+                                faults.append('boss %s: %s' % (name, f))
+                pg.evaluate("__test.tap('hint')")
+            if 'textcheck' in opts:
+                print('text boss: %d fights' % len(BOSS_FIGHTS))
+            continue
         pg.evaluate("localStorage.setItem('pd.tab', '%s')" % t)
         pg.reload()
         pg.wait_for_timeout(3500 if t == 'drops' else 1500)

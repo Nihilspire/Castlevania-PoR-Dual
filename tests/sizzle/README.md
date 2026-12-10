@@ -36,6 +36,24 @@ the lower screen as the Dual draws it.
   later `menu.py` shows every slot picture at RGB565, as `Native.stateShot` gives it. 23's take was found by a
   search: a drop is the game's random draw, so the same moves after a pre-wait of 0-15 game frames (`pre`
   `run W`) were run with the two items' nibbles and the kill counts peeked; wait 7 picks up both (`CITY_WAIT`).
+- **2026-12-10 0.39 GIFs, `V39` in `clips.py`:** the user's "Make a sizzle reel 20 seconds gif that shows the boss
+  mechanics we added. Have it show the options in menu, HP bar only, Hint before tap, hint after tap. Put what option
+  is current enabled in the upper left in a box", then "After werewolf, do the same but with the dullhan boss": 24
+  the Werewolf (13th Street), 25 Dullahan (City of Haze), 20 s each, the same storyboard (the comment above `V39`).
+  `SIZZLE_SET=v39` (`VERSION` 0.41, the newest build; its boss parts are 0.39's), work folder `~/por-work/reel-39`.
+  New keys:
+  - `pause` as a list of `(f0, f1)` (two pause menus; `clips.pauses`, and `gframe` / `gcount` / `film_of` /
+    `menu_shown` over all of them, the same as before for one);
+  - `bosshelp` `[(f, n)]` (SETTINGS > BOSS HELP from film frame f; `menu.py` checks its presses set the same);
+  - `boss` (the bars and the panel's reading, `bossfilm.py`);
+  - `caption` 'bosshelp' (the box naming BOSS HELP's value, over the menu too);
+  - page event `('hit', f, name)` (a tap on `__test.hits()`'s named area: 'hint').
+
+  The bosses' beaten bits are cleared in `setup` before the warp. Dullahan's opening scene (about 9 s) runs in `pre`
+  before filming: the X switch is ignored during it. One whip at 135 sometimes hits him twice, so his presses were
+  tried until he lives to the end (600 HP; `press` 160, 230, 500). The app reads the fight while the pause menu is up
+  (`frameLoop` runs `bossFrame` while `running`, which `openMenu` leaves set), so `bossfilm.py` reads the paused
+  game's RAM under the menus.
 - **2026-12-03 untitled cut:** the same with `TITLES = {}` (a blank band) and 02, 07, 11 in their earlier rooms
   (Sandy Grave's sunset, the Entrance, Dark Academy), described in that folder's README.
 - **2026-12-02 reel (0.15):** nine 10 s clips with the user's band titles. Its `clips.py` is gone; its titles
@@ -55,7 +73,8 @@ the project folder's `Sizzle reel renders <date>\` and `Renders\`, never in chat
 | `panel.py K` | The real panel page (`app/assets/link`) in headless Chromium on Playwright's stepped clock, its `Native` answering from that moment's RAM and the ROM; views `low` (1100 x 960, the lower display), `dom` (DOMINUS's column, 768 x 696) and `drawer` (WIDE SINGLE SCREEN, 768 x 1080). `K/panel`, `events.json` (open/shut, fingers) |
 | `menu.py K` | The launcher / pause menu (`app/assets/menu`, the night castle included) at 1920 x 1080 on the stepped clock, keys as `MainActivity` sends them (`pad`), a stand-in `Host` (0.19, the clip's save slots and their pictures from other clips' game screens, a SAVE taking the paused game's screen). Checks the launcher's CONTINUE / the RESUME falls on the frame the clip expects. `K/menu/m%04d.png`, `calls.json` |
 | `compose.py K` | The two displays as `MainActivity` lays them out for each SCREENS mode (and R2's swap), the panel sliding as `setPanel` does, the tab (`tests/tabpreview.html`), fingers; the menu over the top display, the lower one black before CONTINUE, the game held still under the pause menu. `frames/K/g%04d.png` (1920 x 1080), `l%04d.png` (1280 x 960), `meta.json` |
-| `film.sh STEP [K...]` | `game`, `panel`, `menu`, `compose` or `all`, seven clips at a time (all 13: about 6 min) |
+| `bossfilm.py K` (0.39 GIFs) | For a clip with `boss`: compiles the app's own `BossWatch.java` and `BossBars.java` with `BossFilm.java` and runs them on WSL's JVM over the take's RAM (every dump while the game runs, every film frame under a pause menu), with BOSS HELP from `bosshelp`. `K/boss.json`: per film frame what `Native.boss()` gives the panel and the bars as `ScreenView` draws them (name, label, HP and pale shares, alpha). `panel.py` feeds the page from it (stand-in `Native.boss/bossOpens/panelOpen/panel`); `compose.py` draws the bars (`with_bosses`, a copy of `drawBosses` in Roboto) |
+| `film.sh STEP [K...]` | `game`, `boss` (`bossfilm.py`), `panel`, `menu`, `compose` or `all`, seven clips at a time (all 13: about 6 min) |
 | `font.py` | The game's 8 px font from the ROM (the panel's own `por.js`) as a sheet for the band titles |
 | `reel.py STEP OUT [K...] [--work DIR]` | Writes `config.json` and runs `duo_reel.py`: `sheet` (contact sheets), `make` (MP4, GIF, still per clip; two at a time, since four x264 encodes of this frame ran WSL out of memory), `gif` (the GIF alone per clip, four at a time), `reel` (title card, cross-fades, overview), `all` |
 | `duo_reel.py` | The playbook's `templates/showcase/duo_reel.py`; clips are `[k, title, name]` here so the band can be blank before the titles are picked |
@@ -79,6 +98,11 @@ SIZZLE_SET=new python3 tests/sizzle/reel.py gif "<project>/Sizzle reel renders 2
 # 0.34 GIFs (needs WORK/font: font.py once)
 SIZZLE_SET=v34 WORK=~/por-work/reel-34 bash tests/sizzle/film.sh all
 SIZZLE_SET=v34 python3 tests/sizzle/reel.py gif "<project>/Sizzle reel renders 2026-12-06 0.34 GIFs" --work ~/por-work/reel-34
+
+# 0.39 GIFs (needs WORK/font: font.py once; WORK/fonts/Roboto-Regular.ttf, copied from ~/por-work/reel-new/fonts;
+# javac and java in WSL). About 3 min a clip
+SIZZLE_SET=v39 WORK=~/por-work/reel-39 bash tests/sizzle/film.sh all
+SIZZLE_SET=v39 python3 tests/sizzle/reel.py gif "<project>/Sizzle reel renders 2026-12-10 0.39 GIFs" --work ~/por-work/reel-39
 ```
 
 0.31's set needs, in `~/por-work/reel-new`:

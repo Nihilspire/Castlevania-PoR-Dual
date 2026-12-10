@@ -90,3 +90,22 @@ Code (overlay 0, for the DEV build's GOD and PHASE, `docs/roomscan.md`): ApplyDa
 (`sub r2,r2,r4`). Found from DSVEdit's notes on CalcDamageToPlayer's callers.
 
 The panel uses the higher of the two LCKs for drop chances (the controlled character isn't read yet).
+
+## Bosses (0.38, BOSS HP)
+
+Read by the app (`BossWatch.java`), not the panel: the panel gets the result through `Native.boss()`. Seen in the
+desktop driver in every boss fight from the 1000% save (`tests/boss/README.md`, `mkdumps.py`), and on the Europe ROM
+for Dullahan, Keremet and Death (these addresses + 0x3520).
+
+| Address | Size | What | How established |
+|---|---|---|---|
+| 0x0211174C | u32 | Global flags (above): **0x2 from the moment you enter a boss's room** (0x83 as it loads, then 0x2 through the fight, still set after the boss falls while you stay), 0x4 once it's beaten | 0.38: every fight's dumps; never set in the 68 ending dumps |
+| 0x020FC500 + 0x160 n | 0x160 | Entity slots. The room's own entities (those its list places, the boss among them) take 0x31-0x80; what a boss throws or calls up (Dagon's tadpoles, a copy of Loretta, Medusa's snakes) 0x81 on | 0.38: every fight; slot 0x81 on never held a boss itself |
+| slot +0x00 | u32 | Code run each frame: a boss's own is in its overlay (0x022xxxxx, Europe 0x022dxxxx); some parts run arm9 code (0x0201291C, Europe 0x02012B58) and still carry the boss's id | 0.38: Dullahan's armour pieces, Balore's, Gergoth's and Aguni's parts |
+| slot +0x120 | u16 | Bit 0x80 alive, 0x40 dying (HP reached 0, 0x80 gone) | 0.38: every fight's end |
+| slot +0x128 | u16 | HP. There is no max HP anywhere in the slot (searched for the ROM's HP and the HP at the start) | 0.38 |
+| slot +0x132 / +0x133 | u8 / u8 | Enemy id (0x81-0x9A the bosses, `POR.enemies`) / type: a boss's main slots are 0; Legion's shell of bodies (500 HP each) and Abaddon's locusts are 1; Loretta, and Death beside Dracula, are 1 alone | 0.38 |
+| 0x02111A32 | u8 | Sector (above): with the area, picks the full HP of the bosses the game sets apart as they start: Death in area 0 sector 7 3333 (ROM 4444), Stella in area 0 sector 8 1875 (2500); in area 9 (the Nest of Evil) the Doppelganger 4000 (2000) and Fake Grant 3500 (3800) | 0.38: their HP at the fight's start in the driver, and a state loaded mid-fight |
+| 0x021119DC | u32 | Bosses beaten, a bit each (the 1000% save: 0x00F9FFFE); a fight's room skips its boss while its bit is set | Dec 10 (`tests/boss/watch.py`): cleared before each warp in, set as the boss falls. The final fight: Dracula or Death falling sets bit 0x00020000 and ends it at once (a scene, then True Dracula, 0x00040000 as he falls) |
+| 0x02111BB0 | u32 x 2 | Story events seen, bit n = event n: a room's event object (entity type 2, `var_a` its number) plays only while its bit is clear, and its scene starts some fights. The 1000% save: 0xC00F7FFE / 0x000000F8. Bit 9 Stella's scene before the Master's Keep, 12 Death's in his tower: a warp in skips the scene, and the boss stands frozen unless its bit is cleared too | Dec 10: `watch.py`'s `stella_ev` / `death_ev` against `stella_in` / `death_in`; the room's entity list (metadata at [0x02111768], list at +0x14, 12 bytes an entity: x, y, b4, type, subtype, `var_a` u16 at +8, `var_b` +10, ends at x = 0x7FFF) |
+| slot (0x81 on), Death | | Death's chain move: a turning square of chains whose corner ring is an id-0x90 slot with 300 HP and alive bits 0x88, from 0x81 on (code 0x022E1254), so the app's reading (0x31-0x80) never shows it. True Dracula's 9999-HP piece (alive 0x88) is the same kind | Dec 10, `death_ev` and `dracula_kill4` |

@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.37
+# Portrait of Ruin Dual 0.42
 
 *Castlevania: Portrait of Ruin* (DS, USA or Europe) as a Dual: the game you play and the DS's other screen (the
 map and status), each on its own display, with a **slide-out panel** over the map of things the game
@@ -23,9 +23,9 @@ SETTINGS > SCREENS (two displays: Retroid Pocket Duo, AYN Thor):
 |---|---|---|
 | **ORIGINAL** | The map and status (the DS upper screen), with the panel sliding over it | The game, 4:3, as on the DS (Portrait of Ruin is played on its lower screen) |
 | **SWAPPED** | The game, 4:3 | The map and status, with the panel |
-| **WIDE** (default) | The game widened to the display's shape (0.36; below): 16:9 on the Duo | The map and status, with the panel |
+| **WIDE** (default with two displays) | The game widened to the display's shape (0.36; below): 16:9 on the Duo | The map and status, with the panel |
 | **DOMINUS** | All on one display, as the Dominus Collection does: the game on the left at 4:3 (1152 x 864 on the Duo), the panel always open at the top right, the map and status below it | Black |
-| **WIDE SINGLE SCREEN** | All on one display: the game widened to fill it (16:9 on the Duo, 3:2 on a 960 x 640 screen); L2 or the pull tab slides in the panel; R2 shows the map and status instead of the game | Black |
+| **WIDE SINGLE SCREEN** (default with one display, 0.40) | All on one display: the game widened to fill it (16:9 on the Duo, 3:2 on a 960 x 640 screen); L2 or the pull tab slides in the panel; R2 shows the map and status instead of the game | Black |
 
 **R2 swaps the screens** in play: ORIGINAL and SWAPPED turn into each other; WIDE puts the game on the lower
 display (since 0.36 at that display's shape: 4:3 on the Duo, where 0.6-0.35 kept it 16:9 with bars) and the map
@@ -37,7 +37,10 @@ SCREEN, MAP SHOWN"); picking a mode there starts it unswapped.
 The panel always slides over the map, never over the game, but in the two one-display modes: in DOMINUS
 it doesn't slide (it's always there, and L2 and LINK PANEL do nothing), in WIDE SINGLE SCREEN it slides
 over the right of the picture, the display's height. There the panel draws at 3x, the size it has on
-the Duo's lower display. The menu shows on the top display. On one display the game
+the Duo's lower display; since 0.40 at the display's height / 320, at most 3x (the page is made for 320 rows), and
+the drawer is at least 256 of the panel's columns wide: 3x and 768 px on the Duo as before, 2x and 512 px on a
+960 x 640 screen. With no mode picked in SETTINGS the app starts in WIDE with a second display and in WIDE SINGLE
+SCREEN with one (0.40). The menu shows on the top display. On one display the game
 takes two thirds of the width with the map and panel beside it (ORIGINAL and SWAPPED are the same
 there, at 4:3). Touches on the game picture go to the DS touch screen, wherever it is.
 
@@ -96,10 +99,12 @@ The pull tab on the panel's edge opens and shuts it (L2 too). It takes a tap wel
 to its left and 16 dp above and below, never onto the open panel; at least 48 dp each way. On the Duo that is 67 x
 100 dp around a tab drawn 27 x 68 dp (`TabBox.java`).
 
-The tabs at the top (MASTERY, QUESTS, DROPS, TALK, and THE END after an ending) switch the moment a finger touches
+The tabs at the top (MASTERY, QUESTS, DROPS, TALK, and THE END after an ending; none during a boss fight, when the
+boss page takes the panel over, 0.39) switch the moment a finger touches
 them (0.26), and each takes taps in its whole column from the panel's top edge down into the frame's border: 54 dp
-tall on the Duo's lower display at NORMAL, and never less than 48 dp. **SETTINGS > TAB SIZE** makes the plates taller:
-NORMAL (20 page pixels, 16 before 0.26), LARGE (26), LARGER (32); the labels stay in the game's 8 px font.
+tall on the Duo's lower display at NORMAL, and never less than 48 dp. **SETTINGS > LINK PANEL > TAB SIZE** makes the
+plates taller: NORMAL (20 page pixels, 16 before 0.26), LARGE (26), LARGER (32); the labels stay in the game's 8 px
+font.
 
 
 - **MASTERY:** each sub-weapon you own (of the 23 that can be mastered), its SP against what the ROM
@@ -138,6 +143,8 @@ NORMAL (20 page pixels, 16 before 0.26), LARGE (26), LARGER (32); the labels sta
     picked again when you change rooms, open the panel or tap TALK.
 
   Only that talk is shown; HEARD and NEW count the talks. The tab has no text box: its page runs to the bottom.
+- **In a boss fight** (0.38, below; not a tab since 0.39): the panel is the boss page, a card per boss and a way to
+  win behind its HINT plate.
 
 It slides in from the map display's right edge (the brown and gilded tab, or L2); the text box's back button (on
 TALK, the same button in the page's corner), Back or L2 close it.
@@ -165,6 +172,35 @@ missed card can come back. Saved cards stay on the device, 30 at most.
 
 The DEV app adds a red line, "DEV GOD MODE / PHASE USED", when either was on.
 
+## Boss fights (0.38, 0.39)
+
+The user: "When in a boss room, can we have the boss HP bar pop up and a tip on how to defeat them"; then, on 0.38's
+BOSS tab: "Not a new tab, just it pops up when in a boss room, taking over the link panel. Has the HP bars and a tap
+for hint" (0.39).
+- **HP bars over the game.** Walking into a boss's room, its bar pops up at the top right of the game picture (right
+  of the partner's portrait, in every SCREENS mode): the boss's name, its HP as the game counts it, a red bar that
+  fills as it appears. A hit leaves the lost stretch pale for a moment before it drains away. Up to three bars (the
+  trio, the sisters, Dracula and Death, the two Creatures numbered 1 and 2). A beaten boss's bar says DEFEATED, then
+  fades; the OSD's messages move below the bars while they show.
+- **The boss page takes the panel over** (0.39; 0.38 had it as a BOSS tab). A fight starting opens the panel (not in
+  WIDE SINGLE SCREEN, where the panel would cover the game: an OSD says BOSS HINT IN THE LINK PANEL instead), and
+  while the fight is on the panel is the boss page: no tabs, a BOSS FIGHT plate where they stand (FIGHT OVER for its
+  last moments). Each boss gets a card: its bestiary picture, name, HP on a live bar, and the ROM's weaknesses and
+  resistances. Under them a TAP FOR HINT plate: tapped, HOW TO WIN shows, a short way to beat it written for this app
+  (`app.js` `BOSS_TIPS`; fights of several bosses have their own), and the list scrolls to it; HIDE HINT hides it. A
+  boss new to the fight (True Dracula) hides it again. The sisters' hint says whether you own Sanctuary. Three
+  seconds after the last boss is gone the tabs come back as they were, and the panel shuts if it opened itself; shut
+  by hand, it stays shut until a new boss comes.
+- **SETTINGS > BOSS HELP:** HP BAR AND HINTS (at first), HP BAR ONLY (the bars over the game, the panel left alone),
+  OFF.
+
+How it reads the fight (`BossWatch.java`): every other frame, once the game's boss-fight flag is on, the room's
+entity slots: a boss is a slot with its enemy id (0x81-0x9A) and its own code; one boss may be several slots (its
+parts: the lowest HP counts), and two slots of the same kind with the same code are two bosses. The game keeps no full
+HP, so it's the ROM's, but for four the game sets apart as they start (Death and Stella in their first fights, the
+Nest of Evil's Doppelganger and Fake Grant), or the highest seen this fight if higher. `RAM-MAP.md` "Bosses",
+`tests/boss/README.md`.
+
 ## Widescreen
 
 SCREENS: WIDE: the DS's 256 in the middle exactly as the game draws it, and more of the game's own picture each
@@ -189,7 +225,8 @@ side: SETTINGS > BORDERS, GILDED FRAME, STONE or ROOM MIRRORED. How it works and
 CONTINUE (back where you left off; the app saves there when it goes to the background), START GAME,
 SAVE STATES (four slots, a picture each, SAVE and LOAD, press again to confirm), CHANGE ROM, SETTINGS
 (SCREENS ORIGINAL / SWAPPED / WIDE / DOMINUS / WIDE SINGLE SCREEN, the WIDE ones with their shape since 0.36, BORDERS GILDED FRAME / STONE / ROOM MIRRORED in WIDE, SMOOTH
-PICTURE, TAB SIZE NORMAL / LARGE / LARGER (0.26), HIGHLIGHT LAST KILL and HELD DROPS IN GREEN ON / OFF (0.34),
+PICTURE, LINK PANEL (0.38, a page: TAB SIZE NORMAL / LARGE / LARGER (0.26), HIGHLIGHT LAST KILL and HELD DROPS IN
+GREEN ON / OFF (0.34), BACK), BOSS HELP HP BAR AND HINTS / HP BAR ONLY / OFF (0.38, which said TIPS),
 REWIND ON / OFF (0.24), RETROACHIEVEMENTS (0.28: ON / OFF,
 LOG IN / LOG OUT), CONTROLLER BUTTONS), EXIT. In play the pause menu has RESUME, LINK PANEL, SAVE
 STATES, SETTINGS, QUIT TO TITLE. The launcher's last line says which release is in (ROM: USA or ROM: EUROPE, 0.27).
@@ -231,6 +268,7 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
   between the tabs and a list with a card or quest row half scrolled out. About 2 minutes. Run in place.
 - `tests/textcheck/textcheck.sh` runs at each TAB SIZE since 0.26 (`TABSIZES="0"` for NORMAL alone). Since 0.27 it
   takes another ROM and its dumps: `ROM=~/por-work/eu/eu.nds DUMPS=~/por-work/eu/dumps RAMS="eu_keep eu_newgame eu_play"`.
+  Since 0.40 it also checks the Konkr's drawer (512 x 640 at 2x); `SIZES="spec;spec"` runs only the sizes given.
 - `tests/region/region.sh` (0.27): the two releases (`Ds.region`) and each one's own save states (`Ds.swapStates`) on
   the plain JVM: slots moved aside and brought back exactly, the battery save untouched. A second. Run in place.
 - Europe (0.27): `../research/europe-support.md` has the tables, the overlays and the test states (`~/por-work/eu`).
@@ -258,6 +296,9 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
 - Other widths (0.36): `SCAN_WIDE=16 python3 tests/roomscan/scan.py ...` scans every room at that width, and
   `tests/roomscan/width*.py` compare it with a 16:9 scan (`tests/roomscan/README.md`); `WIDE_E=16` runs the room-end
   scripts, `drop7.py` and `px17.py` at it. Any width added to `WIDE_FITS` is scanned first.
+- A core change against the build before (Dec 9): scan again at each width and compare to the pixel
+  (`tests/roomscan/scancmp.py`, `endcmp.py`), and every frame of the walk with a desktop switch on and off
+  (`tests/roomscan/stripscan.py`, `stripcmp.py`; the driver's `whash`). `tests/roomscan/README.md`.
 - `tests/savefile/savefile.sh` (0.37): `SaveFile.java` on the plain JVM (`SaveFileTest.java`): the formats taken
   (raw, padded, repeated, `.dsv`, short `.dsv`, Action Replay `.duc`) and refused, `dsv()` byte for byte the core's
   own `rom.dsv`, the slots with a game against SELECT DATA for five saves, and the store (nothing lost through imports
@@ -265,8 +306,119 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
 - `tests/savefile/boot.sh` (0.37): imported saves in the driver against the core's own file: SELECT DATA, file 1
   loaded (the game's memory), saving at the statue into the imported file, booted again, EXPORT. `DUO_SAV=` adds a
   real `.sav` from another emulator (kept outside the tree). About 4 minutes. Pictures in `~/por-work/savefile`.
+- `tests/boss/boss.sh` (0.38): BOSS HP. The reader (`BossWatch.java`) on the plain JVM over RAM dumps of every boss
+  fight (`tests/boss/mkdumps.py` makes them in the driver) and the endings', the bars' timing (`BossBars.java`) with
+  made-up time and through real fights, then the panel's boss page in headless Chromium fed the reader's own readings.
+  About a minute. Run in place. `textcheck.sh` checks the boss page's text too (hint hidden and shown).
+  `tests/boss/README.md`.
 
 ## Changes
+
+### 0.42 (2026-12-10)
+**Doors and pickups drawn in WIDE's sides, and the boss hints checked against the real fights.** Published on GitHub
+as v0.42 (the user: "Yes build, then push to github").
+- **Doors and pickups** (a side session's port of Order of Ecclesia Dual 0.11's door fix, then the user's "Also check
+  items that are drops. Some seem to not redner if off the original 4:3 size. Most egergious so far is the meat room
+  in the first painting"): the game skips drawing two door objects (0x82 at a room's edge, -16..0x110; 0x22 the boss
+  door, -8..0x108) and every pickup (lying in a room or dropped, more than 16 px past its screen) once they're off the
+  DS screen, so in WIDE's sides they were missing (City of Haze's butcher's room 1:0:3 the worst). `cheats/engine.c`
+  `por_door_frame` and `por_pickup_frame` widen those bounds by WIDE's reach each frame, drawing only, USA and Europe
+  (`docs/widescreen.md` "Dec 10"). Left as they are: candles (their bound also gates their hitbox) and the enemies'
+  draw bound (-64..0x140).
+- **Boss hints** (the user's "Yes check them", told 0.38's were written from memory): every fight but Whip's Memory
+  filmed in the driver (`tests/boss/watch.py`) and each hint checked claim by claim; eight had something wrong and
+  many claims never showed. `BOSS_TIPS` now says only what the fights showed (`tests/boss/README.md` "The tips").
+  The sisters' hint has the user's own line, "A taunt can help get them close enough for Sanctuary".
+
+**Tested on the PC:** doors and pickups walked by in USA and Europe, a Zombie's drops on both sides, a pickup in the
+side picked up alike, width changes, `offcheck.sh` at 43 and 16, the room scan at 16:9 and 3:2 (game screens
+identical; `docs/roomscan.md` "Dec 10"). `tests/boss/boss.sh` and the boss page's text check (5 sizes, 3 TAB SIZEs, 0
+faults). Release library: no DEV code, desktop switches or build paths; the DEV APK has the DEV library. Not on a
+device.
+
+### 0.41 (2026-12-10)
+**WIDE no longer loses pieces of 3D enemies** (Phantom Hourglass Dual 0.2's core fix, ported at another session's
+brief; the user's "Water clips through" there, on the Duo). WIDE draws its sides, and at a room's end the middle too,
+from copies of the game's polygon list that keep only the polygons reaching that band (`raster/workers.c`
+`wide3d_copy_list`). It read each polygon's vertex count as the whole packed word, but the count is the word's low
+nibble: the geometry sets bit 6 on every other triangle of a strip (0x43 = 3 vertices), so read whole such a triangle
+near the end of the frame's list looked like it ran past the vertex bank and was left out. It now reads the low nibble,
+as the rasterizer does (`span.c`, `bands.c`).
+- **What it fixes here:** City of Haze's jellyfish tentacles had gaps or missing pieces, and Nest of Evil's flying
+  swords lost most of their broad blades (the giant sword its grip). At a room's end the middle is drawn the same way,
+  so there a missing tentacle showed in the middle of the picture, not only at the side.
+- The game's own screen is unchanged (the copies feed only WIDE's extra passes). Core only: the app is 0.40's, the
+  version aside.
+
+**Tested on the PC:** the room scan at 16:9 with the old driver and the fixed one (`tests/roomscan/scancmp.py`): every
+game screen identical; 17 of 3,709 wide pictures changed, all in City of Haze (1:0:10, 1:0:20, 1:0:22) and the Nest of
+Evil (9:0:24, 9:0:33), each the missing triangles drawn (looked at: `..\Renders\wide-0.41`); the checker's flags the
+same in every shot, no `middle` fault. At a room's end against the game's screen (`endcmp.py`): 6 shots closer, 3
+further, all three in 9:0:33, where the giant sword already sat a shift off its place in both builds (an older fault:
+the fix draws more of it there). At 3:2 the same: 12 shots changed in the same rooms, flags the same. Release library:
+no DEV code, desktop switches or build paths; the DEV APK has the DEV library (`apkcmp.py`). Not on a device.
+
+### 0.40 (2026-12-10)
+**One-screen devices** (Order of Ecclesia Dual 0.9's two changes, from the user on a Konkr Pocket Advance, one
+960 x 640 screen: "Yes, make it default"; "text is too cramped on the konkr screen in the link panel. Can't really
+read as it cuts off").
+- **The default screen mode follows the displays:** with no mode picked in SETTINGS, WIDE SINGLE SCREEN when there's
+  one display, WIDE when there's a second (the Duo, as before). Through 0.39 the default was always WIDE, which on one
+  display splits the screen 2:1 for the two DS screens and left the launcher on two thirds with a black third. A mode
+  picked in SETTINGS still wins. `MainActivity` `screenMode`, `secondDisplay` (also `layoutScreens`'s).
+- **The panel on one display is scaled to the screen's height:** `panelScale` = the height / 320, at most 3x (the page
+  is made for 320 rows), for `Native.minScale` in DOMINUS and the WIDE SINGLE SCREEN drawer; the drawer is at least
+  256 of the panel's columns wide (`PANEL_COLS`). The Duo: 3x and 768 px as before. A 960 x 640 screen: 2x and 512 px
+  (the same 256 columns as the Duo's drawer), where the fixed 3x gave a 384-px drawer of 128 columns.
+- App only: the library is 0.39's, byte for byte.
+
+**Tested on the PC:** `tests/textcheck/textcheck.sh` at the Konkr's drawer, 512 x 640 at 2x (now one of its standing
+sizes): every tab, every quest and card, the boss page through 32 fights with the hint hidden and shown, the three
+USA dumps and the three Europe ones at all three TAB SIZEs, 0 faults; `tests/keymap/keymap.sh` with `menutest.py`.
+**On the Konkr:** installed, the launcher filling the screen, the drawer laid out 512 px wide (read from the device's
+view tree). Not yet played there; not on the Duo.
+
+### 0.39 (2026-12-09)
+**The boss page takes the Link panel over, with the hint behind a tap** (the user, on 0.38's BOSS tab: "Not a new tab,
+just it pops up when in a boss room, taking over the link panel. Has the HP bars and a tap for hint").
+- `app.js` "BOSS": no BOSS tab; while a fight is on, no tabs at all, a BOSS FIGHT plate in their place, the cards, and
+  a TAP FOR HINT / HIDE HINT plate pinned under the list (its tap area 48 dp or more); the hint hidden for each new
+  boss. After the fight the tabs come back as they were.
+- SETTINGS > BOSS HELP reads HP BAR AND HINTS (was TIPS); the WIDE SINGLE SCREEN OSD reads BOSS HINT IN THE LINK PANEL.
+- App only: the library is 0.38's, byte for byte.
+
+**Tested on the PC:** `tests/boss/boss.sh` (the page: no tabs in a fight, the hint hidden, shown and hidden, kept
+through hits and a scene, hidden again for True Dracula, the plate under the list and inside the page at four panel
+sizes and two TAB SIZEs, every tip, the real readings), `linktest.py --tabs=boss --textcheck` through 32 fights with
+the hint hidden and shown at four sizes and three TAB SIZEs, `menutest.py`, `tabtap.sh`. Not yet on a device.
+
+### 0.38 (2026-12-09)
+**Boss fights: HP bars over the game and the panel's BOSS page with a way to win** (the user: "When in a boss room,
+can we have the boss HP bar pop up and a tip on how to defeat them"; "Boss fights" above).
+- `BossWatch.java` (the reading, plain Java), `BossBars.java` (the bars' timing and place, plain Java), `ScreenView`
+  draws them; `MainActivity` "BOSS HP (0.38)" reads every other frame and hands the panel `Native.boss()`,
+  `bossOpens()` and `panelOpen()`.
+- The panel (`app.js` "BOSS"): the page, its tab, `BOSS_TIPS`. No new RAM reads in the panel's poll (the Link's
+  BLOCKS stay as they were); the Link and the Guide have no `Native.boss` and never show it.
+- **SETTINGS changed:** TAB SIZE, HIGHLIGHT LAST KILL and HELD DROPS IN GREEN moved to a page of their own, SETTINGS >
+  LINK PANEL (at 10 rows SETTINGS had to close up; 0.34's note), and BOSS HELP is new. SETTINGS has 9 rows in the WIDE
+  modes, 8 in the others.
+- The core change below ("After 0.37") is in this build's library.
+
+**Tested on the PC:** `tests/boss/boss.sh` (the reader: 168 checks over 68 USA fight dumps, 3 Europe and 68 ending
+dumps; the bars: 47; the page: opening and shutting, tabs, every tip reached, the real readings of 42 fights),
+`textcheck.sh` with the BOSS page through 32 fights at the four panel sizes, `menutest.py` (LINK PANEL, BOSS HELP).
+Not yet on a device: the bars as drawn over the game (ScreenView's paint doesn't run on the PC), the panel opening
+itself on a fight, the tips against the fights.
+
+### After 0.37 (2026-12-09, in the core; in 0.38)
+**WIDE's side copies start continued strips anew** (`gpu3d/wide3d.c` `side_copy`, Order of Ecclesia Dual 0.8's fix,
+ported at another session's brief). A strip the game continues from the batch before takes its first two vertices from
+the vertex bank; a side's copy of that batch could have dropped them (all past its own edge), losing or smearing that
+polygon (Ecclesia: a wedge of a spotlight ring at 3:2). In Portrait of Ruin **it changes no picture**: every room
+scan shot at 3:2, 16:10, 5:3 and 16:9 identical to 0.36's, every frame of the scan's walk in the 88 rooms that draw
+such strips identical with and without it at each width, 0.36's 222 room ends at 3:2 byte for byte
+(`docs/roomscan.md` "Dec 9"). So it waits for the next build; this section becomes part of that version's entry.
 
 ### 0.37 (2026-12-09)
 **SAVE FILE: import and export the game's save** (the user: "Where do i add my save game file", then "Yes, build

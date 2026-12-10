@@ -257,6 +257,104 @@ reads the width generically; the scan proves it. Same DEV driver (0.35's library
   8:0:3's right end: no black column at any step, the walls and pillars 256 of 256 columns, nothing black where
   the game isn't. The borders drawn at 3:2 (`..\Renders\wide-0.36\borders-3x2-vs-16x9.png`).
 
+## Dec 9 (after 0.37): strips continued across batches (`side_copy`, from Order of Ecclesia Dual 0.8)
+
+Order of Ecclesia Dual (forked from 0.36) found a fault at 3:2 in the 3D side copies, code that came from here. A strip
+the game continues from the batch before (run type 6 or 7) draws its first polygon from the two vertices the previous
+batch wrote to the vertex bank. Each side copies the batch (`memcpy(s, ctx, offsetof(gpu3d_t, vertex_bank))`); a
+side whose copy of the previous batch dropped those two vertices (all past its own screen's edge, where the game's
+screen kept them) drew that polygon from vertices that weren't there: lost or smeared (Ecclesia 8:0:3: a wedge of a
+spotlight ring at 3:2; Kalidus: a rock triangle at 16:9). Its fix is ported here: `wide3d.c` `side_copy` makes each
+side's copy (the main side loop, the middle at a room's end, `mirror_pass`) start such strips anew, 6 as 2 and 7 as 3,
+so the two vertices are written again from the batch's own list. Ecclesia 0.8's other two changes are not ported:
+`move_for` (its tag 0 is world things; here tag 0 is the 3D HUD and stays on the screen) and `strip_pass` (Kalidus'
+rocks). Desktop: `POR_WIDE_OLDSTRIPS=1` the old way, `POR_WIDE_STRIPS=1` logs each strip started anew.
+
+**Result: no picture changed, at any width, in any frame checked.** So no build: the fix is in the core worktree and
+`native/seedless-dual.patch` (2,620 lines, was 2,595; applies to `ef1a4ba`) and goes out with the next build; 0.37's
+library is 0.35's.
+
+- **Portrait of Ruin does draw such strips** (`POR_WIDE_STRIPS=1` over the scan's walk at 3:2): 88 of the 806 rooms,
+  34,044 runs started anew (25,356 quad strips, 8,688 triangle strips): translucent polygon ID 0 strips (tag 1) in 45
+  rooms as a room fades in after the warp; opaque ID 0 (tag 0) in 11 rooms of areas 3 and 4; an effect over IDs
+  21-63 in 14 rooms; a few others (IDs 19, 25, 41, 50). Room list: `~/por-work/stripscan/strip-rooms.txt`.
+- **The room scan** at 16, 26, 32 and 43 (tags `f16` ... `f43`, the same script and states as 0.36's `w16` ...
+  `w43`; `tests/roomscan/scancmp.py`): **3,709 of 3,709 shots identical to the pixel at each width**, every game
+  screen identical too. At a room's end against the game's own screen (`tests/roomscan/endcmp.py`, after Ecclesia's;
+  rows 40 down): 2,057 / 1,643 / 2,044 / 2,047 room-end shots at 43 / 16 / 26 / 32, none closer, none further.
+- **Every frame, not only the shots** (`tests/roomscan/stripscan.py`, `stripcmp.py`; the driver's new `whash`): the
+  scan's shots are 3,709 frames and these strips mostly last a few, so the scan's walk was run again with every
+  frame's wide picture hashed (every `run N` a frame at a time, and 150 frames after each warp), the fix on and off
+  (`POR_WIDE_OLDSTRIPS=1`), over the 88 rooms: **22,582 frames per width, identical at 16, 26, 32 and 43** (8,469 to
+  8,579 of them right after a strip was started anew). Rooms with no such strip go through the same code either way.
+  The first try at 3:2 compared a run over every room with one over the 88: 28 frames differed, each a room's first
+  frame after `load 1`, whose wide picture still depends on the room before it in the chunk; over the same room list,
+  none.
+- **Room ends at 3:2, column by column** (0.36's `tests/roomend/endall.py` with `WIDE_E=16`, the same 69 rooms, 222
+  ends): every picture and log byte-identical to 0.36's (5,967 of 5,994 files; the other 27 are `err` logs that differ
+  only in qemu's start-stall retries); `endsum.py` the same lines: none black where the game isn't, the same 42 holds
+  stopped short. The 0.36 folders are in `~/por-work/roomend/before-side_copy`.
+- **Not covered:** what the scan's walk never meets (fights, bosses, spells and sub-weapons, cutscenes), with GOD and
+  PHASE on and the player held. The fix only changes a side's copy of a continued strip, the same code Ecclesia
+  checked; anything it changes there would be a polygon a side used to lose.
+
+## 0.41: the side copy's vertex count (from Phantom Hourglass Dual 0.2)
+
+`raster/workers.c` `wide3d_copy_list` read a polygon's packed `vertex_count` whole, so a strip triangle with bit 6 set
+near the end of the frame's list was dropped from every shadow copy (both sides, and the middle at a room's end); now
+it reads the low nibble (`docs/widescreen.md` "0.41"). Checked as `side_copy` was: the same scan with the old driver
+(kept in `~/por-work/oldcount-build`, run with `POR_BUILD=` that folder) and the fixed one, compared shot by shot.
+
+- **16:9** (tags `pre43v`, `fix43v`; `scancmp.py`): every game screen identical; **17 of 3,709 wide pictures
+  changed**, in five rooms: City of Haze 1:0:10, 1:0:20, 1:0:22 and the Nest of Evil 9:0:24, 9:0:33. Each looked at
+  (`scansheet.py`, `..\Renders\wide-0.41`): City of Haze's jellyfish tentacles drawn whole where the old picture had
+  gaps or lost pieces (left side at shift 0; the middle at a room's end), the Nest of Evil's flying swords' broad
+  blades and the giant sword's grip drawn where the old picture had a thin blade or none. The checker's flags the same
+  in every shot (`widthflags.py pre43v fix43v`), no `middle` fault, no crash.
+- **Room ends at 16:9** (`endcmp.py`): of 2,057, 6 closer to the game's screen (1:0:20, 1:0:22), 3 further (9:0:33
+  shots 1, 3, 4). In those three the giant sword is drawn a shift off its place against the game's screen in both
+  builds: an older fault (the sword stays with the screen at a room's end instead of moving with the room), which the
+  fix makes count for more by drawing the grip there too. Not this fix's; listed in the open issues.
+- **3:2** (tags `pre16v`, `fix16v`; the old driver run with `POR_BUILD=~/por-work/oldcount-build`): every game screen
+  identical; **12 of 3,709 wide pictures changed**, in the same five rooms, the same kind (`..\Renders\wide-0.41\w16`);
+  flags the same in every shot, no `middle` fault, no crash. Room ends: of 1,643, 5 closer, 3 further (9:0:24/4,
+  9:0:33/3, 9:0:33/4: the swords a shift off, as above).
+- **Not covered:** frames between the scan's shots (`stripscan.py` was not run: with the fix's changes expected
+  wherever a strip ends a frame's list, a frame-by-frame diff would be all changes and say nothing on its own), and
+  what the scan's walk never meets (fights, bosses, spells and sub-weapons, cutscenes).
+
+## Dec 10 (after 0.41): the doors' bounds (from Order of Ecclesia Dual 0.11)
+
+`cheats/engine.c` `por_door_frame` widens the two door objects' draw bounds by WIDE's reach (`docs/widescreen.md`
+"Dec 10"). The scan run again with the new driver against 0.41's (tags `fix43v` / `d43`, `fix16v` / `d16`):
+
+- **16:9**: every game screen identical; **0 of 3,709 wide pictures changed** (`scancmp.py`); room ends 2,057 the
+  same (`endcmp.py`); no crash.
+- **3:2**: every game screen identical; **0 of 3,709 wide pictures changed**; room ends 1,643 the same; no crash.
+- **Why nothing changed**: the scan never has a door where the game's cull bites. Its shots in the rooms holding a
+  door object (0x82 or 0x22, from the ROM's entity lists) are at shift 0 (the camera far from the door), 27 (the
+  game's camera 16 px from the room's end: the door at screen x -16, which the game draws) or 43 (at the end); none
+  at the shifts in between. So the scan shows only that nothing else changed. The door itself was checked by walks
+  away from four doors, 7 shots each, old driver against new and the game's bounds (`POR_WIDE_DOORSTILL=1`), USA
+  and Europe: two shots per door changed, only in the door's columns, every game screen identical
+  (`..\Renders\doors-wide`).
+
+### The pickups' bound (Dec 10, after 0.41)
+
+`cheats/engine.c` `por_pickup_frame` widens the pickups' draw bound (-16..0x110 across) by WIDE's reach
+(`docs/widescreen.md` "Pickups in WIDE's sides"). The scan was run again with the doors and pickups driver against the
+doors-only scan (tags `d43` / `p43`, `d16` / `p16`):
+
+- **16:9**: every game screen identical; **0 of 3,709 wide pictures changed**; room ends 2,057 the same; no crash.
+- **3:2**: every game screen identical; **0 of 3,709 changed**; room ends 1,643 the same; no crash.
+- **Why nothing changed**: the scan plays the 1000% save, which has most pickups taken. The few still lying in rooms
+  (5 in the scan's shots, "Other checks" below) are never in a side more than 16 px past the game's screen. The walk
+  (warp, hold, pan) doesn't fight, so there are no drops. So the scan shows only that nothing else changed.
+- **The pickup itself** was checked by walks: the butcher's room 1:0:3 with its pickup's flag cleared (USA and
+  Europe), and a Zombie's drops in City of Haze's square 1:0:19 (left and right side). Each walk ran with 0.41's
+  driver, the new one, and the new one with `POR_WIDE_PICKUPSTILL=1`. Only the shots with the pickup in a side
+  changed, only in its pixels, and every game screen was identical (`..\Renders\pickups-wide`).
+
 ## Other checks
 
 - **Middle and stop**: no shot in either run. The middle is the game's own screen at shift 0, and the

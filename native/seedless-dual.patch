@@ -531,7 +531,7 @@ index 0be20eb..2deb0ca 100644
      uint8_t *work = (uint8_t *)&state_write_work;
      while (rd32(work + 0x83c) != 0)
 diff --git a/src/frontend/cheats/engine.c b/src/frontend/cheats/engine.c
-index 71e542b..0817d05 100644
+index 71e542b..f74273c 100644
 --- a/src/frontend/cheats/engine.c
 +++ b/src/frontend/cheats/engine.c
 @@ -6,6 +6,7 @@
@@ -542,7 +542,7 @@ index 71e542b..0817d05 100644
  #include "mem_access.h"
  
  static uint8_t *base_page(uint64_t entry)
-@@ -27,6 +28,192 @@ static uint64_t entry_page(const uint8_t *machine, uint32_t address)
+@@ -27,6 +28,324 @@ static uint64_t entry_page(const uint8_t *machine, uint32_t address)
  
  typedef int (*fn_fflush)(void *);
  
@@ -618,6 +618,133 @@ index 71e542b..0817d05 100644
 +    uint32_t aligned = address & ~3u;
 +    wr32(m->bus.main_ram + (aligned & 0x3fffffu), value);
 +    jit_watch_write32((uint8_t *)&m->arm9, aligned);
++}
++
++/* Portrait of Ruin Dual (Dec 10, after 0.41; Order of Ecclesia Dual 0.11's door fix): the doors in WIDE's sides.
++ * Two special objects draw themselves in 3D (the routine in their slot's +4) only while their place is within
++ * [lo, hi] columns of the camera (G + 0x1B78C, 0x021119FC): `ldr r3, [r0, #0x78c]` (the camera x), then
++ * `mvn r0, #k` (lo = -k-1), `cmp r2, r0`, `addlt`/`poplt`, `cmp r2, #hi`, `addgt`/`popgt`, then the same for rows
++ * (0..0x100, left as it is). So a door past the DS screen's edge, in a WIDE side, wasn't drawn at all (0:6:0's door
++ * at the room's left end: gone from the left side from camera 32 on). Both bounds move out by the width past the
++ * screen (twice with room edges, as DrawTiles' columns): the door is 3D, so the sides' passes take it and the DS's
++ * own screen clips it as before. Past the cull the routines write only their own slot's draw fields (+0x24..+0x2C,
++ * +0x74 bit 0x20, +0x84, +0x8A) and draw. Found by every camera read in the ARM9 and the overlays followed by a
++ * column bound: these two, no other (in Ecclesia they are in overlays; here in the ARM9, so always loaded and
++ * written only when WIDE's width changes, flushed with the tile patch's words).
++ *   0x02072544 (+4 of object 0x82, the door at a room's edge, x at +0xD0): -16..0x110
++ *   0x02071E44 (+4 of object 0x22, the boss door, x at +0x30): -8..0x108
++ * Europe's ARM9 holds the same words 0xD78 later (POR_EU_DOOR_SHIFT). POR_WIDE_DOORSTILL=1 (desktop) keeps the
++ * game's bounds; POR_WIDE_DOORDBG=1 prints each write. */
++#define POR_EU_DOOR_SHIFT 0xD78u
++#define POR_DOOR_CAM_LDR  0xE590378Cu   /* ldr r3, [r0, #0x78c]: the camera x */
++#define POR_DOOR_CMP_LO   0xE1520000u   /* cmp r2, r0 */
++struct por_door_site {
++    uint32_t ldr_at, mvn_at, hi_at;     /* the camera read, the low bound's mvn, the high bound's cmp */
++    uint32_t mvn_old, hi_old, gt_add, gt_pop;
++    uint32_t hi;                        /* the high bound */
++};
++static const struct por_door_site por_door_sites[] = {
++    /* object 0x82, the door at a room's edge */
++    { 0x02072568u, 0x02072590u, 0x020725A4u, 0xE3E0000Fu, 0xE3520E11u, 0xC28BD04Cu, 0xC8BD89F0u, 0x110u },
++    /* object 0x22, the boss door */
++    { 0x02071E60u, 0x02071E88u, 0x02071EA0u, 0xE3E00007u, 0xE3520F42u, 0xC28DD048u, 0xC8BD8070u, 0x108u },
++};
++#define POR_DOOR_SITES ((int)(sizeof por_door_sites / sizeof por_door_sites[0]))
++
++/* Returns whether a word was written (the caller flushes). `past` = columns past the screen to draw (0: the
++ * game's own bounds). */
++static int por_door_frame(nds_t *m, uint8_t *ram, int past, uint32_t shift)
++{
++    uint32_t add = past > 0 ? ((uint32_t)past + 3u) & ~3u : 0u;   /* the cmp's immediate takes multiples of 4 */
++    if (add > 160u) add = 160u;
++#ifdef POR_HOST
++    { static int still = -1; if (still < 0) still = getenv("POR_WIDE_DOORSTILL") != NULL; if (still) add = 0u; }
++#endif
++    int wrote = 0;
++    for (int i = 0; i < POR_DOOR_SITES; i++) {
++        const struct por_door_site *s = &por_door_sites[i];
++        const uint32_t mvn_at = s->mvn_at + shift, hi_at = s->hi_at + shift;
++        uint32_t mvn = rd32(ram + (mvn_at & 0x3fffffu)), hi = rd32(ram + (hi_at & 0x3fffffu));
++        if (rd32(ram + ((s->ldr_at + shift) & 0x3fffffu)) != POR_DOOR_CAM_LDR
++            || rd32(ram + ((mvn_at + 4u) & 0x3fffffu)) != POR_DOOR_CMP_LO
++            || rd32(ram + ((hi_at + 4u) & 0x3fffffu)) != s->gt_add
++            || rd32(ram + ((hi_at + 8u) & 0x3fffffu)) != s->gt_pop
++            || (mvn & 0xFFFFFF00u) != (s->mvn_old & 0xFFFFFF00u) || (hi & 0xFFFFF000u) != (s->hi_old & 0xFFFFF000u))
++            continue;   /* not the game's words or ours */
++        uint32_t want_mvn = add ? (s->mvn_old & 0xFFFFFF00u) | ((s->mvn_old & 0xFFu) + add) : s->mvn_old;
++        uint32_t want_hi = add ? (s->hi_old & 0xFFFFF000u) | 0xF00u | ((s->hi + add) >> 2) : s->hi_old;
++        if (mvn != want_mvn) { por_code_write32(m, mvn_at, want_mvn); wrote = 1; }
++        if (hi != want_hi) { por_code_write32(m, hi_at, want_hi); wrote = 1; }
++#ifdef POR_HOST
++        { static int dbg = -1; if (dbg < 0) dbg = getenv("POR_WIDE_DOORDBG") != NULL;
++          if (dbg && (mvn != want_mvn || hi != want_hi))
++              fprintf(stderr, "doors: site %d %08x %08x -> %08x %08x\n", i, mvn, hi, want_mvn, want_hi); }
++#endif
++    }
++    return wrote;
++}
++
++/* Portrait of Ruin Dual (Dec 10, after 0.41; the user: "Also check items that are drops. Some seem to not redner if
++ * off the original 4:3 size. Most egergious so far is the meat room in the first painting"): pickups in WIDE's sides.
++ * Every pickup (an item lying in a room or dropped by an enemy, a heart, money; all five pickup creators in overlay 0
++ * give their slot's +4 the same routine, 0x021E60A0) is a 2D sprite, and that routine sends it to OAM only after
++ * the on-screen test 0x021DA800(slot, lo, top, hi, bottom) passes: x from +0x30 against the camera (G + 0x1B78C),
++ * -16..0x110 columns, -16..0xD0 rows:
++ *   0x021E61A0 mvn r1, #0xf     lo (-16)          -> mvn r1, #(0xf + add)
++ *   0x021E61A4 mov r5, #0xd0    bottom
++ *   0x021E61A8 mov r0, r7       the slot
++ *   0x021E61AC mov r2, r1       top = lo          -> mvn r2, #0xf (the rows stay the game's)
++ *   0x021E61B0 mov r3, #0x110   hi                -> mov r3, #(0x110 + add)
++ *   0x021E61B4 str r5, [sp]
++ *   0x021E61B8 bl 0x021DA800
++ * So a pickup more than 16 px past the DS screen's edge was dropped from OAM and from the sides with it (the
++ * butcher room 1:0:3's pickup at x 64: in the left side at camera 72, gone at 87). Past the test the routine only
++ * writes the slot's screen place (+0x24, +0x28, +0x2C) and draws (0x0202C384); its timers and blinking run before
++ * the test. The sides' OAM scan takes a sprite whose 9-bit x is past 255 as right or left of the screen (gpu2d/obj.c);
++ * the DS's own screen shows none of the new ones (x 256..495 for a 16-px sprite at these bounds). Overlay 0, so the
++ * words are checked every frame and written again if the overlay comes back; Europe's are 0x7760 on
++ * (POR_EU_PICKUP_SHIFT). Not changed: the candles' routine 0x021DB4F4 (its -16..0x110 test also gates the candle's
++ * hit box: game logic) and the generic draw 0x021DB0A4 (-64..0x140, enemies and most objects).
++ * POR_WIDE_PICKUPSTILL=1 (desktop) keeps the game's bounds; POR_WIDE_DOORDBG=1 prints each write. */
++#define POR_PICKUP_AT       0x021E61A0u
++#define POR_EU_PICKUP_SHIFT 0x7760u
++static const uint32_t por_pickup_old[7] = {
++    0xE3E0100Fu, 0xE3A050D0u, 0xE1A00007u, 0xE1A02001u, 0xE3A03E11u, 0xE58D5000u, 0xEBFFD190u };
++
++static int por_pickup_frame(nds_t *m, uint8_t *ram, int past, uint32_t shift)
++{
++    uint32_t add = past > 0 ? ((uint32_t)past + 3u) & ~3u : 0u;   /* the mov's immediate takes multiples of 4 */
++    /* A sprite left of the screen (a 16-px pickup at the bound: 9-bit x 488 - add) must stay above where the sides'
++     * OAM scan still takes x as right of the screen (gpu2d/obj.c: up to 256 + wide - move, at most 256 + past), so
++     * add <= 228 - past: 88 at 16:9 with room edges (past 86); only widths past 57 get less than past. */
++    {
++        uint32_t lim = past < 228 ? (uint32_t)(228 - past) & ~3u : 0u;
++        if (add > lim) add = lim;
++    }
++#ifdef POR_HOST
++    { static int still = -1; if (still < 0) still = getenv("POR_WIDE_PICKUPSTILL") != NULL; if (still) add = 0u; }
++#endif
++    const uint32_t at = POR_PICKUP_AT + shift;
++    uint32_t w[7];
++    for (int i = 0; i < 7; i++) w[i] = rd32(ram + ((at + 4u * (uint32_t)i) & 0x3fffffu));
++    if (w[1] != por_pickup_old[1] || w[2] != por_pickup_old[2] || w[5] != por_pickup_old[5]
++        || w[6] != por_pickup_old[6] || (w[0] & 0xFFFFFF00u) != 0xE3E01000u
++        || (w[3] != por_pickup_old[3] && w[3] != 0xE3E0200Fu) || (w[4] & 0xFFFFF000u) != 0xE3A03000u)
++        return 0;   /* overlay 0 not there, or not the game's words or ours */
++    const uint32_t want[3] = {
++        add ? 0xE3E01000u | (0xFu + add) : por_pickup_old[0],
++        add ? 0xE3E0200Fu : por_pickup_old[3],
++        add ? 0xE3A03F00u | ((0x110u + add) >> 2) : por_pickup_old[4] };
++    static const int idx[3] = { 0, 3, 4 };
++    int wrote = 0;
++    for (int k = 0; k < 3; k++)
++        if (w[idx[k]] != want[k]) { por_code_write32(m, at + 4u * (uint32_t)idx[k], want[k]); wrote = 1; }
++#ifdef POR_HOST
++    { static int dbg = -1; if (dbg < 0) dbg = getenv("POR_WIDE_DOORDBG") != NULL;
++      if (dbg && wrote)
++          fprintf(stderr, "pickups: %08x %08x %08x -> %08x %08x %08x\n", w[0], w[3], w[4], want[0], want[1], want[2]); }
++#endif
++    return wrote;
 +}
 +
 +#ifdef POR_DEV
@@ -706,15 +833,20 @@ index 71e542b..0817d05 100644
 +#ifdef POR_DEV
 +    por_dev_frame(m, ram);
 +#endif
-+    int extra = por_wide3d_extra(), wrote = 0;
++    int extra = por_wide3d_extra(), wrote = 0, known = 1;
 +    uint32_t want_words[POR_PATCH_WORDS];
 +    /* With room edges on, a view moved by up to `extra` at a room's end
 +     * needs up to 2*extra past the DS screen's edge (gpu3d/wide3d.c). */
-+    por_patch_words(extra > 0 && por_wide_edges() ? 2 * extra : extra, want_words);
++    int past = extra > 0 && por_wide_edges() ? 2 * extra : extra;
++    /* the doors' bounds (Dec 10): flushed below with the tile words */
++    wrote = por_door_frame(m, ram, past, por_game_eu(ram) ? POR_EU_DOOR_SHIFT : 0u);
++    /* the pickups' bounds (Dec 10, overlay 0) */
++    wrote |= por_pickup_frame(m, ram, past, por_game_eu(ram) ? POR_EU_PICKUP_SHIFT : 0u);
++    por_patch_words(past, want_words);
 +    /* all six words must be ours (Portrait of Ruin USA, or Europe 8 bytes on), or none is touched */
 +    for (int i = 0; i < POR_PATCH_WORDS; i++)
-+        if (!por_patch_known(i, rd32(ram + ((por_patch_addr[i] + por_code_shift) & 0x3fffffu)))) return;
-+    for (int i = 0; i < POR_PATCH_WORDS; i++) {
++        if (!por_patch_known(i, rd32(ram + ((por_patch_addr[i] + por_code_shift) & 0x3fffffu)))) { known = 0; break; }
++    for (int i = 0; known && i < POR_PATCH_WORDS; i++) {
 +        uint32_t at = por_patch_addr[i] + por_code_shift;
 +        uint32_t off = at & 0x3fffffu;
 +        uint32_t cur = rd32(ram + off);
@@ -1671,10 +1803,10 @@ index ba8c171..7fc9176 100644
                             buf_current, arg_size, palette,
                             channel, narrow_off, format, color0);
 diff --git a/src/gpu/gpu3d/raster/workers.c b/src/gpu/gpu3d/raster/workers.c
-index d16a40b..447aff1 100644
+index d16a40b..542e8f9 100644
 --- a/src/gpu/gpu3d/raster/workers.c
 +++ b/src/gpu/gpu3d/raster/workers.c
-@@ -17,6 +17,170 @@ uint32_t raster_reciprocal_30[RASTER_RECIPROCAL_TABLE_WORDS];
+@@ -17,6 +17,174 @@ uint32_t raster_reciprocal_30[RASTER_RECIPROCAL_TABLE_WORDS];
  uint32_t raster_reciprocal_31[RASTER_RECIPROCAL_TABLE_WORDS];
  uint64_t raster_frame_thread[2];
  
@@ -1711,7 +1843,11 @@ index d16a40b..447aff1 100644
 +}
 +
 +/* Copies a polygon list keeping only the polygons that reach screen columns
-+ * [x0, x1): a side pass only keeps its band, so the rest needn't be drawn. */
++ * [x0, x1): a side pass only keeps its band, so the rest needn't be drawn.
++ * Phantom Hourglass Dual 0.2: the count is the word's low nibble, as the rasterizer reads it (span.c, bands.c).
++ * The geometry flips bit 6 on every other triangle of a strip (0x43: 3 vertices), and the whole word read as
++ * the count (67) ran past the bank for a strip near the end of the frame's list, so those triangles were left
++ * out of both sides: the sea showed through Mercay's sand at the sides' edges (the Duo, Dec 10). */
 +static uint32_t wide3d_copy_list(gpu3d_polygon_t *dst, const gpu3d_polygon_list_t *src,
 +                                 const gpu3d_bank_vertex_t *v, uint32_t vc, int x0, int x1)
 +{
@@ -1719,7 +1855,7 @@ index d16a40b..447aff1 100644
 +    if (n > GPU3D_BANK_POLYGONS) n = GPU3D_BANK_POLYGONS;
 +    for (uint32_t i = 0; i < n; i++) {
 +        const gpu3d_polygon_t *p = &src->polygon[i];
-+        uint32_t f = p->first_vertex, c = p->vertex_count;
++        uint32_t f = p->first_vertex, c = p->vertex_count & 0xfu;
 +        if (f + c > vc) continue;
 +        int lo = 0x7fffffff, hi = -1;
 +        for (uint32_t k = 0; k < c; k++) {
@@ -1845,7 +1981,7 @@ index d16a40b..447aff1 100644
  void gpu3d_raster_frame_dispatch(gpu_t *gpu, uint32_t mode) {
  
      int (*mtx_lock)(void *)   = nds_platform_default()->threads.mutex_lock;
-@@ -131,6 +295,7 @@ void gpu3d_raster_frame_dispatch(gpu_t *gpu, uint32_t mode) {
+@@ -131,6 +299,7 @@ void gpu3d_raster_frame_dispatch(gpu_t *gpu, uint32_t mode) {
              else if (k == 2) gpu3d_raster_band_flush_fogged(gpu);
              else             gpu3d_raster_band_compose_set_alpha(gpu);
          }
@@ -1853,7 +1989,7 @@ index d16a40b..447aff1 100644
          return;
      }
  
-@@ -139,6 +304,7 @@ void gpu3d_raster_frame_dispatch(gpu_t *gpu, uint32_t mode) {
+@@ -139,6 +308,7 @@ void gpu3d_raster_frame_dispatch(gpu_t *gpu, uint32_t mode) {
      if ((void *)dest == prev) return;
      ((void *(*)(void *, const void *, unsigned long))sym_libc_memcpy)(
                 dest, prev, 0x30000);
@@ -1861,7 +1997,7 @@ index d16a40b..447aff1 100644
  }
  
  unsigned char *gpu3d_raster_scanline_lookup_half(const gpu_t *ctx, uint32_t idx) {
-@@ -874,6 +1040,11 @@ void *gpu3d_raster_scanline_lookup_filtered(gpu_t *param_1, int param_2)
+@@ -874,6 +1044,11 @@ void *gpu3d_raster_scanline_lookup_filtered(gpu_t *param_1, int param_2)
      uint32_t p2 = (uint32_t)param_2;
      unsigned char *table = (flagB == 0) ? p1->raster.frame_front : p1->raster.frame_back;
  
@@ -1875,10 +2011,10 @@ index d16a40b..447aff1 100644
          uint32_t idx = p2 << 8;
 diff --git a/src/gpu/gpu3d/wide3d.c b/src/gpu/gpu3d/wide3d.c
 new file mode 100644
-index 0000000..659230b
+index 0000000..e4bc651
 --- /dev/null
 +++ b/src/gpu/gpu3d/wide3d.c
-@@ -0,0 +1,684 @@
+@@ -0,0 +1,709 @@
 +/* Portrait of Ruin Dual: the 3D layer for the wide picture.
 + *
 + * The DS clips 3D to its 256-pixel screen and the rasterizer keeps x in 16
@@ -2254,6 +2390,35 @@ index 0000000..659230b
 +    }
 +}
 +
++/* A side's copy of a batch, with its strips started anew (Order of Ecclesia Dual 0.8's fix). A strip the
++ * game continues from the batch before (type 6 or 7, the run the last commit left) draws its first polygon
++ * from the two vertices that batch wrote to the bank, but the side's copy of that batch may have dropped
++ * them: all past its own screen's edge, where the game's own screen kept them. Then that polygon took
++ * vertices that weren't there and was lost or smeared (Ecclesia: a wedge of a spotlight ring at 3:2, a
++ * triangle of a mirrored rock band at 16:9). Started anew (type 2 or 3), the two vertices are written again
++ * from the batch's own list, which holds them. Desktop: POR_WIDE_OLDSTRIPS=1 the old way (for comparing),
++ * POR_WIDE_STRIPS=1 prints each run started anew. */
++static void side_copy(gpu3d_t *s, const gpu3d_t *ctx, uint32_t nreg)
++{
++    uint16_t pc = s->polygon_count;
++    memcpy(s, ctx, offsetof(gpu3d_t, vertex_bank));
++    s->polygon_count = pc;
++#ifdef POR_HOST
++    static int old = -1, say = 0;
++    if (old < 0) { say = getenv("POR_WIDE_STRIPS") != NULL; old = getenv("POR_WIDE_OLDSTRIPS") != NULL; }
++    if (old) return;
++#endif
++    for (uint32_t q = 0; q < nreg; q++) {
++        unsigned t = s->primitive_run[q].type;
++        if (t != 6 && t != 7) continue;
++        s->primitive_run[q].type = (uint8_t)(t == 6 ? 2u : 3u);
++#ifdef POR_HOST
++        if (say) fprintf(stderr, "strips frame %ld run %u type %u attr %08x\n", dbg_swaps, q, t,
++                         s->primitive_run[q].polygon_attr);
++#endif
++    }
++}
++
 +/* The second pass of a side for the layers short there (layer_short; 0.15): the batch again with only
 + * those layers' quads, each mirrored at the layer's edge on the shadow's screen (x' = 2 * edge - x,
 + * edge = the layer's edge on the DS screen moved as the side moves it), everything else moved off the
@@ -2288,9 +2453,7 @@ index 0000000..659230b
 +        any = li >= 0 && on[li] && ctx->primitive_run[r].type == 1;
 +    }
 +    if (!any) return;
-+    uint16_t pc = s->polygon_count;
-+    memcpy(s, ctx, offsetof(gpu3d_t, vertex_bank));
-+    s->polygon_count = pc;
++    side_copy(s, ctx, nreg);
 +    int64_t base = side == 0 ? extra : -extra;
 +    uint32_t r = 0;
 +    for (uint32_t k = 0; k < n; k++) {
@@ -2434,9 +2597,7 @@ index 0000000..659230b
 +            if (!por_wide3d_shadow[side]) return;
 +        }
 +        gpu3d_t *s = por_wide3d_shadow[side];
-+        uint16_t pc = s->polygon_count;
-+        memcpy(s, ctx, offsetof(gpu3d_t, vertex_bank));
-+        s->polygon_count = pc;
++        side_copy(s, ctx, nreg);
 +        shadow_extra[side] = extra;
 +        /* left side: the view moved left, so the world moves right on screen;
 +         * a view moved right by `shift` moves each layer left by its part */

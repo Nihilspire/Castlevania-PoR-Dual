@@ -6,7 +6,7 @@
  * One canvas, drawn at a whole number of screen pixels per page pixel, in the game's 8 px font. */
 (function () {
   'use strict';
-  var VERSION = '0.37';
+  var VERSION = '0.42';
   var N = window.Native, POR = window.POR, ART = window.ART;
   var cv = document.getElementById('c'), cx = cv.getContext('2d');
   var W = 360, H = 270, S = 1;
@@ -71,10 +71,42 @@
     { kill: ['Gergoth'], hint: 'Nest of Evil: Charlotte\'s last hit on Gergoth with the Blank Book.' }
   ];
 
+  // BOSS (0.38): a way to win each fight, in this app's own words (not a guide's). Keyed by the boss's enemy id
+  // (POR.enemies, 0x81-0x9A); fights of several bosses have their own (bossTip). Weaknesses and resistances aren't
+  // here: each boss's card shows the ROM's own. 0.42: each tip says only what was seen in the real fight in the
+  // desktop driver (tests/boss/watch.py; tests/boss/README.md "The tips"); 0x98 Whip's Memory was never filmed.
+  var BOSS_TIPS = {
+    0x81: 'A pink glow over his face means a beam across the room that reaches you standing: get clear. Hits count only at his face. His free arm rises off the screen and slams down.',
+    0x82: 'Its legs hurt to touch. Orbs gathering at its mouth mean a laser that sweeps down to its feet and back out. It leaps across the room at you, and near the end breathes purple gas over the floor.',
+    0x83: 'Raised claws mean he stops time: the screen greys, you can\'t move, and the knives he leaves hanging drop when the colour returns. He also leaps to the top and dives at you on a slant, and throws three knives in a fan.',
+    0x84: 'His fireballs land and run along the floor as walls of flame: jump them. When he rises off the screen he falls on you as a pillar of fire, flames running both ways. His claws reach the floor.',
+    0x85: 'An orange ring flashing round him means a locust swarm: it loops the room or crosses it in lines. Later he raises his arms and they rain down. Up close he jabs with his rod and lunges low.',
+    0x86: 'It fights as the hero you aren\'t playing. Watch its long whip, and its cross, which hits on the way out and again on the way back.',
+    0x8A: 'Hit the body: the head floats out of reach. Watch the lance thrust along the floor and the fan of blades after his leap. When the head sets back on the neck, slashes and orbs spray out: keep moving.',
+    0x8B: 'It plods after you and leaps over you, and touching it hurts. When it gallops off one end of the room it charges back in from that same end: be ready there.',
+    0x8C: 'Hitting the cauldron raises the slime as a tall column with a face that throws red globs across the room, then sinks back. Small slimes crawl the floor too.',
+    0x8D: 'Her red hearts charm Jonathan for a long time: he follows her and attacks Charlotte, and you play Charlotte. Keep him clear of them. Her leap leaves a green mist that hurts, and she thrusts her staff from a short way off.',
+    0x8E: 'While the shell of bodies holds, hits do nothing, and bodies drop off it to walk the floor in crowds: keep clear. Once it bursts, the core hangs high in the middle: reach up at it, and watch for its chains of fireballs.',
+    0x8F: 'Aim at the frog on its back: hits on the body are guarded. It swims from corner to corner. When the water drains and its back swells, a jet runs along the floor and climbs the far wall: keep out of the far corner.',
+    0x90: 'He swoops in with his scythe low along the floor, or rises over you and drives it straight down, while small sickles fly round the room. Later he hangs in a turning square of chains as his scythe flies at you alone: jump to hit him then.',
+    0x91: 'She dashes about and hangs in the air, but lands to sweep blades along the floor: hit her then. From the air she sends a wave across at head height, and late on she leaves moons hanging that fly at you a moment later.',
+    0x93: 'His red balls bounce across the room and leave lines of blood that stay: keep out of them. Small canvases mean his paintings are about to send creatures out, and the blue heads turn you to stone. His flying frame hurts to touch.',
+    0x94: 'Stay out of his grab: it ends in a blast that throws you across the room. A raised bent arm means a burst of shots; he also fires a rocket that skims low, jumps to land on you and throws lightning from his hand.',
+    0x95: 'He dashes in with a claw slash and lunges head first to knock you down. When he stands and throws his head back, wolves drop from above and run along the floor: jump them or cut them down.',
+    0x96: 'Coils rise from the floor across the room: wait in a gap between them. She stays high at one end. Late in the fight a wave crosses the upper room and a great snake head sweeps the floor.',
+    0x97: 'Tiles float off the walls and round the room, and the red ones burst into flame: watch every side. His bandages lash forward and run along the ceiling and the floor. Near the end, stone blocks pin you to the wall and push out spikes.',
+    0x98: 'Keep moving so he never corners you, and learn his reach before you close in.',
+    0x9A: 'Wings wrapped round him mean a rush along the floor, knee first. A dark cloud gathering means red claws sweeping the whole room: his hardest hit. He drops fire from his spread wings and slams down from high leaps. Below half, walls close in from both sides and he can\'t be hurt until they go.',
+    trio: 'Sypha\'s grey clouds turn you to stone; later she switches to streams of fire, then purple comets. Grant crawls on the ceiling with a dagger and drops down at you. Trevor\'s chain whip reaches far, and he throws crosses, a big spinning one too.',
+    sisters: 'Beating them without freeing them leads to the bad ending: free them with Charlotte\'s Sanctuary. A taunt can help get them close enough for Sanctuary. Stella swoops from above, Loretta fires ice across the room, and a circle on the ceiling follows you and drops ice.',
+    dracula: 'Death dives straight down through you every few seconds: it\'s the biggest hit. Dracula vanishes in light and reappears, throws small fireballs across the room and big dark ones along the floor, and turns into bats that sweep low. Bringing either one down ends this part.'
+  };
+  var SANCTUARY = 41;   // Charlotte's spell (skill 0x29; spells start at 0x27, Toad Morph)
+
   var TABS = [['mastery', 'MASTERY'], ['quests', 'QUESTS'], ['drops', 'DROPS'], ['talk', 'TALK']];
   var state = {
     tab: localStorage.getItem('pd.tab') || 'mastery',
-    scroll: { mastery: 0, quests: 0, drops: 0, detail: 0, shop: 0, talk: 0 }, shopView: false,
+    scroll: { mastery: 0, quests: 0, drops: 0, detail: 0, shop: 0, talk: 0, boss: 0 }, shopView: false,
     quest: 0, dropSel: -1, lastKill: -1, ram: null, loaded: false, art: false, error: ''
   };
   if (!TABS.some(function (t) { return t[0] === state.tab; })) state.tab = 'drops';
@@ -91,6 +123,8 @@
   function u16(b, o) { return b[o] | (b[o + 1] << 8); }
   function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
 
+  // BOSS's reads come from the app (Native.boss), not from here: keep this function's hex() reads in step with
+  // linkapp/ra.js BLOCKS
   function poll() {
     if (!N.playing || !N.playing()) { state.ram = null; killPrev = null; return; }
     var r = {};
@@ -130,6 +164,71 @@
     shopWatch(r);
     endWatch(r);
     killWatch(r);
+    bossWatch();
+  }
+
+  // ---- BOSS (0.38; the user: "When in a boss room, can we have the boss HP bar pop up and a tip on how to defeat
+  // them"). The app reads the fight (BossWatch.java: the bosses in the room, their HP and full HP; its bars go over
+  // the game) and hands it here as Native.boss(): [{id, n, hp, max}], n numbering bosses of one kind; [] with no
+  // fight, with SETTINGS > BOSS HELP not on HP BAR AND HINTS, and on pages without it (the Link, the Guide). 0.39, the
+  // user: "Not a new tab, just it pops up when in a boss room, taking over the link panel. Has the HP bars and a tap
+  // for hint": while a fight is on, the boss page is the whole panel (no tabs: a BOSS FIGHT plate where they stand),
+  // its HP cards, and the way to win only once HINT is tapped (hidden again for each new boss). A fight starting
+  // opens the panel where it doesn't cover the game (Native.bossOpens: not WIDE SINGLE SCREEN's drawer, where the app
+  // says so over the game instead); with no boss for BOSS_GONE polls the fight is over: the tabs come back, as they
+  // were, and the panel shuts again if it opened itself. Shut by hand, it stays shut until a boss not yet seen in
+  // this fight comes (True Dracula).
+  var BOSS_GONE = 12;   // polls, 3 s: Dracula's last form comes after a scene
+  var boss = { list: [], last: [], ids: {}, on: false, hint: false, auto: false, gone: 0 };
+  function bossRead() {
+    var a = [];
+    try { a = JSON.parse((N.boss && N.boss()) || '[]'); } catch (e) { a = []; }
+    return Array.isArray(a) ? a.filter(function (b) { return b && POR.enemies[b.id]; }) : [];
+  }
+  function bossOpens() { try { return !!(N.bossOpens && N.bossOpens()); } catch (e) { return false; } }
+  function panelShown() { try { return !!(N.panelOpen && N.panelOpen()); } catch (e) { return false; } }
+  function bossWatch() {
+    var list = bossRead();
+    if (!list.length) {
+      boss.list = [];
+      if (boss.on && ++boss.gone >= BOSS_GONE) {
+        boss.on = false; boss.hint = false; boss.ids = {};
+        if (boss.auto && N.panel && !end.open) N.panel(false);
+        boss.auto = false;
+      }
+      return;
+    }
+    var fresh = list.some(function (b) { return !boss.ids[b.id]; });
+    list.forEach(function (b) { boss.ids[b.id] = 1; });
+    boss.list = list; boss.last = list; boss.gone = 0; boss.on = true;
+    if (fresh) {
+      boss.hint = false; state.scroll.boss = 0;
+      if (!end.open && N.panel && bossOpens() && !panelShown()) { boss.auto = true; N.panel(true); }
+    }
+  }
+  function bossShown() {
+    var r = state.ram;
+    return boss.on && !(r && state.shopView && r.mode === SHOP);
+  }
+  /** The way to win this fight: the tip's text, and a line of how things stand (or ''), with its colour. */
+  function bossTip(list, r) {
+    var has = {}, max = {};
+    list.forEach(function (b) { has[b.id] = (has[b.id] || 0) + 1; max[b.id] = Math.max(max[b.id] || 0, b.max); });
+    var out = { tip: '', note: '', col: C.white };
+    if (has[0x87] || has[0x88] || has[0x89]) out.tip = BOSS_TIPS.trio;
+    else if (has[0x92] || (has[0x91] && max[0x91] > 1875)) {   // Stella alone, before the Master's Keep, has 1875
+      out.tip = BOSS_TIPS.sisters;
+      var s = POR.findItem('Sanctuary'), sk = s >= SKILL0 ? s - SKILL0 : SANCTUARY;
+      out.note = owned(r, sk) ? 'You have Sanctuary.' : 'You don\'t have Sanctuary yet.';
+      out.col = owned(r, sk) ? C.green : C.red;
+    }
+    else if (has[0x99] || (has[0x90] && max[0x90] > 3333)) out.tip = BOSS_TIPS.dracula;   // Death alone in his tower: 3333
+    else {
+      var first = list[0] ? list[0].id : -1;
+      out.tip = BOSS_TIPS[first] || '';
+      if (has[0x94] > 1) out.note = 'Two of them: each has its own bar.';
+    }
+    return out;
   }
 
   // ---- HIGHLIGHT LAST KILL (0.34, SETTINGS, on by default; the user: "auto highlight the last enemy killed in DROPS
@@ -865,6 +964,77 @@
   }
   var dropsList = [];
 
+  // ---- BOSS's page (0.38): a card per boss (its bestiary picture, name, HP on a live bar, the ROM's weaknesses and
+  // resistances), then the way to win; all one list that scrolls. After the fight the last cards stay until it goes.
+  // 0.39: the way to win only after the HINT plate, pinned under the list, is tapped (again: hidden).
+  var BOSS_H = 42;
+  function drawBossCard(bo, x, y, w, name) {
+    var e = POR.enemies[bo.id], cc = cardColours() || { header: [96, 60, 40], bar: [64, 100, 120], box: [10, 8, 18] };
+    var down = bo.hp <= 0;
+    cx.fillStyle = css(C.dark, 0.75); cx.fillRect(x, y, w, BOSS_H);
+    cx.strokeStyle = css(C.faint); cx.lineWidth = 1; cx.strokeRect(x + 0.5, y + 0.5, w - 1, BOSS_H - 1);
+    cx.fillStyle = css(cc.box); cx.fillRect(x + 2, y + 2, BOSS_H - 4, BOSS_H - 4);
+    cx.strokeStyle = css(cc.header); cx.strokeRect(x + 1.5, y + 1.5, BOSS_H - 3, BOSS_H - 3);
+    enemySprite(e, x + 2, y + 2, BOSS_H - 4, BOSS_H - 4, down);
+    var hx = x + BOSS_H + 1, hw = w - BOSS_H - 3;
+    cx.fillStyle = css(cc.header); cx.fillRect(hx, y + 2, hw, 10);
+    var hp = down ? 'DEFEATED' : bo.hp + ' / ' + bo.max;
+    txt(hp, hx + hw - 3, y + 3, down ? C.gold : C.white, 'right');
+    txt(clip(name, hw - tw(hp) - 12), hx + 3, y + 3, C.white);
+    bar(hx + 1, y + 15, hw - 2, 5, bo.max > 0 ? bo.hp / bo.max : 0, C.red);
+    [['WEAK', e.weak, C.gold], ['RESISTS', e.resist, C.blue]].forEach(function (p, i) {
+      var ey = y + 23 + i * 9, lw = txt(p[0], hx + 3, ey, p[2]) + 5;
+      var names = POR.elementNames(p[1]);
+      txt(clip(names.length ? names.join(', ') : '-', hw - lw - 6), hx + 3 + lw, ey, names.length ? C.white : C.faint);
+    });
+  }
+  function drawBoss(b) {
+    var r = state.ram, list = boss.list.length ? boss.list : boss.last;
+    var kinds = {};
+    list.forEach(function (bo) { kinds[bo.id] = (kinds[bo.id] || 0) + 1; });
+    if (r) txt(clip(POR.areaName(r.area, r.sector), b.w), b.x, b.y, C.silver);
+    var t = bossTip(list, r), gap = 4, step = BOSS_H + gap;
+    var any = !!(t.tip || t.note), show = any && boss.hint;
+    var lines = show ? wrap(t.tip, b.w - 4) : [], note = show && t.note ? wrap(t.note, b.w - 4) : [];
+    // the HINT plate at the box's foot (TAB SIZE's height, as the tabs), the list above it
+    var ph = TH, py = b.y + b.h - ph;
+    var y0 = b.y + 14, view = (any ? py - 4 : b.y + b.h) - y0;
+    var tipY = list.length * step + 4;
+    var height = show ? (t.tip ? tipY + 12 : tipY) + (lines.length + note.length) * 10 : list.length * step - gap;
+    var maxScroll = Math.max(0, height - view);
+    state.scroll.boss = Math.max(0, Math.min(maxScroll, state.scroll.boss || 0));
+    var sy = y0 - state.scroll.boss;
+    cx.save(); cx.beginPath(); cx.rect(b.x - 2, y0, b.w + 4, view); cx.clip();
+    list.forEach(function (bo, i) {
+      var y = sy + i * step;
+      if (y > y0 - step && y < y0 + view) {
+        var nm = POR.enemies[bo.id].name + (kinds[bo.id] > 1 ? ' ' + (bo.n + 1) : '');
+        drawBossCard(bo, b.x, y, b.w, nm);
+      }
+    });
+    var ty = sy + tipY;
+    if (show && t.tip) {
+      txt('HOW TO WIN', b.x, ty, C.gold);
+      lines.forEach(function (l, i) { txt(l, b.x + 2, ty + 12 + i * 10, C.white); });
+      note.forEach(function (l, i) { txt(l, b.x + 2, ty + 12 + (lines.length + i) * 10, t.col); });
+    } else if (note.length) note.forEach(function (l, i) { txt(l, b.x + 2, ty + i * 10, t.col); });
+    cx.restore();
+    scrollHit('boss', b.x - 2, y0, b.w + 4, view, maxScroll);
+    if (any) {
+      var label = boss.hint ? 'HIDE HINT' : 'TAP FOR HINT';
+      if (state.art) ART.plate(cx, b.x, py, b.w, label, true, ph);
+      else { cx.strokeStyle = css(C.silver); cx.strokeRect(b.x + 0.5, py + 0.5, b.w - 1, ph - 1); txt(label, b.x + b.w / 2, py + Math.floor((ph - 8) / 2), C.white, 'center'); }
+      // its tap area 48 dp tall or more, as the tabs' (0.26); shown: scrolled to the way to win (the draw keeps it
+      // within the list)
+      var hh = Math.max(ph + 6, Math.ceil(48 * (window.devicePixelRatio || 1) / S));
+      hits.push({ x: b.x - 2, y: py + Math.floor((ph - hh) / 2), w: b.w + 4, h: hh, name: 'hint', act: function () {
+        boss.hint = !boss.hint; state.scroll.boss = boss.hint ? tipY : 0;
+      } });
+    }
+    help = boss.list.length ? 'HP as the game counts it. The tabs come back when the fight ends.'
+         : 'The tabs come back in a moment.';
+  }
+
   // ---- TALK (0.18, the user's ask: what the pause menu's TALK command says now, listed like a script). The
   // talks are text 0x714-0x747 (Jonathan and Charlotte); the game picks one when TALK is chosen (arm9
   // 0x02038D20): it first unlocks or locks some by what you own and the story so far (below, as it does),
@@ -1003,11 +1173,17 @@
     // the tabs: the game's title plates, the page's own lit; after an ending, THE END too (0.16). Always the plain
     // plate (0.19, the user's): ART.plate drops the scroll ends only where a label is too long for them, so at
     // ORIGINAL's width MASTERY and QUESTS were plain and DROPS and TALK ornate
-    var tabs = TABS.slice();
-    if (ended()) tabs.push(['end', 'THE END']);
-    var pw = Math.floor((W - 8) / tabs.length);
-    var shopping = !!(r && state.shopView && r.mode === SHOP);
+    // 0.39: in a boss fight none: the boss page takes the panel, a BOSS FIGHT plate where the tabs stand
+    var shopping = !!(r && state.shopView && r.mode === SHOP), fighting = bossShown();
+    var tabs = fighting ? [] : TABS.slice();
+    if (!fighting && ended()) tabs.push(['end', 'THE END']);
+    var pw = Math.floor((W - 8) / Math.max(1, tabs.length));
     var fy = 4 + TH + 4;   // the frame's top, under the tabs (TAB SIZE; 24 until 0.25)
+    if (fighting) {
+      var title = boss.list.length ? 'BOSS FIGHT' : 'FIGHT OVER';
+      if (state.art) ART.plate(cx, 4, 4, W - 8, title, true, TH);
+      else txt(title, W / 2, 4 + Math.floor((TH - 8) / 2), C.white, 'center');
+    }
     tabs.forEach(function (t, i) {
       var on = state.tab === t[0] && !shopping;
       cx.globalAlpha = on ? 1 : 0.55;
@@ -1031,7 +1207,7 @@
     try { fixed = !!(N.fixed && N.fixed()); } catch (e) { fixed = false; }
     var compact = W < 300 || H < 280;
     // TALK has no text box (0.18, the user's): its frame runs to the bottom
-    var noBox = !!r && !shopping && state.tab === 'talk';
+    var noBox = !!r && !shopping && !fighting && state.tab === 'talk';
     var fh =Math.floor((H - fy - (noBox ? 4 : compact ? 44 : 52)) / 8) * 8, fw = Math.floor((W - 4) / 8) * 8, fx = Math.floor((W - fw) / 2);
     if (state.art) ART.frame(cx, fx, fy, fw, fh);
     else { cx.strokeStyle = css(C.silver); cx.strokeRect(fx + 0.5, fy + 0.5, fw - 1, fh - 1); }
@@ -1042,6 +1218,7 @@
       txt('THE PANEL WAKES WHEN YOU PLAY', b.x + b.w / 2, b.y + b.h / 2 + 2, C.dim, 'center');
       txt('v' + VERSION, b.x + b.w / 2, b.y + b.h / 2 + 16, C.faint, 'center');
     } else if (shopping) drawShop(b);
+    else if (fighting) drawBoss(b);
     else if (state.tab === 'mastery') drawMastery(b);
     else if (state.tab === 'quests') drawQuests(b);
     else if (state.tab === 'talk') drawTalk(b, !fixed);
@@ -1159,7 +1336,12 @@
     setTimeout(ensurePlaced, 400);
   }
   window.romChanged = function () { state.loaded = false; POR.placed = false; boot(); };
-  window.onPanel = function (open) { if (open) { talkPick = null; poll(); draw(); } };   // opened: TALK picks again
+  // opened: TALK picks again (in a boss fight the boss page is the panel). Shut by hand, a panel BOSS opened stays
+  // the player's: not shut again when the fight ends (0.38)
+  window.onPanel = function (open) {
+    if (open) { talkPick = null; poll(); draw(); }
+    else boss.auto = false;
+  };
   window.relayout = function () { resize(); };   // the app's layout changed (Native.minScale may differ)
   // for tests (tests/linktest.py): pick a quest or a card as a tap would; pretend to change place
   window.__test = {
@@ -1206,6 +1388,15 @@
                  r: [bb.left + h.x * k, bb.top + h.y * k, h.w * k, h.h * k] };
       });
     },
+    // BOSS (0.38, tests/boss/bosspage.py): the fight as the page holds it, the tip for it, the page shown, the hint
+    // shown (0.39)
+    boss: function () {
+      var t = bossTip(boss.list.length ? boss.list : boss.last, state.ram);
+      return { on: boss.on, shown: bossShown(), hint: boss.hint, auto: boss.auto, gone: boss.gone,
+               list: boss.list, last: boss.last, tip: t.tip, note: t.note, help: help };
+    },
+    // every tip (keys: the enemy id in decimal, or a fight's name), for a test to see each is reached
+    bossTips: function () { return BOSS_TIPS; },
     state: function () {
       return { tab: state.tab, scroll: JSON.parse(JSON.stringify(state.scroll)), dropSel: state.dropSel, quest: state.quest,
                TH: TH, S: S, W: W, H: H, slop: slop(), lastKill: state.lastKill, help: help,
