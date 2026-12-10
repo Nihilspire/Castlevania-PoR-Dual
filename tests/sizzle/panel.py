@@ -36,6 +36,8 @@ for f in os.listdir(out):
 P = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 rom = open(os.path.expanduser('~/por-work/eu/eu.nds' if c.get('rom') == 'eu' else '~/por-work/rom.nds'), 'rb').read()
 TABSIZE = dict(c.get('tabsize', []))   # film frame: SETTINGS > TAB SIZE picked then (0.26, Native.tabSize)
+# 0.39's boss GIF: the reader's JSON a film frame (bossfilm.py), which Native.boss() gives under HP BAR AND HINTS
+BOSS = json.load(open(os.path.join(W, k, 'boss.json'))) if c.get('boss') else None
 RAM_LO = 0x020F0000
 rams = {}
 missed = set()
@@ -89,6 +91,17 @@ def mock(minscale, fixed):
     seed = c.get('seed')
     rnd = ('(function(){ var s = %d; Math.random = function(){ s = (s * 1103515245 + 12345) %% 2147483648; '
            'return s / 2147483648; }; })();' % seed) if seed is not None else ''
+    # BOSS (0.38, 0.39; MainActivity.LinkBridge): boss() the reader's JSON under HP BAR AND HINTS, else "[]"; the panel
+    # opens itself where it isn't a drawer over the game; panel(o) is setPanel, which answers with the page's onPanel
+    boss = """
+  window.__help = %d; window.__boss = '[]'; window.__open = %s;
+  Native.boss = function(){ return window.__help === 0 ? window.__boss : '[]'; };
+  Native.bossOpens = function(){ return %s; };
+  Native.panelOpen = function(){ return window.__open; };
+  Native.panel = function(o){ window.__calls.push(!!o); window.__open = !!o;
+    setTimeout(function(){ window.onPanel && onPanel(!!o); }, 0); };
+""" % (clips.bosshelp_at(c, 0), 'true' if c['open'] else 'false',
+       'false' if 'single' in [m for _, m in c['layout']] else 'true') if c.get('boss') else ''
     return """
 localStorage.setItem('pd.tab', '%s');
 %s
@@ -111,9 +124,10 @@ localStorage.setItem('pd.tab', '%s');
     tabSize: function(){ return window.__tabSize; },
     followKills: function(){ return %s; }, markHeld: function(){ return %s; }
   };
+%s
 })();
 """ % (c['tab'], rnd, port, clips.VERSION, minscale, 'true' if fixed else 'false',
-       'true' if c.get('follow') else 'false', 'true' if c.get('mark') else 'false')
+       'true' if c.get('follow') else 'false', 'true' if c.get('mark') else 'false', boss)
 
 
 # where a named tab plate or button is, in the view's pixels (app.js draw: the plates share the row; __test.layout)
@@ -123,6 +137,9 @@ JS_TAB = """(function(name){ var ns = __test.names().filter(function(n){ return 
   var k = bb.width / L.W; return [bb.left + (4 + i * pw + pw / 2) * k, bb.top + 12 * k]; })"""
 JS_BTN = """(function(name){ var b = __test.layout().btns.filter(function(x){ return x.name === name; })[0];
   return b ? [b.r[0] + b.r[2] / 2, b.r[1] + b.r[3] / 2] : null; })"""
+# a named tap area (__test.hits, in CSS pixels): 0.39's 'hint', the TAP FOR HINT plate
+JS_HIT = """(function(name){ var h = __test.hits().filter(function(x){ return x.name === name; })[0];
+  return h ? [h.r[0] + h.r[2] / 2, h.r[1] + h.r[3] / 2] : null; })"""
 
 
 def sig_schedule(rect, f0, f1, strokes):
@@ -192,8 +209,18 @@ with sync_playwright() as p:
             pp.evaluate('window.__playing = %s' % ('true' if playing else 'false'))
             if f in TABSIZE:   # MainActivity: Host.setInt -> applySettings -> arrangeViews -> relayout()
                 pp.evaluate('window.__tabSize = %d; window.relayout && relayout()' % TABSIZE[f])
+        if BOSS:   # this moment's reading and BOSS HELP; the panel as the clip has it
+            pg.evaluate('window.__help = %d; window.__boss = %s; window.__open = %s' % (
+                clips.bosshelp_at(c, f), json.dumps(json.dumps(BOSS[f]['p'])), 'true' if is_open[v] else 'false'))
         for e in c['page']:
             kind = e[0]
+            if kind == 'hit' and e[1] == f:
+                xy = pg.evaluate('%s(%s)' % (JS_HIT, json.dumps(e[2])))
+                if xy:
+                    pg.mouse.click(xy[0], xy[1])
+                    events['fingers'].append([f, v, xy[0], xy[1], 'tap'])
+                else:
+                    errors.append('%d: no tap area %s on the page' % (f, e[2]))
             if kind in ('tap', 'tapxy') and e[1] == f:
                 pg.mouse.click(e[2], e[3])
                 events['fingers'].append([f, v, e[2], e[3], 'tap'])

@@ -45,6 +45,31 @@ python3 ~/pd/tests/roomscan/widthsheet.py w43 w16 "<Renders>/wide-0.36/cmp" 7:1:
 ```
 Room ends at that width: `WIDE_E=16 python3 ../roomend/endall.py ...` (`../roomend/README.md`).
 
+**Two builds at one width (Dec 9, the `side_copy` port from Order of Ecclesia Dual 0.8):** the scan is deterministic,
+so a core change is checked by scanning again with the same width and comparing pixel for pixel. From the scan
+folder:
+
+```bash
+python3 ~/pd/tests/roomscan/scancmp.py w16 f16       # every shot: game screens must match; wide pictures changed, where
+python3 ~/pd/tests/roomscan/endcmp.py w16 f16        # room ends against the game's own screen: closer / further
+python3 ~/pd/tests/roomscan/scansheet.py w16 f16 "<Renders>/<name>"   # old / new / changed in red / game (game art)
+```
+
+**Every frame, not only the shots** (`stripscan.py`, `stripcmp.py`): the scan shoots 3,709 frames; an effect a few
+frames long is seldom in one. `stripscan.py` runs the same walk with every frame's wide picture hashed (the driver's
+`whash`), no pictures; two runs of one width with a desktop switch on and off are compared frame by frame:
+
+```bash
+SCAN_WIDE=16 python3 stripscan.py --tag new16 --env "-E POR_WIDE_STRIPS=1"        # every room, ~13 min; strips logged
+SCAN_WIDE=16 python3 stripscan.py --tag old16 --rooms "$(cat ~/por-work/stripscan/strip-rooms.txt)" --env "-E POR_WIDE_OLDSTRIPS=1"
+SCAN_WIDE=16 python3 stripscan.py --tag new16b --rooms "$(cat ~/por-work/stripscan/strip-rooms.txt)" --env "-E POR_WIDE_STRIPS=1"
+python3 stripcmp.py old16 new16b                     # frames that differ, by room, with the strips near them
+```
+Compare runs over the **same room list**: a room's first frame after `load 1` still carries the room before it in
+the chunk (28 such frames differed between a run over every room and one over 88; none with the same list).
+Output in `~/por-work/stripscan/<tag>` (`frames.json`, `strips.json`, logs). Don't run it beside `scan.py` (the
+same `rootN` folders).
+
 ## Scripts
 
 | Script | What |
@@ -63,6 +88,10 @@ Room ends at that width: `WIDE_E=16 python3 ../roomend/endall.py ...` (`../roome
 | `showres.py RES.json... [--room A:S:R] [--flagged]` | The checker's numbers, a line per shot |
 | `ramdis.py DUMP ADDR [n]`, `blscan.py DUMP TARGET` | ARM disassembly from a main-RAM dump (overlays included) and the BL callers of a function: how GOD / PHASE / warp were found (`docs/roomscan.md`) |
 | `apkcmp.py A.apk B.apk [--lib SO]` | Two APKs entry by entry; whether B's library is byte-identical to SO (the release/DEV proof) |
+| `scancmp.py OLD NEW [N]` (Dec 9) | Two scans of one width, shot by shot: game screens that differ (another frame, only counted), wide pictures changed (pixels in the left side, middle, right side; rows and columns); writes `NEW/changed.json` |
+| `endcmp.py OLD NEW [N]` (Dec 9) | Two scans of one width at a room's end, each picture's columns over the game's own screen (column e - shift; rows 40 down, the HUD left out) against it: shots closer, further, the same. After Order of Ecclesia Dual 0.8's; not `../roomend/endcmp.py` |
+| `scansheet.py OLD NEW OUTDIR [KEY/K ...]` (Dec 9) | Per changed shot, at 2x: old, new, new greyed with the changed pixels red, the game's screen at its place. Game art |
+| `stripscan.py --tag T [...]`, `stripcmp.py A B` (Dec 9) | The scan's walk with every frame hashed (`whash`), and two such runs compared frame by frame (above) |
 
 ## Driver commands (DEV build only, `native/drive.c`)
 
@@ -70,7 +99,8 @@ Room ends at that width: `WIDE_E=16 python3 ../roomend/endall.py ...` (`../roome
 0), `warp A S R [X Y]` (the game's TeleportPlayer + TriggerRoomTransition as RAM writes; retries for up
 to 240 frames while a transition or event bars it, then `REFUSED`), `settle [MAX] [N]` (runs until the
 transition is over and the game is in play), `where` (area, sector, room, metadata, player, state, HP,
-dev toggles), `oam` (the frame's sprites, once).
+dev toggles), `oam` (the frame's sprites, once). Any build: `whash LABEL` (Dec 9) prints `whash LABEL <FNV-1a of the
+newest wide picture> WxH shift S` on stderr.
 
 ## Notes
 

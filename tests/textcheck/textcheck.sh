@@ -4,6 +4,11 @@
 # (768 x 696 at 3x, no back button), the WIDE SINGLE SCREEN drawer (768 x 1080 at 3x).
 # 0.26: at each TAB SIZE (0 NORMAL, 1 LARGE, 2 LARGER; TABSIZES="0" for NORMAL alone).
 # 0.27: another ROM and its dumps: ROM=<rom.nds> DUMPS=<dir> RAMS="<names without .bin>" (Europe: README.md).
+# 0.38: and the boss page through every fight in linktest.py's BOSS_FIGHTS (TABS= to pick others); "boss" isn't a
+# tab since 0.39 (the page takes the panel over in a fight), but linktest takes it here; the hint hidden and shown.
+# 0.40: and the Konkr's WIDE SINGLE SCREEN drawer (960 x 640: MainActivity.panelScale 2, the drawer PANEL_COLS
+# columns, 512 x 640 at 2x; Order of Ecclesia Dual 0.9's). SIZES="512x640 --minscale=2;..." (specs split by ;)
+# runs only those.
 P=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$P"
 D=${DUMPS:-~/por-work/dumps}
@@ -13,11 +18,14 @@ mkdir -p ~/por-work/textcheck
 fail=0
 for ts in ${TABSIZES:-0 1 2}; do
 for ram in ${RAMS:-partial newgame_entrance save35480_keep}; do
-  for spec in "1100x960" "1651x1080" "768x696 --minscale=3 --fixed=1" "768x1080 --minscale=3"; do
+  SPECS=("1100x960" "1651x1080" "768x696 --minscale=3 --fixed=1" "768x1080 --minscale=3" "512x640 --minscale=2")
+  [ -n "$SIZES" ] && IFS=';' read -ra SPECS <<< "$SIZES"
+  for spec in "${SPECS[@]}"; do
     set -- $spec
     sz=$1; shift
     echo "== tab size $ts, $ram $sz $*"
-    python3 tests/linktest.py "$ROM" $D/$ram.bin ~/por-work/textcheck/${ram}_${sz}_t$ts --size=$sz "$@" --tabsize=$ts --textcheck=1 2>&1 \
+    python3 tests/linktest.py "$ROM" $D/$ram.bin ~/por-work/textcheck/${ram}_${sz}_t$ts --size=$sz "$@" --tabsize=$ts --textcheck=1 \
+      --tabs=${TABS:-mastery,quests,drops,talk,boss} 2>&1 \
       | grep -E '^(text |   |TEXT|PAGE|  )' | head -30
     [ ${PIPESTATUS[0]} -ne 0 ] && fail=$((fail+1))
   done

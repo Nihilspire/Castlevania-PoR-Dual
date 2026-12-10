@@ -557,6 +557,15 @@ int main(int argc, char **argv)
             else fprintf(stderr, "drive: no wide picture\n");
             printf("wshot %s shift %d\n", a1, por_wide_frame_shift());
             fflush(stdout);
+        } else if (!strcmp(cmd, "whash")) {
+            /* the newest wide picture's FNV-1a hash, on stderr (with the core's own debug lines): every frame of
+             * two runs compared without pictures (Dec 9, tests/roomscan/stripscan.py) */
+            int w = 0, h = 0;
+            const uint32_t *px = por_wide_frame(&w, &h, NULL);
+            uint64_t hv = 1469598103934665603ull;
+            for (long i = 0; px && i < (long)w * h; i++) { hv ^= px[i]; hv *= 1099511628211ull; }
+            fprintf(stderr, "whash %s %016llx %dx%d shift %d\n", a1, (unsigned long long)hv, w, h,
+                    por_wide_frame_shift());
         } else if (!strcmp(cmd, "vdump")) {
             /* the play screen's registers, palette, OAM and BG VRAM at the end of the next frame */
             extern char por_vdump_path[512];

@@ -61,11 +61,13 @@ for n in range(1, 5):
     if s:
         thumbs[n] = shot_url(*s[1])
 started = 'pause' in c
+PAUSES = clips.pauses(c)
 info = {'version': clips.VERSION, 'rom': True, 'romExact': True, 'started': started, 'canContinue': True, 'slots': slots,
         'screenMode': 2, 'borderMode': 0, 'smooth': False, 'second': True, 'dominus': False, 'wideSingle': False,
         'swap': False, 'tabSize': 0, 'rewind': True, 'romRegion': 'EUROPE' if c.get('rom') == 'eu' else 'USA',
-        'followKills': True, 'markHeld': True}   # 0.34's DROPS settings, both on as the app starts
-paused = shot_url(k, clips.gframe(c, c['pause'][0])) if started else ''
+        'followKills': True, 'markHeld': True,   # 0.34's DROPS settings, both on as the app starts
+        'bossHelp': clips.bosshelp_at(c, 0)}     # 0.38's BOSS HELP: the clip's own at its start (0.39's GIF)
+paused = shot_url(k, clips.gframe(c, PAUSES[0][0])) if started else ''
 now = datetime.datetime.now()
 save_date = now.strftime('%b ') + str(now.day) + now.strftime(' %H:%M')
 
@@ -162,8 +164,10 @@ with sync_playwright() as p:
     pads = dict(c.get('pad', []))
     t_prev = 0
     for f in range(NF):
-        if started and f == c['pause'][0]:
+        if started and f in [p[0] for p in PAUSES]:
             pg.evaluate('window.show && show(true)')        # MainActivity.openMenu
+        if started and f in [p[1] for p in PAUSES]:
+            pg.evaluate('window.sleep && sleep()')          # closeMenu: the menu hidden in play again
         if f in pads and clips.menu_shown(c, f):
             pg.evaluate("window.pad('%s')" % pads[f])
         if f in CAPTURE and clips.menu_shown(c, f):
@@ -179,12 +183,16 @@ with sync_playwright() as p:
             pg.screenshot(path=os.path.join(out, 'm%04d.png' % f))
     b.close()
 json.dump(calls, open(os.path.join(out, 'calls.json'), 'w'))
-end = c['launch'] - 1 if 'launch' in c else c['pause'][1] - 1
 want = 'load' if c.get('saveto') or c.get('pause_load') else 'start' if 'launch' in c else 'resume'
-ok = any(cl[0] == end and cl[1] == want for cl in calls)
-print('%s: menu frames done, calls %s, page errors %d, %s at %d: %s' % (k, calls, len(errors), want, end, 'yes' if ok else 'NO'))
+for end in ([c['launch'] - 1] if 'launch' in c else [p[1] - 1 for p in PAUSES]):
+    ok = any(cl[0] == end and cl[1] == want for cl in calls)
+    print('%s: menu frames done, calls %s, page errors %d, %s at %d: %s' % (k, calls, len(errors), want, end, 'yes' if ok else 'NO'))
 ts = [(cl[0], cl[3]) for cl in calls if cl[1] == 'setInt' and cl[2] == 'tabSize']
 if ts != [tuple(x) for x in c.get('tabsize', [])]:   # panel.py lays the page out again at the clip's frames
     print('   TAB SIZE set at %s, but the clip tells the panel %s: NO' % (ts, c.get('tabsize', [])))
+bh = [(cl[0], cl[3]) for cl in calls if cl[1] == 'setInt' and cl[2] == 'bossHelp']
+if 'bosshelp' in c:   # BOSS HELP: the bars and the panel follow the clip's `bosshelp`, so the menu must set the same
+    print('   BOSS HELP set at %s, the clip says %s: %s' % (bh, c['bosshelp'][1:],
+          'yes' if bh == [tuple(x) for x in c['bosshelp'][1:]] else 'NO'))
 for e in errors[:5]:
     print('  ', e)

@@ -27,7 +27,8 @@ A clip:
   n              the clip's length in film frames (N when not given)
   launch         the launcher (app/assets/menu) fills the top display until this film frame, the lower one
                  black; then CONTINUE starts the game (the state as it stands, no warp)
-  pause          (f0, f1): the pause menu over the top display from f0 to f1 - 1, the game paused under it
+  pause          (f0, f1): the pause menu over the top display from f0 to f1 - 1, the game paused under it; or a
+                 list of them (0.39's boss GIF: two), the game going on from where it stopped each time
   pad            [(f, key)]: the menu's keys (up down left right ok back), as MainActivity sends them
   slots          the save state slots the menu lists before the clip: {n: (date, (clip, film frame))}, the
                  picture from that clip's game screen; a SAVE in the clip takes the paused game's screen; a name
@@ -49,9 +50,9 @@ Panel page geometry at 1100 x 960 (3 screen pixels a page pixel, page 366 x 320)
 y 14, x 63 / 182 / 301; DROPS cards at page x 183, y 90 + 74 i; the quest list's rows at page
 y 47 + 11 i - scroll; the back button from art.js (panel.py finds it).
 
-Four sets: CLIPS (the 2026-12-03 reel, 0.19), MORE (the second takes, 0.20), NEW (0.31's GIFs, 2026-12-04) and V34
-(0.33's and 0.34's GIFs, 2026-12-06): SIZZLE_SET=more, new or v34 in the environment makes that set the CLIPS every
-script reads (film.sh, reel.py)."""
+Five sets: CLIPS (the 2026-12-03 reel, 0.19), MORE (the second takes, 0.20), NEW (0.31's GIFs, 2026-12-04), V34
+(0.33's and 0.34's GIFs, 2026-12-06) and V39 (0.38's and 0.39's boss help, 2026-12-10): SIZZLE_SET=more, new, v34 or
+v39 in the environment makes that set the CLIPS every script reads (film.sh, reel.py)."""
 import os
 
 N = 300          # film frames: 10 s at 30 fps (the user's ask; 12 s until 2026-12-02's second cut)
@@ -522,6 +523,66 @@ V34 = [
          layout=[(0, 'wide')], page=[], still=0.6),
 ]
 
+# The 0.39 boss GIF (2026-12-10; the user: "Make a sizzle reel 20 seconds gif that shows the boss mechanics we added.
+# Have it show the options in menu, HP bar only, Hint before tap, hint after tap. Put what option is current enabled in
+# the upper left in a box"). One 20 s take, numbered on from 23; filmed with 0.41's driver (the newest build: its app
+# pages are 0.39's for all of this). SIZZLE_SET=v39, frames in ~/por-work/reel-39. New keys:
+#   pause       a list of (f0, f1): two pause menus in one take
+#   bosshelp    [(f, n)]: SETTINGS > BOSS HELP from film frame f (0 HP BAR AND HINTS, 1 HP BAR ONLY, 2 OFF; the pref
+#               bossHelp), the first its value as the clip starts; menu.py checks the menu's presses give these
+#   boss        True: the bars over the game and the panel's boss page, from the real BossWatch and BossBars on the
+#               PC's JVM fed game.py's RAM (bossfilm.py, BossFilm.java); compose.py draws the bars as ScreenView does
+#   caption     'bosshelp': the reel's plate names BOSS HELP's value, over the pause menu too (the user's box)
+#   page        ('hit', f, name): a tap on the page's named tap area (__test.hits: 'hint', the TAP FOR HINT plate)
+# The scene: the Werewolf in 13th Street (2:2:20, tests/boss/mkdumps.py's room and start), his beaten bit (0x100 of
+# the boss flags 0x021119DC, 0x00F9FFFE in this save) cleared so the warp starts the fight. He drops in once the
+# player walks up to x 161 or so, lands about 64 film frames later, stands until about 146 film frames after the
+# drop (his slot's flags 0x80), then fights (0xC2) and loses 216 a hit. The first take (Dec 10) walked in after the
+# first RESUME: all that idle fell in the HP BAR ONLY part, no hit until after the second menu (and a wait before the
+# walk changed nothing). So the walk is before filming (`pre`, Charlotte, then X hands over to Jonathan: 94 game
+# frames), timed so he starts about 70 film frames after the first RESUME. Jonathan swings every 10 film frames,
+# every 12 after the second menu, so the Werewolf lives to the end.
+WEREWOLF = dict(room=(2, 2, 20), setup=['poke 0x021119DD 0xFE 1', 'peek 0x021119DC 4'], pre=['run 48 R', 'run 58'])
+# Dullahan in City of Haze (1:2:11), 600 HP, beaten bit 0x02 (0x021119DC's low byte 0xFE in this save)
+DULLAHAN = dict(room=(1, 2, 11), at=(64, 150), setup=['poke 0x021119DC 0xFC 1', 'peek 0x021119DC 4'],
+                pre=['run 760'])
+BOSS_HELP_NAME = {0: 'HP BAR AND HINTS', 1: 'HP BAR ONLY', 2: 'OFF'}
+V39_TITLES = {
+    '24': 'Boss HP Bars, and a Hint When You Want It',
+    '25': 'Boss HP Bars and Hints: Dullahan',
+}
+V39 = [
+    # The pause menu over the fight's first frame: SETTINGS > BOSS HELP from OFF through HP BAR AND HINTS to HP BAR ONLY,
+    # BACK twice (the second resumes). The app reads the paused game while the menu is up (bossfilm.py), so the bar is
+    # at the top right, full, as play goes on; the Werewolf fights and Jonathan whips him: the bar drops, a pale stretch
+    # after each hit. The panel stays shut (HP BAR ONLY leaves it alone). The pause menu again: BOSS HELP to OFF (the
+    # bar cleared under the menu), then HP BAR AND HINTS (it fills again); BACK twice. The panel slides out by itself
+    # as the boss page (no tabs): BOSS FIGHT, the Werewolf's card, TAP FOR HINT. A finger taps it: HOW TO WIN shows
+    dict(k='24', name='Boss help - the options, HP bar only, the hint before and after a tap', who='J', **WEREWOLF,
+         at=(64, 150), tab='drops', open=False, n=600, boss=True, caption='bosshelp', pokes=False,
+         pause=[(0, 125), (300, 400)],
+         pad=[(8, 'down'), (14, 'down'), (20, 'down'), (28, 'ok'), (36, 'down'), (42, 'down'), (48, 'down'),
+              (54, 'down'), (70, 'ok'), (96, 'ok'), (112, 'back'), (124, 'back'),
+              (308, 'down'), (314, 'down'), (320, 'down'), (328, 'ok'), (336, 'down'), (342, 'down'), (348, 'down'),
+              (354, 'down'), (368, 'ok'), (380, 'ok'), (390, 'back'), (399, 'back')],
+         bosshelp=[(0, 2), (70, 0), (96, 1), (368, 2), (380, 0)],
+         hold=[],
+         press=[(f, 'Y') for f in range(150, 300, 10)] + [(f, 'Y') for f in range(404, 600, 12)],
+         layout=[(0, 'wide')], page=[('hit', 474, 'hint')], still=0.9),
+    # The same with Dullahan (the user, Dec 10: "After werewolf, do the same but with the dullhan boss since it happens
+    # nearer the start of the game"): City of Haze, the first boss (tests/boss/mkdumps.py's room and start)
+    dict(k='25', name='Boss help with Dullahan - the options, HP bar only, the hint before and after a tap', who='J',
+         **DULLAHAN, tab='drops', open=False, n=600, boss=True, caption='bosshelp', pokes=False,
+         pause=[(0, 125), (300, 400)],
+         pad=[(8, 'down'), (14, 'down'), (20, 'down'), (28, 'ok'), (36, 'down'), (42, 'down'), (48, 'down'),
+              (54, 'down'), (70, 'ok'), (96, 'ok'), (112, 'back'), (124, 'back'),
+              (308, 'down'), (314, 'down'), (320, 'down'), (328, 'ok'), (336, 'down'), (342, 'down'), (348, 'down'),
+              (354, 'down'), (368, 'ok'), (380, 'ok'), (390, 'back'), (399, 'back')],
+         bosshelp=[(0, 2), (70, 0), (96, 1), (368, 2), (380, 0)],
+         hold=[(128, 142, 'R')], press=[(f, 'Y') for f in (160, 230, 500)],
+         layout=[(0, 'wide')], page=[('hit', 474, 'hint')], still=0.9),
+]
+
 MAIN = CLIPS
 if os.environ.get('SIZZLE_SET') == 'more':
     CLIPS, VERSION = MORE, '0.20'
@@ -529,48 +590,69 @@ elif os.environ.get('SIZZLE_SET') == 'new':
     CLIPS, VERSION, TITLES = NEW, '0.31', NEW_TITLES
 elif os.environ.get('SIZZLE_SET') == 'v34':
     CLIPS, VERSION, TITLES = V34, '0.34', V34_TITLES
+elif os.environ.get('SIZZLE_SET') == 'v39':
+    CLIPS, VERSION, TITLES = V39, '0.41', V39_TITLES
 
 
 def n_of(c):
     return c.get('n', N)
 
 
+def pauses(c):
+    """the clip's pause menus as a list of (f0, f1): `pause` is one, or a list of them"""
+    p = c.get('pause')
+    if p is None:
+        return []
+    return [tuple(x) for x in p] if isinstance(p[0], (tuple, list)) else [tuple(p)]
+
+
 def gframe(c, f):
     """the game frame (game.py's film-frame numbering) shown at film frame f: None before the launcher's
-    CONTINUE, the paused one under the pause menu"""
+    CONTINUE, the paused one under a pause menu"""
     if 'launch' in c:
         return None if f < c['launch'] else f - c['launch']
-    if 'pause' in c:
-        f0, f1 = c['pause']
-        return f if f < f0 else max(0, f0 - 1) if f < f1 else f - (f1 - f0)
-    return f
+    gone = 0
+    for f0, f1 in pauses(c):
+        if f < f0:
+            break
+        if f < f1:
+            return max(0, f0 - 1 - gone)
+        gone += f1 - f0
+    return f - gone
 
 
 def gcount(c):
     n = n_of(c)
     if 'launch' in c:
         return n - c['launch']
-    if 'pause' in c:
-        return n - (c['pause'][1] - c['pause'][0])
-    return n
+    return n - sum(f1 - f0 for f0, f1 in pauses(c))
 
 
 def film_of(c, g):
     """the film frame at which game frame g is filmed (the inverse of gframe outside the menus)"""
     if 'launch' in c:
         return g + c['launch']
-    if 'pause' in c:
-        f0, f1 = c['pause']
-        return g if g < f0 else g + (f1 - f0)
-    return g
+    gone = 0
+    for f0, f1 in pauses(c):
+        if g + gone < f0:
+            break
+        gone += f1 - f0
+    return g + gone
 
 
 def menu_shown(c, f):
     if 'launch' in c:
         return f < c['launch']
-    if 'pause' in c:
-        return c['pause'][0] <= f < c['pause'][1]
-    return False
+    return any(f0 <= f < f1 for f0, f1 in pauses(c))
+
+
+def bosshelp_at(c, f):
+    """SETTINGS > BOSS HELP at film frame f (0 HP BAR AND HINTS, the app's default)"""
+    v = 0
+    for f0, n in c.get('bosshelp', []):
+        if f >= f0:
+            v = n
+    return v
 
 
 # the captions' words: the app's own names (menu/index.html, MainActivity.BORDER_STYLE)

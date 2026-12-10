@@ -53,7 +53,7 @@ import java.util.Locale;
 /** Portrait of Ruin Dual: the game (the DS lower screen, where it's played) on this display, the DS upper screen
  *  (map and status) with the Link page sliding over it on the second display. */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.37";
+    static final String VERSION = "0.42";
     static final int PICK_ROM = 7, PICK_SAVE = 8, MAKE_SAVE = 9;   // 0.37: SAVE FILE's IMPORT and EXPORT
     static final int SLOT_AUTO = 8, SLOT_QUICK = 7;   // core state slots; the player's are 1-4
     /** SCREENS (0.6, the user's three): ORIGINAL as on the DS (the map on the top display, the game on the
@@ -70,7 +70,9 @@ public class MainActivity extends Activity {
      *  slides in the Link panel alone, DOMINUS's column wide and the display's height (0.12, the user's: 0.11
      *  had the map under it); R2 swaps the game for the map, filling the display (0.12, the user's: "the
      *  second screen is covered there by R2").
-     *  In DOMINUS and the drawer the panel draws at 3x (Native.minScale), the size of the lower display's. */
+     *  In DOMINUS and the drawer the panel draws at 3x (Native.minScale), the size of the lower display's; since 0.40
+     *  less on a display under 960 px tall (panelScale), and the drawer at least 256 of its columns wide.
+     *  With no mode picked, WIDE SINGLE SCREEN when there is one display (0.40, screenMode; Order of Ecclesia Dual 0.9's). */
     static final int SCREEN_ORIGINAL = 0, SCREEN_SWAPPED = 1, SCREEN_WIDE = 2, SCREEN_DOMINUS = 3, SCREEN_WIDE_SINGLE = 4;
     /** WIDE's width (0.36; the user: "adapt the Wide screen rendering to suppor 3:2 as well ... auto select widescreen
      *  rendering aspect based on used screen", as Secret of Mana Dual 0.39 does): the DS pixels each side (the core's
@@ -119,11 +121,25 @@ public class MainActivity extends Activity {
         return n[best];
     }
 
+    /** The mode picked in SETTINGS, else the default: WIDE with a second display (the Duo), WIDE SINGLE SCREEN on
+     *  one (0.40, from Order of Ecclesia Dual 0.9: the user on the Konkr, where WIDE left the menu on two thirds of
+     *  the screen and the lower screen's third black: "Yes, make it default"). With no mode picked it follows the
+     *  displays as they come and go. */
     int screenMode() {
         if (prefs.contains("screenMode")) return Math.max(0, Math.min(4, prefs.getInt("screenMode", SCREEN_WIDE)));
         // from 0.3-0.5: WIDESCREEN OFF kept the game on top at 4:3
         if (prefs.contains("wideMode") && prefs.getInt("wideMode", 1) == 0) return SCREEN_SWAPPED;
-        return SCREEN_WIDE;
+        return secondDisplay() != null ? SCREEN_WIDE : SCREEN_WIDE_SINGLE;
+    }
+
+    /** A display other than this window's that the app can show its lower pane on, or null. */
+    Display secondDisplay() {
+        DisplayManager dm = displays != null ? displays : (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
+        if (dm == null) return null;
+        int mine = getWindowManager().getDefaultDisplay().getDisplayId();
+        for (Display d : dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION))
+            if (d.getDisplayId() != mine) return d;
+        return null;
     }
 
     /** R2's swap in WIDE, DOMINUS and WIDE SINGLE SCREEN (ORIGINAL and SWAPPED are each other's swap). */
@@ -154,12 +170,29 @@ public class MainActivity extends Activity {
         arrangeViews();
     }
 
+    /** The Link panel's pixel scale on one display (DOMINUS, the WIDE SINGLE SCREEN drawer): the page is made for
+     *  320 rows, the Duo's lower display at 3x, so the display's height / 320, at most 3 (the Duo's 1080: 3, as
+     *  0.11-0.39 always used; the Konkr's 640: 2). 0.40, from Order of Ecclesia Dual 0.9, the user on the Konkr there:
+     *  "text is too cramped on the konkr screen in the link panel. Can't really read as it cuts off" (at 3x its
+     *  drawer was 128 columns). */
+    int panelScale() {
+        int h = topPane != null ? topPane.getHeight() : 0;
+        if (h <= 0) {
+            android.graphics.Point p = new android.graphics.Point();
+            getWindowManager().getDefaultDisplay().getRealSize(p);
+            h = Math.min(p.x, p.y);
+        }
+        return Math.max(1, Math.min(3, h / 320));
+    }
+    /** The drawer's width is at least this many of the panel's columns (the Duo's drawer: 768 px at 3x). */
+    static final int PANEL_COLS = 256;
+
     /** DOMINUS on a w x h window: { game, panel, map } as left, top, right, bottom. The game gets 60% of
      *  the width at most (4:3, as tall as fits: 1152 x 864 of the Duo's 1920 x 1080, 4.5x; 0.9-0.10 gave it
      *  two thirds, 5x, and the panel a column too narrow to read at 3x), the column on its right the rest;
      *  the map at its bottom at a whole multiple of 192 rows up to 36% of the height (384, 2x, there), the
      *  panel above it (768 x 696: a 256 x 232 page at 3x). Swapped, the game and the map trade rectangles.
-     *  WIDE SINGLE SCREEN's drawer is this column. */
+     *  WIDE SINGLE SCREEN's drawer is this column, or PANEL_COLS of the panel's columns if wider (0.40). */
     static int[][] dominusRects(int w, int h) {
         int gw = Math.min(h * 4 / 3, w * 3 / 5);
         int cw = w - gw;
@@ -304,10 +337,7 @@ public class MainActivity extends Activity {
 
     /** With a second display, lowPane goes there; otherwise it sits beside topPane on the one display. */
     void layoutScreens() {
-        Display target = null;
-        Display mine = getWindowManager().getDefaultDisplay();
-        for (Display d : displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION))
-            if (d.getDisplayId() != mine.getDisplayId()) { target = d; break; }
+        Display target = secondDisplay();
         if (presentation != null && (target == null || presentation.getDisplay().getDisplayId() != target.getDisplayId())) {
             if (lowPane.getParent() != null) ((ViewGroup) lowPane.getParent()).removeView(lowPane);
             presentation.dismiss();
@@ -398,7 +428,8 @@ public class MainActivity extends Activity {
             if (drawer()) {
                 // the panel alone, the column's width and the display's height; the game, or with R2 the
                 // map, fills the display under it
-                int dw = r[1][2] - r[1][0], x = (int) (w - dw * panelT);
+                // at least PANEL_COLS of the panel's columns (0.40: the Konkr's 960 x 640, 512 px at 2x; the Duo 768)
+                int dw = Math.min(w, Math.max(r[1][2] - r[1][0], PANEL_COLS * panelScale())), x = (int) (w - dw * panelT);
                 if (v == link) return new int[] { x, 0, x + dw, h };
                 return new int[] { 0, 0, w, h };
             }
@@ -603,8 +634,43 @@ public class MainActivity extends Activity {
             game.shift = info[1];
             game.set(gameBuf, w);
             map.set(mapBuf, 256);
+            bossFrame();
         }
     };
+
+    // ------------------------------------------------------------------ BOSS HP (0.38)
+
+    /** The user: "When in a boss room, can we have the boss HP bar pop up and a tip on how to defeat them".
+     *  BossWatch reads the fight every other frame (the 28 KB of entity slots only in a boss's room, 4 bytes of
+     *  flags elsewhere); the bars go over the game (ScreenView.setBosses), the bosses to the panel, whose boss page
+     *  takes it over while the fight is on (0.39; LinkBridge.boss, read by its poll). SETTINGS > BOSS HELP: HP BAR AND
+     *  HINTS (0), HP BAR ONLY (1), OFF (2). */
+    static final int BOSS_ALL = 0, BOSS_BAR = 1, BOSS_OFF = 2;
+    int bossHelp() { return Math.max(0, Math.min(2, prefs.getInt("bossHelp", BOSS_ALL))); }
+    BossWatch boss;
+    int bossTick, bossShift;
+    volatile String bossJson = "[]";
+    final BossWatch.Ram bossRam = new BossWatch.Ram() { public byte[] read(int a, int n) { return Native.ram(a, n); } };
+
+    void bossFrame() {
+        int help = bossHelp();
+        if (help == BOSS_OFF) { if (boss != null) bossReset(); return; }
+        if ((++bossTick & 1) != 0) return;
+        if (boss == null) boss = new BossWatch(bossShift);
+        boolean was = boss.keys.length > 0;
+        if (boss.frame(bossRam)) bossJson = boss.json();
+        game.setBosses(boss.keys, boss.hp, boss.max, boss.names());
+        // a fight starts in WIDE SINGLE SCREEN: the panel is a drawer over the game, so it doesn't open itself there
+        if (!was && boss.keys.length > 0 && help == BOSS_ALL && wideSingle() && !panelOpen) game.showOsd("BOSS HINT IN THE LINK PANEL");
+    }
+
+    /** No bosses: a new game, a ROM changed, BOSS HELP turned off. */
+    void bossReset() {
+        boss = null;
+        bossJson = "[]";
+        bossShift = Ds.region(romCode()) == 1 ? BossWatch.EU_SHIFT : 0;   // Europe's RAM, as the panel's POR.ramAddr
+        if (game != null) game.setBosses(null, null, null, null);
+    }
 
     void startGame(final int slot) {
         if (!romOk()) { evalMenu("window.say&&say('PICK YOUR PORTRAIT OF RUIN ROM FIRST')"); return; }
@@ -614,6 +680,7 @@ public class MainActivity extends Activity {
         devUsed = false;
         ffOn = false;            // a game starts at normal speed (Ds.config(false, ...) below)
         rwKey = rwCombo = false; Native.rewindHold(false);
+        bossReset();             // BOSS HP (0.38): the last game's bars gone, this ROM's addresses
         applySettings();         // REWIND's setting too (Native.rewind); the core frees the last game's history
         // RetroAchievements (0.28): logged in and the set for this ROM asked for; START GAME starts its progress
         // again, a state brings back its own as it loads
@@ -1250,6 +1317,7 @@ public class MainActivity extends Activity {
                 o.put("tabSize", tabSize());
                 o.put("followKills", followKills());   // 0.34
                 o.put("markHeld", markHeld());         // 0.34
+                o.put("bossHelp", bossHelp());         // 0.38
                 o.put("second", presentation != null);
                 o.put("dominus", dominus());
                 o.put("wideSingle", wideSingle());
@@ -1324,7 +1392,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void panel(final boolean open) { ui.post(new Runnable() { public void run() { setPanel(open); } }); }
         /** The page's smallest pixel scale: 3 in DOMINUS and the WIDE SINGLE SCREEN drawer (a 768-px column on
          *  the Duo's 1920 x 1080, ~400 ppi like its lower display, where the panel draws at 3x by width). */
-        @JavascriptInterface public int minScale() { return oneDisplay() ? 3 : 0; }
+        @JavascriptInterface public int minScale() { return oneDisplay() ? panelScale() : 0; }
         /** The panel can't be shut (DOMINUS): no back button in its text box. */
         @JavascriptInterface public boolean fixed() { return dominus(); }
         /** SETTINGS > TAB SIZE (0.26): 0 NORMAL, 1 LARGE, 2 LARGER. */
@@ -1333,6 +1401,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean followKills() { return MainActivity.this.followKills(); }
         /** SETTINGS > HELD DROPS IN GREEN (0.34): DROPS shows drops you hold in green. */
         @JavascriptInterface public boolean markHeld() { return MainActivity.this.markHeld(); }
+        /** BOSS HP (0.38): the bosses fought now, [{"id":138,"n":0,"hp":450,"max":600},...] (BossWatch.json), or []
+         *  unless SETTINGS > BOSS HELP has the tips. */
+        @JavascriptInterface public String boss() { return bossHelp() == BOSS_ALL ? bossJson : "[]"; }
+        /** The BOSS page may open the panel itself as a fight starts: not where it's a drawer over the game (WIDE
+         *  SINGLE SCREEN: an OSD says the tip is there instead). */
+        @JavascriptInterface public boolean bossOpens() { return !wideSingle(); }
+        /** The panel open now (0.38): a fight opening it shuts it again only if it opened it. */
+        @JavascriptInterface public boolean panelOpen() { return panelOpen; }
         /** THE END card's mark (0.16): a DEV option was on in this game. Always false in the release. */
         @JavascriptInterface public boolean devUsed() { return devUsed; }
     }

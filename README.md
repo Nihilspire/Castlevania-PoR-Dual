@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.37
+# Portrait of Ruin Dual 0.42
 
 *Castlevania: Portrait of Ruin* (Nintendo DS, USA or Europe) companion application: A guide panel slides out over the screen with information taken from the running game's RAM addresses. It shows what the game keeps to itself or allows for easier access to the information:
 Sub-weapon mastery, what each of Wind's quests needs and where to find it, and every enemy's drops with your real chance of getting them, a dialogue log and some more improvements (Like widescreen support).
@@ -21,6 +21,9 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
   When you kill an enemy, its card is picked and scrolled into view (HIGHLIGHT LAST KILL), and drops you already have
   are green (HELD DROPS IN GREEN).
 - **TALK:** what the pause menu's TALK would say right now, line by line, with each speaker's portrait. Allows you to see the current room's dialogue without menuing.
+- **Boss fights:** walk into a boss's room and its HP bar pops up over the game (up to three bosses at once), and the
+  panel pops up as the boss's page: each boss's HP, weaknesses and resistances, and a hint on how to beat it, a tap
+  away.
 - **Important Item Check:** A panel opens on your items and warns you before you sell one a quest needs, or one you can only
   get once.
 - **THE END:** When the credits roll, a card with your run in numbers (time, map rate, quests, bosses, mastery, kills,
@@ -37,8 +40,8 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 
 ## What you need
 - **Android 8.0 or newer**, 64-bit (arm64-v8a).
-- **Two screens** for the two-screen layouts. Playtested with the Retroid Pocket Duo and Microsoft Surface Duo. On one-screen devices, use DOMINUS or WIDE
-  SINGLE SCREEN (see Screens).
+- **Two screens** for the two-screen layouts. Playtested with the Retroid Pocket Duo and Microsoft Surface Duo. On one-screen devices it starts in WIDE
+  SINGLE SCREEN; DOMINUS works there too (see Screens).
 - **Your own *Castlevania: Portrait of Ruin* (USA or Europe) game file:** a plain `.nds` file, not zipped, 64 MB.
   USA SHA-1 `382602e3615b2282eead584014125e71b5b0f033`, Europe SHA-1 `26fe05fa12019facea91556e4e6b00ba6989e15d`.
   The app checks the file when you pick it, and the launcher shows which one is in. Other regions (Japan) aren't
@@ -46,7 +49,7 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 - **For RetroAchievements:** the Europe ROM, an internet connection and a RetroAchievements.org account.
 
 ## Install
-1. Download `Portrait.of.Ruin.Dual.0.37.apk` from the Assets of
+1. Download `Portrait.of.Ruin.Dual.0.42.apk` from the Assets of
    [the latest release](https://github.com/Nihilspire/Castlevania-PoR-Dual/releases/latest).
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
@@ -59,7 +62,8 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 Save states can't be exported, and Android's backup doesn't include them.
 
 ## Screens
-SETTINGS > SCREENS. WIDE is the default.
+SETTINGS > SCREENS. WIDE is the default with two screens, WIDE SINGLE SCREEN with one. On one screen the panel is
+drawn as large as the screen's height allows (2x on a 960 x 640 screen, 3x on a 1080p one).
 
 | SCREENS | Main screen | Second screen |
 |---|---|---|
@@ -95,17 +99,26 @@ switch: **MASTERY**, **QUESTS**, **DROPS**, **TALK** (described above). Tap an e
 description, and a quest in QUESTS for its details. After you've seen an ending, a **THE END** tab brings the card
 back. Signed cards are kept on the device (up to 30).
 
+In a boss fight the panel opens itself and becomes the boss's page until the fight is over (in WIDE SINGLE SCREEN,
+where it would cover the game, a message says the hint is there instead): the bosses' cards and **TAP FOR HINT**,
+which shows how to win (tap again to hide it). A few seconds after the fight the tabs come back as they were, and the
+panel closes if it opened itself.
+
 ## Settings
-- **SCREENS:** ORIGINAL, SWAPPED, WIDE, DOMINUS, WIDE SINGLE SCREEN. Default WIDE.
+- **SCREENS:** ORIGINAL, SWAPPED, WIDE, DOMINUS, WIDE SINGLE SCREEN. Default WIDE with two screens, WIDE SINGLE
+  SCREEN with one.
 - **BORDERS** (WIDE and WIDE SINGLE SCREEN): GILDED FRAME, STONE or ROOM MIRRORED, for rooms one screen wide and for
   menus. Default GILDED FRAME.
 - **SMOOTH PICTURE:** ON or OFF. Default OFF.
-- **TAB SIZE:** NORMAL, LARGE or LARGER: how tall the panel's MASTERY / QUESTS / DROPS / TALK tabs are. Default
-  NORMAL.
-- **HIGHLIGHT LAST KILL:** ON or OFF. Default ON. DROPS picks the card of the enemy you just killed and scrolls to it.
-  You can still pick other cards and scroll; the next kill moves it again. Loading a state, rewinding and bosses don't.
-- **HELD DROPS IN GREEN:** ON or OFF. Default ON. On DROPS, a drop's name is green when you already have it: in your
-  bag, worn by Jonathan or Charlotte, or a sub-weapon or spell you've already learned.
+- **LINK PANEL:** the panel's own settings, on a page of their own:
+  - **TAB SIZE:** NORMAL, LARGE or LARGER: how tall the panel's MASTERY / QUESTS / DROPS / TALK tabs are. Default
+    NORMAL.
+  - **HIGHLIGHT LAST KILL:** ON or OFF. Default ON. DROPS picks the card of the enemy you just killed and scrolls to
+    it. You can still pick other cards and scroll; the next kill moves it again. Loading a state, rewinding and bosses
+    don't.
+  - **HELD DROPS IN GREEN:** ON or OFF. Default ON. On DROPS, a drop's name is green when you already have it: in your
+    bag, worn by Jonathan or Charlotte, or a sub-weapon or spell you've already learned.
+- **BOSS HELP:** HP BAR AND HINTS (default), HP BAR ONLY (the bars over the game, the panel left alone), or OFF.
 - **REWIND:** ON or OFF. Default ON. Off, nothing is kept for rewinding.
 - **RETROACHIEVEMENTS:** ON or OFF (default OFF), LOG IN or LOG OUT, ACHIEVEMENTS once the set is loaded, and who's
   logged in and how many of the set's achievements you have (see RetroAchievements).
@@ -173,7 +186,7 @@ SETTINGS > RETROACHIEVEMENTS: turn it ON, then LOG IN with your RetroAchievement
 
 ## Source and licence
 Portrait of Ruin Dual is free software under the GNU General Public License, version 3 or later (`LICENSE`). The
-source for this version is this repository, and `Portrait.of.Ruin.Dual.0.37.source.zip` beside the APK.
+source for this version is this repository, and `Portrait.of.Ruin.Dual.0.42.source.zip` beside the APK.
 `DEVELOPMENT.md` says how to build it.
 
 ## Credits

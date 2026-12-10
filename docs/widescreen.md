@@ -2,6 +2,146 @@
 
 Measured on the desktop driver (2026-11-30). Pictures: `..\Renders\dev\wide*.png` (game art, local only).
 
+## Dec 10 (after 0.41, not in an APK yet): pickups in WIDE's sides
+
+The user: some drops "seem to not render if off the original 4:3 size", worst in "the meat room in the first
+painting" (City of Haze's butcher's room, 1:0:3, with the pickup lying at x 64). Every pickup is drawn by one routine,
+0x021E60A0 in overlay 0. That covers entity type 4: hearts, money, items and skills, whether lying in a room or
+dropped by an enemy. Every creator of a pickup sets it as the slot's draw (+4).
+
+Before adding its 16 x 16 sprite, the routine calls the on-screen test 0x021DA800 with the bounds -16..0x110 across
+and -16..0xD0 down (0x021E61A0-0x021E61B8), and returns when the pickup is outside. So a pickup more than 16 px past
+the game's screen wasn't drawn while the side still showed that spot. The side reaches 43 px at 16:9, and up to 86 at
+a room's end with room edges on. In the butcher's room the pickup went missing from the left side once the camera was
+16 px past it (`..\Renders\pickups-wide`, game art, local only).
+
+**The fix**: `cheats/engine.c` `por_pickup_frame`, run from `por_wide_patch_frame` after the doors. Three of the
+call's seven words change:
+- `mvn r1,#0xF` (left -16) becomes `mvn r1,#0xF+add`;
+- `mov r2,r1` (top = left) becomes `mvn r2,#0xF`, so the top stays -16;
+- `mov r3,#0x110` (right) becomes `mov r3,#0x110+add`, a rotated immediate.
+
+`add` is the patch's reach (`2*extra` with room edges, else `extra`) rounded up to 4: 88 at 16:9 with edges. It is at
+most `228 - reach`, because further left a sprite's 9-bit x would land where `gpu2d/obj.c`'s side scan takes it as
+right of the screen. With `extra` 0 the game's words go back. The words change only if the other four are the game's
+and the three are the game's or ours. Europe's site is 0x7760 further on (0x021ED900; not `por_ov0_shift`'s 0x7774).
+They are written by `por_code_write32` and flushed with the rest (`jit_cache_flush`).
+
+**Drawing only**: the bound decides only whether the sprite is added. The draw stores the screen position (+0x24,
++0x28, +0x2C) after the test. Falling, the pickup itself and the timeout are the update's (0x021E5BB4 and the like).
+Patched against the game's bound (`POR_WIDE_PICKUPSTILL=1`), RAM differs only in:
+- the code words;
+- the pickup slots' +0x24..+0x2A;
+- the OAM buffer (0x020FBC60..);
+- the per-frame OAM counts 0x02133BE0 / 0x02133BF8;
+- once a walk, 0x02122BF4 (EU 0x02126114), the per-frame tally the door fix also moves. It is one more in a single
+  dump and equal again in the next.
+
+A pickup drawn in the side, then walked to and picked up, is picked up alike, and the RAM after is identical but for
+the code words.
+
+**Left as they are**:
+- The candles (0x021DB4F4): their -16..0x110 test also gates their hitbox (0x02013B10), which is game logic.
+- 0x021EBD48: its test is in an update.
+- The draw most enemies and objects use (0x021DB0A4): its bounds are -64..0x140. It may still drop something 64-86 px
+  past the game's screen at a room's end. Not seen; not checked.
+
+**Checked** (`docs/roomscan.md` "Dec 10"):
+- The butcher's room walked away from its pickup (USA and Europe): 0.41's driver, the new one, and the new one with
+  `POR_WIDE_PICKUPSTILL=1`.
+  - The game's screens are identical in every shot.
+  - The control equals 0.41's byte for byte.
+  - The new wide pictures differ only in the two shots where the pickup is in the side, and only in its own pixels.
+- City of Haze's square 1:0:19, with the Zombie's drop chances raised for the test: its drops (Rotten Meat among
+  them) walked into the left side and the right one. The game's screens are identical, and the pictures differ only
+  where a drop sits in a side.
+- The width changed with the pickup in the side (43, 26, 32, 0, 43, 16): the words are rewritten at each change
+  (`0xF+add` 0x67, 0x43, 0x4F, the game's, 0x67, 0x2F), and the game's screens equal the control's at every width.
+- `offcheck.sh` at 43 and 16: 88 of 88 game screens identical each, and the wide frames at shift 0 identical.
+- The room scan at 43 and 16 against the doors-only scan: 0 of 3,709 pictures changed each, room ends the same, no
+  crash. The scan's save has few pickups left, none in a side.
+- An Android compile of `engine.c`: the constants are in, and there are no desktop strings.
+- The patch regenerated: 2,756 lines (0.41's 2,624), only `engine.c`'s part changed, and it applies to `ef1a4ba`.
+
+Desktop only: `POR_WIDE_PICKUPSTILL=1` keeps the game's bound; `POR_WIDE_DOORDBG=1` also prints the pickup words.
+Only a device shows: drops and pickups in WIDE's sides (the butcher's room, enemy drops), and the frame cost of the
+few more sprites.
+
+## Dec 10 (after 0.41, not in an APK yet): doors in WIDE's sides (from Order of Ecclesia Dual 0.11)
+
+Order of Ecclesia Dual 0.11 found its 3D doors vanishing from WIDE's sides: the door's draw routine skips a door
+outside screen columns -16..0x110 of the game's camera, so a door the side picture shows wasn't drawn. Portrait of
+Ruin has the same check in two door objects, both in the ARM9 (always loaded; Ecclesia's are in overlays):
+
+| Object | Draw routine | Door x | Camera x read | Low bound | High bound |
+|---|---|---|---|---|---|
+| 0x82, the door at a room's edge | 0x02072544 | slot +0xD0 | 0x02072568 `ldr r3,[r0,#0x78c]` | 0x02072590 `mvn r0,#0xf` (-16) | 0x020725A4 `cmp r2,#0x110` |
+| 0x22, the boss door | 0x02071E44 | slot +0x30 | 0x02071E60 | 0x02071E88 `mvn r0,#7` (-8) | 0x02071EA0 `cmp r2,#0x108` |
+
+The camera x is G+0x1B78C (0x021119FC, 20.12); the routine takes the door's screen column and returns before queuing
+its draw when it's below the low bound or above the high one. Europe: the same code 0xD78 further on. Two scans of
+the ARM9 and every overlay (each read of the camera x followed by a compare against a constant near the screen's
+width) found no other such cull. In WIDE (43 a side) a door 24 px past the game's screen was in the side but not
+drawn: the side showed an empty doorway (`..\Renders\doors-wide`, game art, local only).
+
+**The fix**: `cheats/engine.c` `por_door_frame`, run from `por_wide_patch_frame` each frame before the tile words.
+Both bounds widen by `add` = the tile patch's own reach (`2*extra` with room edges on, else `extra`) rounded up to 4
+(the `cmp` immediate is rotated: `0xF00 | (hi + add) >> 2`), at most 160: `mvn` gets `0xF + add` (or `7 + add`), the
+`cmp` `0x110 + add` (or `0x108 + add`). With `extra` 0 the game's own words go back. A site is changed only if its
+camera load, the `cmp r2,r0` after the `mvn`, the two conditional words after the `cmp` and both opcodes are the
+game's; Europe's sites are found the same way at +0xD78 (`POR_EU_DOOR_SHIFT`). Written by `por_code_write32` and
+flushed with the tile words (`jit_cache_flush`); an unknown tile word now skips only the tile words, not the doors.
+
+**Drawing only**: the bounds decide only whether the door's draw is queued; its update (collision, opening) is
+another routine. Patched against the game's bounds (`POR_WIDE_DOORSTILL=1`) over the door walks and about 400 frames
+of Keremet's fight, RAM differs only in the code words, the door slot's draw fields (+0x25..0x27, +0x8A),
+0x020FB844 (0x0C while a door is drawn in the side) and 0x02122BF4 (a per-frame tally, one more while it is).
+
+**Checked** (`docs/roomscan.md` "Dec 10"):
+- Door walks (0:6:0 and 0:2:3 for 0x82, Keremet's 0:4:10 with his fight set up again for 0x22; the player held at
+  7 places walking away from each door; USA, and Europe for 0x82): the old driver, the new one and the new one with
+  `POR_WIDE_DOORSTILL=1`. The game's screens identical in every shot; the control the old driver's byte for byte;
+  the new wide pictures differ only in the two shots per door where it is past the screen but in the side, and only
+  in the door's own columns.
+- WIDE 43 against WIDE off: the game's screens identical (84 of 84).
+- The width changed mid-room by the door (43, 26, 32, 0, 43, 16): the words rewritten at each change (0 puts the
+  game's back), the game's screens equal to the control run's at every width, the wide pictures different only in
+  the door's columns (at 16 the door is past the side), no crash.
+- The room scan at 43 and 16 against 0.41's: no picture changed (the scan's door rooms are shot only where the door
+  is in the game's screen or past the side), the room ends the same, no crash. `offcheck.sh` at 43 and 16 passes (the
+  game's screens and the wide frames at shift 0 identical).
+
+Desktop only: `POR_WIDE_DOORSTILL=1` keeps the game's bounds, `POR_WIDE_DOORDBG=1` prints each write.
+Only a device shows: doors at a room's edge and boss doors in WIDE's sides, and the frame cost of the one or two
+more door draws there.
+
+## 0.41: the side copies read a polygon's vertex count as the rasterizer does (from Phantom Hourglass Dual 0.2)
+
+Phantom Hourglass Dual (forked from Order of Ecclesia Dual 0.10, itself from here) found its sea showing through the
+sand at WIDE's sides on the Duo. The cause was in code from here: `raster/workers.c` `wide3d_copy_list`, which copies
+the frame's polygon list for a side (and, at a room's end, for the middle), keeping the polygons that reach the band.
+It read `vertex_count` whole, but that word is packed: the count is its low nibble, the geometry sets bit 6 on every
+other triangle of a strip (0x43 = 3 vertices), and pattern bits sit above. Read whole (67), such a triangle near the
+end of the frame's list failed `f + c > vc` ("runs past the bank") and was dropped from the copy; elsewhere its box
+was taken over too many vertices, which only kept a polygon a side didn't need. Now `c = vertex_count & 0xf`, as
+`span.c` and `bands.c` read it.
+
+Here it shows on strips the game draws as 3D near the end of a frame's list: City of Haze's jellyfish tentacles (gaps,
+missing pieces) and the Nest of Evil's flying swords (most of the broad blade, the giant sword's grip). At a room's end
+the middle is one of these copies too, so a missing tentacle could show in the middle of the picture. The game's own
+screen never went through it. Checked by the room scan, old driver against new (`docs/roomscan.md` "0.41").
+
+## Dec 9 (after 0.37, in 0.38): continued strips in the side copies (`side_copy`)
+
+Order of Ecclesia Dual 0.8 found that a side's copy of a batch could lose the first polygon of a strip the game
+continues from the batch before (type 6 or 7), when the side's copy of that batch had dropped its last two vertices
+(all past the side's own edge): a wedge of a spotlight ring at 3:2 there. `wide3d.c` `side_copy` (every side copy,
+`mirror_pass` too) now starts such strips anew in the copy (6 as 2, 7 as 3), as Ecclesia's does. Portrait of Ruin
+draws continued strips in 88 rooms (a room's fade-in, effects), but **no picture changed**: every room scan shot at
+16, 26, 32 and 43, every frame of the scan's walk in those 88 rooms at each width, and 0.36's 222 room ends at 3:2
+are identical with and without it (`docs/roomscan.md` "Dec 9"). In the core and the patch, not in an APK yet.
+Desktop: `POR_WIDE_OLDSTRIPS=1` the old way, `POR_WIDE_STRIPS=1` logs each strip started anew.
+
 ## 0.36: the width fits the screen
 
 The user (Dec 9): "Can we adapt the Wide screen rendering to suppor 3:2 as well, without issues? Kinda of like how

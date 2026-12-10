@@ -174,10 +174,49 @@ def caption_plate(text, maxw=212):
     return im
 
 
+def boss_plate(value):
+    """0.39's GIF (the user: "Put what option is current enabled in the upper left in a box"): BOSS HELP's value
+    as the menu words it, 'BOSS HELP' over it at 3x in lilac and the value at 4x in gold, wrapped at spaces to 196
+    px, so the plate stays in WIDE's left strip (its right edge at about 242, the HUD from about 264)"""
+    def line(t, sc):
+        m = text_mask(t)
+        return m.resize((m.width * sc, 8 * sc), Image.NEAREST)
+    words, rows, cur = value.split(' '), [], ''
+    for w in words:
+        t = (cur + ' ' + w).strip()
+        if cur and text_mask(t).width * 4 > 196:
+            rows.append(cur)
+            cur = w
+        else:
+            cur = t
+    rows.append(cur)
+    masks = [(line('BOSS HELP', 3), 3, (190, 176, 255))] + [(line(t, 4), 4, (245, 200, 74)) for t in rows]
+    pad, gap = 12, 8
+    w = max(m.width for m, _, _ in masks) + 2 * pad + 4
+    h = sum(8 * sc for _, sc, _ in masks) + (len(masks) - 1) * gap + 2 * pad + 4
+    im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(im).rounded_rectangle([0, 0, w - 1, h - 1], 10, fill=(10, 8, 20, 215), outline=(74, 64, 110, 255), width=2)
+    y = pad
+    for m, sc, rgb in masks:
+        for off, col in ((sc - 1, (20, 10, 4)), (0, rgb)):
+            ink = Image.new('RGBA', m.size, col + (255,))
+            ink.putalpha(m)
+            im.alpha_composite(ink, (pad + off, y + off))
+        y += 8 * sc + gap
+    return im
+
+
 _plates = {}
 
 
 def caption_at(f):
+    if c.get('caption') == 'bosshelp':
+        t, f0 = clips.BOSS_HELP_NAME[clips.bosshelp_at(c, f)], f
+        while f0 > 0 and clips.bosshelp_at(c, f0 - 1) == clips.bosshelp_at(c, f):
+            f0 -= 1
+        if t not in _plates:
+            _plates[t] = boss_plate(t)
+        return _plates[t], 1.0 if f0 == 0 else min(1.0, (f - f0 + 1) / 4)
     if c.get('caption') == 'mode':
         name = lambda g: clips.MODE_NAME[clips.layout_at(c, g)]
     elif c.get('caption') == 'border':
@@ -330,6 +369,63 @@ def with_messages(img, f, src_w):
     return out.convert('RGB')
 
 
+# BOSS HP (0.38): the bars ScreenView.drawBosses draws at the top right of the game picture, from BossBars' state
+# a film frame (bossfilm.py: the app's own BossWatch and BossBars over the take's RAM). One DS pixel px = the
+# picture's height / 192; BossBars.across: right of the partner's portrait (DS x 184 in the middle 256) to 4 px
+# short of the edge, at most 124 wide; each bar 17 px tall, 2 apart, from 4 down. The name in gold DEFAULT_BOLD 7 px
+# (letter spacing 0.06), the HP (or DEFEATED) at the right in white 7 px, then the track, the pale stretch, the red
+BOSS = json.load(open(os.path.join(W, k, 'boss.json'))) if c.get('boss') else None
+
+
+def with_bosses(img, f, src_w):
+    bars = BOSS[f]['b'] if BOSS else []
+    if not bars:
+        return img
+    w, h = img.size
+    s = min(w / src_w, h / 192)
+    L, T = (w - src_w * s) / 2, (h - 192 * s) / 2
+    px = s
+    ex = max(0.0, round((src_w - 256) / 2))
+    right, left = src_w - 4.0, max(ex + 184.0, src_w - 4.0 - 124.0)
+    if right - left < 48:
+        left = right - 48
+    left, right = L + left * px, L + right * px
+    rowH, gap, pad = 17 * px, 2 * px, 3 * px
+    fn, fh = roboto(7 * px, True), roboto(7 * px, False)
+    sp = 0.06 * 7 * px
+    o = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(o)
+    sw = max(1, round(px * 0.75))
+    for row, (name, label, hs, ts, a) in enumerate(bars):
+        top = T + 4 * px + row * (rowH + gap)
+        bottom = top + rowH
+        if a <= 0:
+            continue
+        al = int(a * 255)
+        d.rectangle([left, top, right, bottom], fill=(0x0A, 0x09, 0x20, int(a * 0xC0)))
+        d.rectangle([left - sw / 2, top - sw / 2, right + sw / 2, bottom + sw / 2], outline=(0xE8, 0xC1, 0x5A, al), width=sw)
+        numw, inner = text_w(label, fh, 0), right - left - 2 * pad
+        tight = text_w(name, fn, sp) + 4 * px + numw > inner
+        room = inner if tight else inner - numw - 4 * px
+        nm = name
+        while len(nm) > 1 and text_w(nm, fn, sp) > room:
+            nm = nm[:-1]
+        draw_text(d, left + pad, top + 8 * px, nm, fn, sp, (0xE8, 0xC1, 0x5A, al))
+        draw_text(d, right - pad - numw, top + (15 if tight else 8) * px, label, fh, 0, (0xF2, 0xF0, 0xFF, al))
+        bl, br = left + pad, right - pad - (numw + 3 * px if tight else 0)
+        bt, bb = top + 11 * px, top + 14 * px
+        hpx, trx = bl + (br - bl) * hs, bl + (br - bl) * ts
+        d.rectangle([bl, bt, br, bb], fill=(0x2A, 0x0A, 0x12, al))
+        if trx > hpx:
+            d.rectangle([hpx, bt, trx, bb], fill=(0xF0, 0xD8, 0xA0, al))
+        if hpx > bl:
+            d.rectangle([bl, bt, hpx, bb], fill=(0xD8, 0x3C, 0x3C, al))
+            d.rectangle([bl, bt, hpx, bt + px], fill=(0xF4, 0x7A, 0x6A, al))
+    out = img.convert('RGBA')
+    out.alpha_composite(o)
+    return out.convert('RGB')
+
+
 def with_caption(top, f):
     p, a = caption_at(f)
     if p is None:
@@ -413,14 +509,17 @@ for f in range(NF):
             low = finger(low, fx, fy, age, kind == 'drag')
         else:
             top = finger(top, fx, fy, age, kind == 'drag')
-    # the app's OSD and RetroAchievements cards, on whichever display has the game (0.31's clips)
+    # the boss bars (0.38), then the app's OSD and RetroAchievements cards (0.31's clips), on whichever display has
+    # the game, as ScreenView.onDraw: drawBosses, drawOsd, drawCard
     if mode in ('wide', 'swapped'):
-        top = with_messages(top, f, wide.width if mode == 'wide' else 256)
+        top = with_messages(with_bosses(top, f, wide.width if mode == 'wide' else 256), f, wide.width if mode == 'wide' else 256)
     elif mode in ('original', 'wideswap'):
-        low = with_messages(low, f, wide.width if mode == 'wideswap' else 256)
+        low = with_messages(with_bosses(low, f, wide.width if mode == 'wideswap' else 256), f, wide.width if mode == 'wideswap' else 256)
     top = with_caption(top, f)
     if clips.menu_shown(c, f):   # the pause menu covers the top display (the game paused under it)
         top = Image.open(os.path.join(menu_dir, 'm%04d.png' % f)).convert('RGB')
+        if c.get('caption') == 'bosshelp':   # 0.39's GIF: the box stays over the menu, where BOSS HELP is changed
+            top = with_caption(top, f)
     top.save(os.path.join(out, 'g%04d.png' % f), compress_level=1)
     low.save(os.path.join(out, 'l%04d.png' % f), compress_level=1)
 json.dump({'frames': NF, 'still': c['still'], 'aspect': [1.778] * NF}, open(os.path.join(out, 'meta.json'), 'w'))

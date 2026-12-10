@@ -26,7 +26,9 @@ WIDE's fitted shape. 0.37: SAVE FILE (the launcher only, above CHANGE ROM): IMPO
 BACK (only with a save kept, asking first, saying what it holds), what each asks the app, the app's answer and the
 lines (when the save in use changed, its slots with a game), BACK on its row; CONTINUE and a LOAD of a state made
 before the save changed ask first (a move or 5 s takes the question away), the others don't; the main menu at its
-fullest and the page at five sizes.
+fullest and the page at five sizes. 0.38: SETTINGS > LINK PANEL, a page of its own for TAB SIZE, HIGHLIGHT LAST KILL
+and HELD DROPS IN GREEN (BACK and the pad's back to SETTINGS on its row), and SETTINGS > BOSS HELP (HP BAR AND HINTS,
+HP BAR ONLY, OFF; the pref written); SETTINGS 9 rows in the WIDE modes, 8 in the others; both pages at five sizes.
 Fails on any page error.
   python3 tests/menutest.py"""
 import json, os, struct, sys, tempfile, zlib
@@ -53,7 +55,7 @@ PICS_JS = 'window.__pics = %s;' % json.dumps(['file://' + os.path.join(PICS, n) 
 
 STUB = """
 window.__prefs = {screenMode: 2, borderMode: 0, smooth: false, swap: false, rewind: true, tabSize: 0,
-                  followKills: true, markHeld: true};
+                  followKills: true, markHeld: true, bossHelp: 0};
 window.__started = false;
 window.__rom = true; window.__region = 'USA';   // 0.27: the release in (USA or EUROPE)
 window.Host = {
@@ -62,7 +64,7 @@ window.Host = {
         // 0.37: CONTINUE and the slots (with `old`: made before SAVE FILE changed the save), the save itself
         canContinue: !!window.__canContinue, continueOld: !!window.__continueOld, slots: window.__slots || [], saveFile: window.__saveFile,
         screenMode: m, borderMode: p.borderMode, smooth: p.smooth, rewind: p.rewind, tabSize: p.tabSize, second: true,
-        followKills: p.followKills, markHeld: p.markHeld,
+        followKills: p.followKills, markHeld: p.markHeld, bossHelp: p.bossHelp,   // 0.38: BOSS HELP
         // 0.36: the WIDE modes' fitted shape (MainActivity.wideShape), only when the test sets one
         wideShape: (m === 2 || m === 4) ? window.__wideShape : undefined,
         dominus: m === 3, wideSingle: m === 4, swap: (m === 2 || m === 3 || m === 4) && p.swap, ra: window.__ra}); },
@@ -193,6 +195,16 @@ def to_settings(page):
     page.evaluate("pad('ok')")
     return main
 
+def to_panel(page):
+    """SETTINGS > LINK PANEL (0.38: TAB SIZE, HIGHLIGHT LAST KILL and HELD DROPS IN GREEN moved there)."""
+    to_settings(page)
+    s = rows(page)
+    k = s.index('LINK PANEL') if 'LINK PANEL' in s else 0
+    for _ in range(k):
+        page.evaluate("pad('down')")
+    page.evaluate("pad('ok')")
+    return s
+
 errors = []
 pause = {}
 swapped = {}
@@ -242,9 +254,10 @@ with sync_playwright() as p:
     print('rewind:', rw)
 
     # TAB SIZE (0.26): NORMAL -> LARGE -> LARGER -> NORMAL, the pref (0-2) written; the SETTINGS page fits
+    # (0.38: on SETTINGS > LINK PANEL)
     ts = {'seen': []}
     page.evaluate("window.__prefs.screenMode = 2; window.__prefs.tabSize = 0; window.__started = false; show(false)")
-    to_settings(page)
+    ts['settings'] = to_panel(page)
     ts['rows'] = rows(page)
     k = [i for i, r in enumerate(ts['rows']) if r.startswith('TAB SIZE')]
     if k:
@@ -259,8 +272,48 @@ with sync_playwright() as p:
         page.evaluate("window.__prefs.screenMode = 2; show(false)")
         to_settings(page)
         ts['layout']['%dx%d' % (w, h)] = page.evaluate(LAYOUT)
+        page.evaluate("show(false)")
+        to_panel(page)
+        ts['layout']['LINK PANEL %dx%d' % (w, h)] = page.evaluate(LAYOUT)
     page.set_viewport_size({'width': 960, 'height': 540})
     print('tab size:', ts['seen'])
+
+    # 0.38: SETTINGS > LINK PANEL (TAB SIZE, HIGHLIGHT LAST KILL, HELD DROPS IN GREEN, BACK) and BACK (or the pad's back)
+    # to SETTINGS on its row; SETTINGS > BOSS HELP: HP BAR AND HINTS -> HP BAR ONLY -> OFF -> HP BAR AND HINTS, the pref
+    # (0-2) written, the mark kept on it; 9 rows in WIDE (8 elsewhere: no BORDERS)
+    lp = {}
+    page.evaluate("window.__prefs.screenMode = 2; window.__prefs.bossHelp = 0; window.__started = false; show(false)")
+    lp['settings'] = to_panel(page)
+    lp['rows'] = rows(page)
+    for _ in range(len(lp['rows']) - 1):
+        page.evaluate("pad('down')")
+    page.evaluate("pad('ok')")
+    lp['back'] = (rows(page) == lp['settings'], sel_text(page))
+    page.evaluate("pad('ok')")
+    page.evaluate("pad('back')")
+    lp['pad_back'] = (rows(page) == lp['settings'], sel_text(page))
+    s = rows(page)
+    k = [i for i, r in enumerate(s) if r.startswith('BOSS HELP')]
+    lp['boss_at'] = k[0] if k else -1
+    lp['boss_seen'] = []
+    if k:
+        page.evaluate("pad('back'); show(false)")
+        to_settings(page)
+        for _ in range(k[0]):
+            page.evaluate("pad('down')")
+        for _ in range(3):
+            page.evaluate("pad('ok')")
+            lp['boss_seen'].append((rows(page)[k[0]], page.evaluate("window.__prefs.bossHelp"), sel_text(page)))
+    lp['counts'] = {}
+    for mode in (2, 4, 3, 0, 1):
+        page.evaluate("window.__prefs.screenMode = %d; window.__started = false; show(false)" % mode)
+        to_settings(page)
+        lp['counts'][mode] = len(rows(page))
+    page.evaluate("window.__prefs.screenMode = 2; window.__started = true; show(true)")
+    to_settings(page)
+    lp['pause_settings'] = rows(page)
+    page.evaluate("window.__started = false; show(false)")
+    print('link panel:', lp['rows'], lp['back'], lp['pad_back'], 'boss help:', lp['boss_seen'], lp['counts'])
 
     # 0.36: WIDE fitted to its screen; SCREENS says the shape in WIDE and WIDE SINGLE SCREEN (with R2's swap too),
     # not in the others; refresh() (the app's call when the game's view changes size) reads it again; the page fits
@@ -287,12 +340,12 @@ with sync_playwright() as p:
     page.evaluate("window.__wideShape = undefined; window.__prefs.screenMode = 2; window.__prefs.swap = false")
     print('wide shape: %d rows; refresh %s; layout %s' % (len(ws['rows']), ws['refresh'], ws['layout']['960x640']))
 
-    # 0.34: SETTINGS > HIGHLIGHT LAST KILL and HELD DROPS IN GREEN, both ON at first, between TAB SIZE and REWIND;
-    # each turns off and on and writes its pref (the panel asks Native.followKills / markHeld)
+    # 0.34: SETTINGS > HIGHLIGHT LAST KILL and HELD DROPS IN GREEN, both ON at first, after TAB SIZE (0.38: on the LINK
+    # PANEL page); each turns off and on and writes its pref (the panel asks Native.followKills / markHeld)
     dk = {}
     for name, pref in (('HIGHLIGHT LAST KILL', 'followKills'), ('HELD DROPS IN GREEN', 'markHeld')):
         page.evaluate("window.__prefs.screenMode = 2; window.__prefs.%s = true; window.__started = false; show(false)" % pref)
-        to_settings(page)
+        to_panel(page)
         r = rows(page)
         k = [i for i, x in enumerate(r) if x.startswith(name)]
         dk[pref] = {'at': k[0] if k else -1, 'rows': r}
@@ -699,8 +752,23 @@ need('REWIND: ON' in rw['rows'] and rw['rows'].index('REWIND: ON') < rw['rows'].
      'SETTINGS has REWIND: ON above CONTROLLER BUTTONS: %s' % rw['rows'])
 need(rw.get('off') == ('REWIND: OFF', False) and rw.get('on') == ('REWIND: ON', True),
      'REWIND turns off and on, the pref written: %s %s' % (rw.get('off'), rw.get('on')))
-need('TAB SIZE: NORMAL' in ts['rows'] and ts['rows'].index('TAB SIZE: NORMAL') < ts['rows'].index('REWIND: ON'),
-     'SETTINGS has TAB SIZE: NORMAL above REWIND: %s' % ts['rows'])
+need(ts['rows'] and ts['rows'][0] == 'TAB SIZE: NORMAL', 'LINK PANEL starts with TAB SIZE: NORMAL: %s' % ts['rows'])
+need('LINK PANEL' in ts['settings'] and not any(r.startswith(('TAB SIZE', 'HIGHLIGHT', 'HELD')) for r in ts['settings']),
+     'SETTINGS has LINK PANEL, not its rows: %s' % ts['settings'])
+# 0.38: LINK PANEL and BOSS HELP
+need(lp['rows'] == ['TAB SIZE: NORMAL', 'HIGHLIGHT LAST KILL: ON', 'HELD DROPS IN GREEN: ON', 'BACK'], 'LINK PANEL rows: %s' % lp['rows'])
+need(lp['back'] == (True, 'LINK PANEL') and lp['pad_back'] == (True, 'LINK PANEL'),
+     'BACK and the pad\'s back return to SETTINGS on LINK PANEL: %s %s' % (lp['back'], lp['pad_back']))
+s = lp['settings']
+need(lp['boss_at'] >= 0 and s.index('LINK PANEL') < lp['boss_at'] < s.index('REWIND: ON'),
+     'SETTINGS has BOSS HELP after LINK PANEL, before REWIND: %s' % s)
+need(s[lp['boss_at']] == 'BOSS HELP: HP BAR AND HINTS' if lp['boss_at'] >= 0 else False, 'BOSS HELP starts HP BAR AND HINTS: %s' % s)
+need(lp['boss_seen'] == [('BOSS HELP: HP BAR ONLY', 1, 'BOSS HELP: HP BAR ONLY'), ('BOSS HELP: OFF', 2, 'BOSS HELP: OFF'),
+                         ('BOSS HELP: HP BAR AND HINTS', 0, 'BOSS HELP: HP BAR AND HINTS')],
+     'BOSS HELP cycles, the pref written, the mark kept: %s' % lp['boss_seen'])
+need(lp['counts'] == {2: 9, 4: 9, 3: 8, 0: 8, 1: 8}, 'SETTINGS rows per mode (WIDE 9, others 8): %s' % lp['counts'])
+need('BOSS HELP: HP BAR AND HINTS' in lp['pause_settings'] and 'LINK PANEL' in lp['pause_settings'],
+     'the pause menu\'s SETTINGS has both: %s' % lp['pause_settings'])
 need(ts['seen'] == [('TAB SIZE: LARGE', 1), ('TAB SIZE: LARGER', 2), ('TAB SIZE: NORMAL', 0)],
      'TAB SIZE cycles, the pref written: %s' % ts['seen'])
 for size, bad in ts['layout'].items():
@@ -719,8 +787,8 @@ for size, (label, bad) in ws['layout'].items():
 for name, pref in (('HIGHLIGHT LAST KILL', 'followKills'), ('HELD DROPS IN GREEN', 'markHeld')):
     d = dk[pref]
     r = d['rows']
-    need(name + ': ON' in r and r.index('TAB SIZE: NORMAL') < r.index(name + ': ON') < r.index('REWIND: ON'),
-         'SETTINGS has %s: ON between TAB SIZE and REWIND: %s' % (name, r))
+    need(name + ': ON' in r and r.index('TAB SIZE: NORMAL') < r.index(name + ': ON') < r.index('BACK'),
+         'LINK PANEL has %s: ON between TAB SIZE and BACK: %s' % (name, r))
     need(d.get('off') == (name + ': OFF', False, name + ': OFF') and d.get('on') == (name + ': ON', True, name + ': ON'),
          '%s turns off and on, the pref written, the mark kept on it: %s %s' % (name, d.get('off'), d.get('on')))
 need(dk['followKills']['rows'].index('HIGHLIGHT LAST KILL: ON') + 1 == dk['followKills']['rows'].index('HELD DROPS IN GREEN: ON'),
