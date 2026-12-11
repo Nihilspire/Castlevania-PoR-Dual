@@ -6,7 +6,7 @@
  * One canvas, drawn at a whole number of screen pixels per page pixel, in the game's 8 px font. */
 (function () {
   'use strict';
-  var VERSION = '0.42';
+  var VERSION = '0.43';
   var N = window.Native, POR = window.POR, ART = window.ART;
   var cv = document.getElementById('c'), cx = cv.getContext('2d');
   var W = 360, H = 270, S = 1;

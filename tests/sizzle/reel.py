@@ -53,6 +53,7 @@ cfg = {
              'cell': [8, 8], 'shape': 1, 'space': 4},
     'gold': [245, 200, 74],
     'back': [[40, 25, 74], [10, 9, 32]],      # the launcher's night sky (scene.js SKY), lighter at the top
+    'overview': getattr(clips, 'OVERVIEW', 'jpg'),   # the all-features reel: 00 Overview.png (PNG and GIF only)
 }
 cp = os.path.join(W, 'config.json')
 json.dump(cfg, open(cp, 'w'), indent=1)

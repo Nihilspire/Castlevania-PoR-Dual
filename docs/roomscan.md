@@ -355,6 +355,42 @@ doors-only scan (tags `d43` / `p43`, `d16` / `p16`):
   driver, the new one, and the new one with `POR_WIDE_PICKUPSTILL=1`. Only the shots with the pickup in a side
   changed, only in its pixels, and every game screen was identical (`..\Renders\pickups-wide`).
 
+### The generic draws' bound (Dec 10, after 0.42)
+
+`cheats/engine.c` `por_gdraw_frame` and `por_gdraw_ov0_frame` widen the -64..0x140 bound of the generic draws
+(0x021DB0A4, the one most enemies and objects use, and 23 of its 24 copies) by WIDE's reach (`docs/widescreen.md`
+"objects drawn by the generic draws"). The user saw the butcher's room's carcasses (1:0:3) pop in at a room's end on
+0.42. The scan run again against 0.42's scan (tags `gd43` / `p43`, `gd16` / `p16`).
+
+**The first version's scan found a fault.** It widened all 25 in place. Its scan changed the game's own screen in 20
+shots in 12 rooms at 16:9 and 13 shots in 10 rooms at 3:2 (`others.py`). The objects now drawn in the sides went through draws that
+keep a depth count per layer and add to it, so every later object of that layer was drawn nearer than in the game.
+Overlaps on the DS screen then came out in another order: in 1:0:20 the player's sprite came in front of a
+translucent glow. The fix: those draws now go through a helper that puts the count back after an object only WIDE
+draws. The first version was never built.
+
+With the final driver:
+
+- **16:9**: 408 of 3,709 wide pictures changed (`scancmp.py`), all objects and enemies now drawn whole at a side's
+  outer columns (24 of them looked at on contact sheets); room ends 2,054 the same (`endcmp.py`; 3 another frame, the
+  three below); no crash. **The game's own screen differs in 3 shots in 3 rooms** (`others.py`): 0:10:22 k4 (8 px),
+  2:2:5 k3 (89 px), 9:0:55 k4 (8 px), each at a room's left end.
+- **3:2**: 13 of 3,709 wide pictures changed; room ends 1,640 the same (3 another frame); no crash. The game's own
+  screen differs in the same 3 shots (shift -16), by the same pixels.
+- **What the 3 are**: a large enemy anchored in the side, past the game's bound (a dragon about 80 px left of the
+  game's screen in 0:10:22 and 9:0:55; a winged armour in 2:2:5). The game skips its draw there, so the tip of its
+  wing (or its wisps) is missing at the game's own screen edge. The new driver draws the whole sprite, so that tip
+  shows at the game's screen's columns 0-3 (0-15 in 2:2:5) as well as in the side. Each room run again with the scan's
+  own script: 0.42's driver and the new one with `POR_WIDE_GDRAWSTILL=1` byte-identical in RAM and screens; the new
+  driver's RAM differs only in the drawn slots' +0x24..+0x2D, the tally and the code. So it is drawing only: the
+  object drawn whole across the seam between side and middle. Without WIDE's reach (4:3, wide off) the game's bounds
+  come back and the screen is the game's.
+
+The carcasses themselves were checked by walks (the butcher's room end to end, 12 shots, USA and Europe, against
+0.42's driver): only the shots at the room's ends changed, only in the sides' outer columns, every game screen
+identical (`..\Renders\decor-wide`). Room 1:0:20 was checked with the scan's own script for the room: every game
+screen identical to 0.42's, and the RAM differing only in drawing state.
+
 ## Other checks
 
 - **Middle and stop**: no shot in either run. The middle is the game's own screen at shift 0, and the

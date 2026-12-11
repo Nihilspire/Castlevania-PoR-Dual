@@ -314,6 +314,31 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
 
 ## Changes
 
+### 0.43 (2026-12-10)
+**Enemies and room objects drawn whole in WIDE's sides at a room's end** (the user on 0.42 on the Duo: "on 0.42 in
+the meat room the meat hanging still pops in"; then "Build newest apk" and "and install on adb"). Core only; the app
+is 0.42's but for the version.
+- The butcher's room's carcasses (City of Haze 1:0:3) are room objects drawn by the game's generic draw (0x021DB0A4,
+  the one most enemies and objects use), which skips an object anchored more than 64 px past the DS screen. At a
+  room's end WIDE's far side reaches 86 px, so they popped in. `cheats/engine.c` widens that bound by WIDE's reach,
+  in 23 of the 25 routines that share it, drawing only, USA and Europe (`docs/widescreen.md` "Dec 10 (after 0.42 ...)"):
+  - `por_gdraw_frame`: the 20 that draw with 0x0200E464, three words each, in place;
+  - `por_gdraw_ov0_frame`: the four in overlay 0 whose draw keeps a depth count per layer (the carcasses' among
+    them) go through a helper written over two of them. For an object only WIDE draws it puts the count and the
+    blink step back after the draw, so the game's own objects keep their depth. A first version widened these in
+    place, and the room scan caught it changing the DS screen in 12 rooms; it was never built.
+  - 0x0207E6BC (arm9) keeps the game's bound.
+- Known: a large enemy anchored in the side (a dragon's wing tip) can now reach a few columns into the DS screen at a
+  room's end, where the game left that piece out (3 of 3,709 scan shots at each width). Drawing only; the object
+  drawn whole across the seam.
+
+**Tested on the PC:** the butcher's room walked end to end and room 1:0:20, USA and Europe, against 0.42 (game
+screens identical, RAM only drawing state), width changes, wide off against on, `offcheck.sh` at 43 and 16, the room
+scan at 16:9 and 3:2 (408 and 13 of 3,709 wide pictures changed, objects drawn whole in the sides; room ends the
+same; `docs/roomscan.md` "The generic draws' bound"). Against 0.42 only the manifest, `app.js` (its version),
+`classes.dex` and the library differ; the release library has no DEV code or desktop switches; the DEV APK has the
+DEV library.
+
 ### 0.42 (2026-12-10)
 **Doors and pickups drawn in WIDE's sides, and the boss hints checked against the real fights.** Published on GitHub
 as v0.42 (the user: "Yes build, then push to github").

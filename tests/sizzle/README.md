@@ -54,6 +54,22 @@ the lower screen as the Dual draws it.
   tried until he lives to the end (600 HP; `press` 160, 230, 500). The app reads the fight while the pause menu is up
   (`frameLoop` runs `bossFrame` while `running`, which `openMenu` leaves set), so `bossfilm.py` reads the paused
   game's RAM under the menus.
+- **2026-12-10 all-features reel (0.42), `ALL` in `clips.py`:** the user's "Let's make a new sizzle reel of all the
+  features. Include png and gif, no mp4 file, except for the combination reel, that can be mp4". Every feature in 22
+  clips taken from the sets above, renumbered in the order a player meets them, refilmed with 0.42's driver, menu and
+  panel (the reels before 0.32 have the old 2D colours). Each clip a GIF and a still PNG (`reel.py gifstill`), the
+  reel one MP4 and `00 Overview.png` (`reel.py reel`; `clips.OVERVIEW`). `SIZZLE_SET=all` (`VERSION` 0.42), work
+  folder `~/por-work/reel-42`. What 0.42 changes in the old takes (the comment above `ALL`):
+  - the launcher's SAVE FILE row (0.37) and SETTINGS > LINK PANEL (0.38): the menu paths of 01, 14 and 20 redone;
+  - TALK is MORE's Nation of Fools take: in Astarte's fight the panel is the boss page since 0.39 (no tabs);
+  - HIGHLIGHT LAST KILL and HELD DROPS IN GREEN on (the app's defaults), HIGHLIGHT LAST KILL off in 07 and 14, where a
+    finger scrolls DROPS while enemies die;
+  - R2 in WIDE: the game on the lower display at 4:3 filling it (0.36, `compose.py`);
+  - the boss reader in Dullahan's fight (15) and THE END (22).
+
+  New: 19 SAVE FILE (menu only), with the key `says` (the app's `sayMenu` answers, the stand-in's info updated first;
+  Android's file picker isn't filmed). `menu.py` gives 0.36's `wideShape` and 0.37's `saveFile` / `continueOld` and the
+  three SAVE FILE calls for `VERSION` 0.36 / 0.37 on.
 - **2026-12-03 untitled cut:** the same with `TITLES = {}` (a blank band) and 02, 07, 11 in their earlier rooms
   (Sandy Grave's sunset, the Entrance, Dark Academy), described in that folder's README.
 - **2026-12-02 reel (0.15):** nine 10 s clips with the user's band titles. Its `clips.py` is gone; its titles
@@ -76,7 +92,7 @@ the project folder's `Sizzle reel renders <date>\` and `Renders\`, never in chat
 | `bossfilm.py K` (0.39 GIFs) | For a clip with `boss`: compiles the app's own `BossWatch.java` and `BossBars.java` with `BossFilm.java` and runs them on WSL's JVM over the take's RAM (every dump while the game runs, every film frame under a pause menu), with BOSS HELP from `bosshelp`. `K/boss.json`: per film frame what `Native.boss()` gives the panel and the bars as `ScreenView` draws them (name, label, HP and pale shares, alpha). `panel.py` feeds the page from it (stand-in `Native.boss/bossOpens/panelOpen/panel`); `compose.py` draws the bars (`with_bosses`, a copy of `drawBosses` in Roboto) |
 | `film.sh STEP [K...]` | `game`, `boss` (`bossfilm.py`), `panel`, `menu`, `compose` or `all`, seven clips at a time (all 13: about 6 min) |
 | `font.py` | The game's 8 px font from the ROM (the panel's own `por.js`) as a sheet for the band titles |
-| `reel.py STEP OUT [K...] [--work DIR]` | Writes `config.json` and runs `duo_reel.py`: `sheet` (contact sheets), `make` (MP4, GIF, still per clip; two at a time, since four x264 encodes of this frame ran WSL out of memory), `gif` (the GIF alone per clip, four at a time), `reel` (title card, cross-fades, overview), `all` |
+| `reel.py STEP OUT [K...] [--work DIR]` | Writes `config.json` and runs `duo_reel.py`: `sheet` (contact sheets), `make` (MP4, GIF, still per clip; two at a time, since four x264 encodes of this frame ran WSL out of memory), `gif` (the GIF alone per clip, four at a time), `gifstill` (the GIF and the still PNG, no MP4; the all-features reel), `reel` (title card, cross-fades, overview), `all` |
 | `duo_reel.py` | The playbook's `templates/showcase/duo_reel.py`; clips are `[k, title, name]` here so the band can be blank before the titles are picked |
 
 ## Making it again
@@ -103,6 +119,12 @@ SIZZLE_SET=v34 python3 tests/sizzle/reel.py gif "<project>/Sizzle reel renders 2
 # javac and java in WSL). About 3 min a clip
 SIZZLE_SET=v39 WORK=~/por-work/reel-39 bash tests/sizzle/film.sh all
 SIZZLE_SET=v39 python3 tests/sizzle/reel.py gif "<project>/Sizzle reel renders 2026-12-10 0.39 GIFs" --work ~/por-work/reel-39
+
+# the all-features reel (0.42): GIF + still PNG per clip, then the reel MP4 and 00 Overview.png (needs WORK/font,
+# WORK/fonts/Roboto-Regular.ttf, ~/por-work/reel-new/ra, javac and java)
+SIZZLE_SET=all WORK=~/por-work/reel-42 bash tests/sizzle/film.sh all
+SIZZLE_SET=all python3 tests/sizzle/reel.py gifstill "<project>/Sizzle reel renders 2026-12-10 0.42 all features" --work ~/por-work/reel-42
+SIZZLE_SET=all python3 tests/sizzle/reel.py reel "<project>/Sizzle reel renders 2026-12-10 0.42 all features" --work ~/por-work/reel-42
 ```
 
 0.31's set needs, in `~/por-work/reel-new`:

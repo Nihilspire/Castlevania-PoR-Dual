@@ -2,7 +2,142 @@
 
 Measured on the desktop driver (2026-11-30). Pictures: `..\Renders\dev\wide*.png` (game art, local only).
 
-## Dec 10 (after 0.41, not in an APK yet): pickups in WIDE's sides
+## Dec 10 (after 0.42, in 0.43): objects drawn by the generic draws in WIDE's sides
+
+The user, on 0.42 on the Duo: "on 0.42 in the meat room the meat hanging still pops in". That is City of Haze's
+butcher's room, 1:0:3: about 30 hanging carcasses, sausages and racks. They aren't pickups. They are static room
+objects (updates 0x022E969C, 0x022E9AA0, 0x022E9C98) whose draw (+4) is 0x021DB0A4, the routine most enemies and
+objects use.
+
+**The cull**: before drawing, the routine calls the on-screen test 0x021DA800 with -64..0x140 across and -64..0x100
+down, and returns when the object is outside. In the middle of a room 64 px is more than WIDE's 43, but at a room's
+end with room edges on, the far side reaches 2 x 43 = 86 px past the DS screen. So from the room's left end the
+carcasses at x 350 and 387 were missing from the right side's outer 22 columns, and from its right end the ones at
+x 151 and 185 from the left side's (`..\Renders\decor-wide`, game art, local only). They appeared once the camera
+brought their anchor within 64 px.
+
+**The class**: 25 routines start with the same 12 words (bounds, test, return):
+- the arm9 (2), overlay 0 (5), overlay 4 (12), and overlays 54, 56, 60, 61 (2) and 79;
+- Europe has the same 25, in its own overlays (arm9 0xD78 on, overlay 5, overlay 22, 72, 74, 78, 79, 97).
+
+After the test each one only writes the slot's screen place (+0x24, +0x28, +0x2C) and draws it: 0x0200E464 (20 of
+them), 0x0200EF40 (3, 0x021DB0A4 among them), 0x0200CF30 and 0x0207CD44. One (0x021DB014) also skips the draw when
++0x21 is 0. No caller reads what they return; the object list calls them through the slot's +4. Their sprites are 3D quads (the geometry engine: MTX_PUSH,
+MTX_TRANS, POLYGON_ATTR, TEXIMAGE_PARAM), which WIDE's 3D already draws past the screen's edges. So the side passes'
+OAM scan, and the 9-bit x that limits the pickups' widening, don't come into it.
+
+**The fix**: `cheats/engine.c`, run from `por_wide_patch_frame` after the pickups, in two ways by what the routine
+draws with.
+
+*The 20 that draw with 0x0200E464* (`por_gdraw_frame`; the arm9, overlay 0, overlay 4 and the area overlays). In
+each, three words change:
+- +0x08 `mvn r1,#0x3F` (left -64) becomes `mvn r1,#0x3F+add`;
+- +0x10 `mov r2,r1` (top = left) becomes `mvn r2,#0x3F`, so the top stays -64;
+- +0x14 `mov r3,#0x140` (right) becomes `mov r3,#0x140+add`.
+
+`add` is the reach rounded up to 4, as for the doors and pickups: 88 at 16:9 with room edges, 44 without, 32 at 3:2.
+It is at most 0xC0 (the mvn's 8 bits). With `extra` 0 the game's words go back. A routine is written only when:
+- its other nine head words are the game's;
+- its `bl` goes to the test (0x021DA800, Europe 0x021E1F60);
+- the three words are the game's or ours;
+- the rest of it hashes as listed (FNV-1a over the words up to its `pop {r4, pc}`, each `bl` as its target).
+
+So another overlay loaded at the same place is left alone. The words are written by `por_code_write32` and flushed
+with the rest (`jit_cache_flush`).
+
+*The four in overlay 0 whose draw keeps a depth count* (`por_gdraw_ov0_frame`): 0x021DAD70 (draws with 0x0200CF30),
+and 0x021DAF48, 0x021DB014 and 0x021DB0A4 (0x0200EF40, the carcasses'). These draws give each sprite its depth from a
+count per layer (G + 0x5528 + 4 x layer, layer = (z - 0x1000) / 384; 0x0200CF30 always uses the count at G + 0x5628)
+and add 6 per part to it, so each object is drawn a little nearer than the one before it in its layer. 0x0200E464
+keeps no count.
+
+The first version widened these four in place like the others. More objects drawn pushed every later object of their
+layer nearer, and the room scan found game screens that differed from 0.42's: 20 shots in 12 rooms at 16:9, 13 in 10
+rooms at 3:2. In 1:0:20 the player's sprite came in front of a translucent glow, which has its own draw. So these four now go
+through a helper written over 0x021DB014 and 0x021DB0A4 (65 of their 68 words). 0x021DAF48 is the same routine as
+0x021DB0A4 and becomes a branch to it; 0x021DAD70 becomes a three-word stub. The helper:
+- calls the test with the game's bound, then with the wider one, and returns as the game's routine does when both
+  fail;
+- writes the slot's place on screen (+0x24, +0x28, +0x2C) as the game's routine does;
+- inside the game's bound, calls the draw as the game does;
+- outside it (an object only WIDE draws), keeps the depth count the draw adds to and +0x1E (0x0200EF40's blink step,
+  which the game takes only for objects it draws), calls the draw, and puts both back.
+
+So every object the game draws gets the same depth as in the game, and the game's state stays the same. An object
+only WIDE draws takes the depth the game will give it once inside its bound: in front of the objects of its layer
+drawn before it, level with the next one.
+
+A first try set the draws' own "no count" bit (+0x74 & 0x200) for those objects instead. The state stayed the same,
+but they were drawn at the back of their layer (the butcher's carcasses behind their rack's rods) and would have
+jumped forward at the game's bound.
+
+The three places (132 words) are read every frame and written only when all of them hold the game's words (built
+from the routine's layout and its `bl` targets, so checked word for word) or all hold ours. Without WIDE's reach the
+game's words go back.
+
+*0x0207E6BC* (draws with 0x0207CD44, which keeps a count too) keeps the game's bound. It is in the arm9, which has no
+room for the helper, and a branch from the arm9 into overlay 0 could run in the frame the overlay comes back, before
+the helper is written again.
+
+**Drawing only**: the bound decides only whether the object is drawn. Patched against 0.42's driver, the RAM in the
+butcher's room and in 1:0:20 differs only in:
+- the code words;
+- the newly drawn slots' +0x24..+0x2D (the screen place);
+- the per-frame 0x02122BF4 tally (EU 0x02126114), as with the doors and pickups.
+
+No depth count and no blink step differ: the helper puts them back.
+
+**The game's own screen can gain the part of a newly drawn object that reaches into it.** An object is skipped by
+its anchor, not by its sprite. A large enemy anchored 64-88 px out has a sprite that may reach a few columns into the
+game's screen, and the game leaves that piece out until the anchor is inside its bound. Drawn now, the sprite shows
+whole, in the side and in those few columns. The scan found 3 such shots at each width (dragons' wing tips and an
+armour's wisps at a room's left end: 8, 89 and 8 px at the game's screen's left edge). So in WIDE the game's screen is
+no longer byte-identical to the game's when such an object stands there. The difference is the object drawn whole
+across the seam between side and middle, which is what WIDE should show: keeping the game's screen the same would
+cut the sprite at the seam. Without WIDE's reach (4:3, wide off) the game's bounds come back and the screen is the
+game's. None of `offcheck.sh`'s 88 shots or the butcher's room's walks has such an object.
+
+**Left as they are**:
+- callers of the test with other bounds or other uses: the candles (0x021DB4F4, the test gates their hitbox), the
+  activation tests inside the screen (16..240), and the `bne` sites that call 0x02012CBC when the test fails;
+- 0x0207E6BC (above);
+- 22 other draw routines with the same -64..0x140 bounds but their own code after the test (a survey of every call
+  to the test in the arm9 and all overlays: 245 calls with these bounds, 47 of them draw-like, the 25 above among
+  them). Each would need its own check. Not seen to pop; not checked one by one.
+
+**Checked** (`docs/roomscan.md` "The generic draws' bound"), with the final driver:
+- The helper's words were made by an assembler script and checked with capstone. The code in RAM after the patch
+  equals the script's words, USA and Europe, and the game's own routines equal the template the core builds them
+  from.
+- The butcher's room walked end to end (player x 60 to 480, 12 shots), USA and Europe, 0.42's driver against the new
+  one:
+  - the game's screens are identical in every shot (24 of 24 each);
+  - the wide pictures change only at a room's end: the right side's columns 326-341 with the camera at the left
+    end (3 shots), and the left side's columns 0-38 at the right end (4 shots). The middle shots are identical;
+  - the RAM differs only as listed under "Drawing only".
+- Room 1:0:20, where the first version moved the player in front of the glow (the scan's own script for the room,
+  with a dump after each of its 10 shots), with 0.42's driver, the new one, and the new one with
+  `POR_WIDE_GDRAWSTILL=1`:
+  - every game screen identical;
+  - the RAM as under "Drawing only";
+  - the held run byte-identical to 0.42's, code included.
+- The new driver with wide off against wide on: the game's screens identical in all 24.
+- The width changed with the carcasses in the side (43, 16, 0, 43, edges off, edges on), USA and Europe. The words
+  follow (`0x3F+add` 0x97, 0x5F, the game's, 0x97, 0x6B, 0x97): the helper written whole (70 words) at the first
+  43, its two bound words at each change after, and the game's 70 words back at 0.
+- `tests/edges/offcheck.sh` at 16:9 and 3:2: the game's screens 88 of 88 identical with room edges on and off, and
+  the wide frames at shift 0 identical (12 and 13).
+- The room scan at 16:9 and 3:2 against 0.42's (`docs/roomscan.md` "The generic draws' bound"): 408 and 13 of 3,709
+  wide pictures changed, objects and enemies now drawn whole at the sides' outer columns; room ends the same; no
+  crash. The game's own screen differs in 3 shots at each width (below).
+- An Android compile of `engine.c` (`-Wall -Wextra`): no warnings in this code, no desktop strings.
+- The patch regenerated: 2,997 lines (0.42's 2,756), only `engine.c`'s part changed, and it applies to `ef1a4ba`.
+
+Desktop only: `POR_WIDE_GDRAWSTILL=1` keeps the game's bounds and code; `POR_WIDE_DOORDBG=1` also prints each
+routine's words as they are written. Only a device shows: the butcher's room at both ends in WIDE, and the frame cost
+of the few more 3D objects drawn at room ends.
+
+## Dec 10 (after 0.41, in 0.42): pickups in WIDE's sides
 
 The user: some drops "seem to not render if off the original 4:3 size", worst in "the meat room in the first
 painting" (City of Haze's butcher's room, 1:0:3, with the pickup lying at x 64). Every pickup is drawn by one routine,
@@ -44,7 +179,8 @@ the code words.
 - The candles (0x021DB4F4): their -16..0x110 test also gates their hitbox (0x02013B10), which is game logic.
 - 0x021EBD48: its test is in an update.
 - The draw most enemies and objects use (0x021DB0A4): its bounds are -64..0x140. It may still drop something 64-86 px
-  past the game's screen at a room's end. Not seen; not checked.
+  past the game's screen at a room's end. Not seen; not checked. (After 0.42 the user saw it: the butcher's room's
+  carcasses. Widened since, with 23 of its 24 copies: the section above.)
 
 **Checked** (`docs/roomscan.md` "Dec 10"):
 - The butcher's room walked away from its pickup (USA and Europe): 0.41's driver, the new one, and the new one with
@@ -67,7 +203,7 @@ Desktop only: `POR_WIDE_PICKUPSTILL=1` keeps the game's bound; `POR_WIDE_DOORDBG
 Only a device shows: drops and pickups in WIDE's sides (the butcher's room, enemy drops), and the frame cost of the
 few more sprites.
 
-## Dec 10 (after 0.41, not in an APK yet): doors in WIDE's sides (from Order of Ecclesia Dual 0.11)
+## Dec 10 (after 0.41, in 0.42): doors in WIDE's sides (from Order of Ecclesia Dual 0.11)
 
 Order of Ecclesia Dual 0.11 found its 3D doors vanishing from WIDE's sides: the door's draw routine skips a door
 outside screen columns -16..0x110 of the game's camera, so a door the side picture shows wasn't drawn. Portrait of

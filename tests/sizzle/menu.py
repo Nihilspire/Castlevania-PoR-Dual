@@ -67,6 +67,10 @@ info = {'version': clips.VERSION, 'rom': True, 'romExact': True, 'started': star
         'swap': False, 'tabSize': 0, 'rewind': True, 'romRegion': 'EUROPE' if c.get('rom') == 'eu' else 'USA',
         'followKills': True, 'markHeld': True,   # 0.34's DROPS settings, both on as the app starts
         'bossHelp': clips.bosshelp_at(c, 0)}     # 0.38's BOSS HELP: the clip's own at its start (0.39's GIF)
+if clips.VERSION >= '0.36':   # SCREENS: WIDE 16:9 (MainActivity.wideShape of the top display's fit)
+    info['wideShape'] = '16:9'
+if clips.VERSION >= '0.37':   # SAVE FILE (Host.info's saveFile, continueOld; the launcher's SAVE FILE row)
+    info['saveFile'], info['continueOld'] = dict(clips.SAVE_FILE), False
 paused = shot_url(k, clips.gframe(c, PAUSES[0][0])) if started else ''
 now = datetime.datetime.now()
 save_date = now.strftime('%b ') + str(now.day) + now.strftime(' %H:%M')
@@ -137,6 +141,12 @@ MOCK = """
     raList: function(){ return JSON.stringify(window.__ach); }
   };
   if (window.__info.ra) Host.raOn = function(v){ __calls.push(['raOn', v]); };
+  // SAVE FILE (0.37): the app opens Android's file picker; its answer comes later as say() (the clip's `says`)
+  if (window.__info.saveFile) {
+    Host.importSave = function(){ __calls.push(['importSave']); };
+    Host.exportSave = function(){ __calls.push(['exportSave']); };
+    Host.putBackSave = function(){ __calls.push(['putBackSave']); };
+  }
   // the key pressed while a function's row waits (MainActivity.capture -> Keymap.assign, then onRebind): a key that
   // already does something swaps, the other function getting this one's old key (none, for FAST FORWARD at first)
   window.__capture = function(name){
@@ -162,6 +172,7 @@ with sync_playwright() as p:
     if started:   # in play the menu is hidden (MainActivity.closeMenu) until the pause
         pg.evaluate('window.sleep && sleep()')
     pads = dict(c.get('pad', []))
+    says = {f: (m, patch) for f, m, patch in c.get('says', [])}
     t_prev = 0
     for f in range(NF):
         if started and f in [p[0] for p in PAUSES]:
@@ -170,6 +181,10 @@ with sync_playwright() as p:
             pg.evaluate('window.sleep && sleep()')          # closeMenu: the menu hidden in play again
         if f in pads and clips.menu_shown(c, f):
             pg.evaluate("window.pad('%s')" % pads[f])
+        if f in says and clips.menu_shown(c, f):   # MainActivity.sayMenu: say(m), then refresh() (Host.info again)
+            m, patch = says[f]
+            pg.evaluate('(function(p, m){ if (p) Object.assign(window.__info, p); __calls.push(["say", m]); '
+                        'window.say && say(m); window.refresh && refresh(); })(%s, %s)' % (json.dumps(patch), json.dumps(m)))
         if f in CAPTURE and clips.menu_shown(c, f):
             r = pg.evaluate("__capture(%s)" % json.dumps(CAPTURE[f]))
             if r != 'ok':
