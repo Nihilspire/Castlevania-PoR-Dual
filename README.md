@@ -11,29 +11,51 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 
 ## What it does
 - **Widescreen:** the game draws at the shape of your screen (16:9, 16:10, 5:3 or 3:2), with more of the room at each side instead of black bars. Enemies and items display properly in the expanded space. One-screen rooms, narrow rooms and menus get a changeable border.
-- **Five screen layouts,** Original, Swapped, Wide Rendering, Wide Rendering Single screen and Dominus
+  <img width="540" height="605" alt="02 Widescreen 16x9 - Forest of Doom drawn out to the sides" src="https://github.com/user-attachments/assets/313f5c79-c243-40d5-964d-9d6e4f3a96f2" />
+  <img width="2000" height="2240" alt="03 Borders - frames for rooms narrower than the screen" src="https://github.com/user-attachments/assets/93cfc072-c5ef-4a9d-86c4-913d774864a2" />
+- **Five screen layouts,** Original, Swapped, Wide Rendering, Wide Rendering Single screen and Dominus. Supports single screen handhelds.
+  <img width="540" height="605" alt="04 Screen modes - Original, Swapped, Wide, Dominus, Wide Single Screen" src="https://github.com/user-attachments/assets/12a60611-29da-44e2-a0f8-9414afa9127c" />
+
 - **MASTERY:** each sub-weapon you own, its SP against what mastering it takes, and the enemy in the current area worth the most
   SP.
+<img width="540" height="605" alt="12 Mastery - SP per sub-weapon and the best enemy to farm" src="https://github.com/user-attachments/assets/cc158aae-062a-4258-9101-9cd992302da9" />
+
+
 - **QUESTS:** all 37 of Wind's quests with their status, what each one needs, how many you hold, which enemies drop
   it, where they live and your chance at your current LCK.
+  <img width="540" height="605" alt="10 Quests - what each quest needs, who drops it and where" src="https://github.com/user-attachments/assets/9b5df8bb-a8d0-4d75-802b-d216af7f5625" />
+  
 - **DROPS:** every kind of enemy in the area you're in, as a card like the game's own enemy page: picture, HP, EXP,
   SP, weaknesses, and both drops with the chance at your LCK. The cards turn over when you enter a new area and only display enemies in the current area.
   When you kill an enemy, its card is picked and scrolled into view (HIGHLIGHT LAST KILL), and drops you already have
   are green (HELD DROPS IN GREEN).
+  <img width="540" height="605" alt="09 Held drops - a Zombie drop picked up turns green" src="https://github.com/user-attachments/assets/04d4c08f-52a6-4e66-8ab5-c1e09c3b11f9" />
+<img width="540" height="605" alt="08 Last kill - DROPS goes to the enemy you just killed" src="https://github.com/user-attachments/assets/35e89df3-925b-4ffe-8fed-0b075f1aa1cd" />
+
 - **TALK:** what the pause menu's TALK would say right now, line by line, with each speaker's portrait. Allows you to see the current room's dialogue without menuing.
+  <img width="540" height="605" alt="13 Talk - the next talk before you hear it, in the Nation of Fools" src="https://github.com/user-attachments/assets/3ffffbaf-0b02-4edf-ad7b-8bdcef02ae11" />
+
 - **Boss fights:** walk into a boss's room and its HP bar pops up over the game (up to three bosses at once), and the
   panel pops up as the boss's page: each boss's HP, weaknesses and resistances, and a hint on how to beat it, a tap
   away.
+  <img width="540" height="605" alt="15 Boss help - Dullahan, the options, HP bar only, the hint before and after a tap" src="https://github.com/user-attachments/assets/a0cac22b-eea3-4bb5-8547-841c76843845" />
+
 - **Important Item Check:** A panel opens on your items and warns you before you sell one a quest needs, or one you can only
   get once.
+  <img width="2000" height="2240" alt="11 Shop - a warning before you sell a quest item" src="https://github.com/user-attachments/assets/0ec18127-4c57-4933-b6da-44165049dcfa" />
+
 - **THE END:** When the credits roll, a card with your run in numbers (time, map rate, quests, bosses, mastery, kills,
   level) appears that you can sign with a finger and keep.
+  <img width="2000" height="2240" alt="22 The End card - your run in numbers, signed" src="https://github.com/user-attachments/assets/62b39dd7-ecba-4e7b-bd92-33c1aa7064b9" />
+
 - **Save states:** Four slots, each with a picture, plus a quick save and CONTINUE.
 - **Save file import and export:** bring your save over from another emulator or a flash cart, or take it out to one.
 - **Rewind, fast forward and combos:** hold L3 and X to rewind up to about a minute, L3 and R1 for fast forward, L3
   and L1 / L2 to save or load slot 1. Every button and combo can be remapped.
 - **RetroAchievements (softcore):** log in with your RetroAchievements.org account and earn Portrait of Ruin's
   achievements as you play. Needs the Europe ROM. Off until you turn it on (see RetroAchievements).
+  <img width="540" height="605" alt="21 RetroAchievements - an unlock, then every achievement with its badge" src="https://github.com/user-attachments/assets/40f000a2-e797-4f97-8177-6ee746c4ab7e" />
+
 - **ACHIEVEMENTS list:** every achievement in the set with its badge, points and description, what you have and when
   you got it, how far along the counted ones are, and, once you have one, how many players have it.
 
