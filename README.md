@@ -14,6 +14,7 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
   <img width="540" height="605" alt="02 Widescreen 16x9 - Forest of Doom drawn out to the sides" src="https://github.com/user-attachments/assets/313f5c79-c243-40d5-964d-9d6e4f3a96f2" />
   <img width="2000" height="2240" alt="03 Borders - frames for rooms narrower than the screen" src="https://github.com/user-attachments/assets/93cfc072-c5ef-4a9d-86c4-913d774864a2" />
 - **Five screen layouts,** Original, Swapped, Wide Rendering, Wide Rendering Single screen and Dominus. Supports single screen handhelds.
+  
   <img width="540" height="605" alt="04 Screen modes - Original, Swapped, Wide, Dominus, Wide Single Screen" src="https://github.com/user-attachments/assets/12a60611-29da-44e2-a0f8-9414afa9127c" />
 
 - **MASTERY:** each sub-weapon you own, its SP against what mastering it takes, and the enemy in the current area worth the most
