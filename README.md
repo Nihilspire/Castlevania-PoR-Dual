@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.42
+# Portrait of Ruin Dual 0.43
 
 *Castlevania: Portrait of Ruin* (Nintendo DS, USA or Europe) companion application: A guide panel slides out over the screen with information taken from the running game's RAM addresses. It shows what the game keeps to itself or allows for easier access to the information:
 Sub-weapon mastery, what each of Wind's quests needs and where to find it, and every enemy's drops with your real chance of getting them, a dialogue log and some more improvements (Like widescreen support).
@@ -49,7 +49,7 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 - **For RetroAchievements:** the Europe ROM, an internet connection and a RetroAchievements.org account.
 
 ## Install
-1. Download `Portrait.of.Ruin.Dual.0.42.apk` from the Assets of
+1. Download `Portrait.of.Ruin.Dual.0.43.apk` from the Assets of
    [the latest release](https://github.com/Nihilspire/Castlevania-PoR-Dual/releases/latest).
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
@@ -57,9 +57,9 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
    (64 MB), so the file can stay where it is.
 4. Choose **START GAME**.
 
-**Updating:**: install the new APK over the old one. Your save files will remain through updates.
+**Updating:** install the new APK over the old one. Your save files will remain through updates.
 
-**Uninstalling**: Deletes your saves and save states. Use ** Export** to get the game's save file first before uninstalling (SAVE FILE > EXPORT SAVE FILE).
+**Uninstalling**: Deletes your saves and save states. Use **Export** to get the game's save file first before uninstalling (SAVE FILE > EXPORT SAVE FILE).
 Save states can't be exported currently; only the in-game save is exported.
 
 ## Screens
@@ -187,7 +187,7 @@ SETTINGS > RETROACHIEVEMENTS: turn it ON, then LOG IN with your RetroAchievement
 
 ## Source and licence
 Portrait of Ruin Dual is free software under the GNU General Public License, version 3 or later (`LICENSE`). The
-source for this version is this repository, and `Portrait.of.Ruin.Dual.0.42.source.zip` beside the APK.
+source for this version is this repository, and `Portrait.of.Ruin.Dual.0.43.source.zip` beside the APK.
 `DEVELOPMENT.md` says how to build it.
 
 ## Credits

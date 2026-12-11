@@ -467,9 +467,10 @@ for f in range(NF):
     elif mode == 'original':
         top, px = with_panel(fit(mp, TW, TH), 'low', f, True)
         low, pdisp = fit(game43, LW, LH), 'top'
-    elif mode == 'wideswap':   # R2 in WIDE: the map and the panel's tab up top, the game below at 16:9
+    elif mode == 'wideswap':   # R2 in WIDE: the map and the panel's tab up top, the game below at 16:9; since 0.36
+        # (wideFit) WIDE fits the view the game is in, the Duo's 4:3 lower display: the game's own 4:3 picture, filling it
         top, px = with_panel(fit(mp, TW, TH), 'low', f, True)
-        low, pdisp = fit(wide, LW, LH), 'top'
+        low, pdisp = fit(game43 if clips.VERSION >= '0.36' else wide, LW, LH), 'top'
     elif mode in ('dominus', 'domswap'):   # domswap: R2 in DOMINUS, game and map trade rectangles
         sw = mode == 'domswap'
         top = Image.new('RGB', (TW, TH))
@@ -514,7 +515,8 @@ for f in range(NF):
     if mode in ('wide', 'swapped'):
         top = with_messages(with_bosses(top, f, wide.width if mode == 'wide' else 256), f, wide.width if mode == 'wide' else 256)
     elif mode in ('original', 'wideswap'):
-        low = with_messages(with_bosses(low, f, wide.width if mode == 'wideswap' else 256), f, wide.width if mode == 'wideswap' else 256)
+        lw = wide.width if mode == 'wideswap' and clips.VERSION < '0.36' else 256
+        low = with_messages(with_bosses(low, f, lw), f, lw)
     top = with_caption(top, f)
     if clips.menu_shown(c, f):   # the pause menu covers the top display (the game paused under it)
         top = Image.open(os.path.join(menu_dir, 'm%04d.png' % f)).convert('RGB')

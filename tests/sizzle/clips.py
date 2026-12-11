@@ -583,6 +583,88 @@ V39 = [
          layout=[(0, 'wide')], page=[('hit', 474, 'hint')], still=0.9),
 ]
 
+# The all-features reel (2026-12-10; the user: "Let's make a new sizzle reel of all the features. Include png and gif, no
+# mp4 file, except for the combination reel, that can be mp4"): every feature of 0.42 in one reel, refilmed with 0.42's
+# driver, menu and panel (every reel before 0.32 has the old 2D colours). Each clip a GIF and a still PNG (reel.py
+# gifstill), the reel one MP4 (reel.py reel). The clips come from the sets above, renumbered in the order a player meets
+# the features; the approved titles where the feature is the same, the drafted ones for the rest. SIZZLE_SET=all
+# (VERSION 0.42), frames in ~/por-work/reel-42. What 0.42 changes in them:
+#   - the launcher lists SAVE FILE (0.37) above CHANGE ROM: 01's and 20's paths down take one more step
+#   - SETTINGS > LINK PANEL (0.38) holds TAB SIZE: 14 goes through it
+#   - TALK (13) is MORE's take in the Nation of Fools: in a boss fight (the first reel's Astarte) the panel is the boss
+#     page since 0.39, with no tabs
+#   - HIGHLIGHT LAST KILL and HELD DROPS IN GREEN on in every clip (the app's defaults since 0.34), but HIGHLIGHT LAST
+#     KILL off in 07 and 14, where a finger scrolls DROPS while enemies die (a kill would take the list away from it)
+#   - R2 in WIDE puts the game on the lower display at 4:3, filling it (0.36; compose.py)
+#   - the app's boss reader runs in Dullahan's fight (15) and THE END (22, Dracula just beaten), bossfilm.py
+#   - 19 is new: SAVE FILE (0.37) in the launcher, `says` (below)
+# New key:
+#   says    [(f, message, info)]: the app's answer to the menu at film frame f (MainActivity.sayMenu: say(), then
+#           refresh(), which reads Host.info again), the stand-in's info first updated with `info` (a dict, or None).
+#           19's: IMPORT SAVE FILE's file picker is Android's own and isn't filmed; its answer for the project folder's
+#           Action Replay save 18639 (games in slots 2 and 5, read from the file as SaveFile.read reads it), then
+#           EXPORT's answer
+ALL_TITLES = {
+    '01': TITLES['01'], '02': TITLES['02'], '03': TITLES['03'], '04': TITLES['04'], '05': TITLES['05'],
+    '06': TITLES['06'], '07': TITLES['07'], '08': V34_TITLES['22'], '09': V34_TITLES['23'], '10': TITLES['08'],
+    '11': TITLES['09'], '12': TITLES['10'], '13': TITLES['11'], '14': NEW_TITLES['18'], '15': V39_TITLES['24'],
+    '16': TITLES['12'], '17': NEW_TITLES['14'], '18': NEW_TITLES['17'], '19': 'Import and Export Your Save File',
+    '20': NEW_TITLES['19'], '21': NEW_TITLES['20'], '22': TITLES['13'],
+}
+# the save SAVE FILE shows in use: the 1000% file (its SELECT DATA flags 01 in all six slots), its date made up
+SAVE_FILE = {'has': True, 'date': 'DEC 8 22:51', 'games': 'GAMES IN ALL SIX SLOTS'}
+SAVE_IMPORTED = {'has': True, 'date': 'DEC 10 20:14', 'games': 'GAMES IN SLOTS 2 AND 5',
+                 'back': 'DEC 8 22:51', 'backGames': 'GAMES IN ALL SIX SLOTS'}
+
+
+def _re(c, k, **kw):
+    d = dict(c)
+    d.update(k=k, **kw)
+    return d
+
+
+ALL = [
+    # 01: 0.19's launcher take, one more down to SETTINGS (CONTINUE, START GAME, SAVE STATES, SAVE FILE, CHANGE ROM,
+    # SETTINGS, EXIT)
+    _re(CLIPS[0], '01', pad=[(20, 'down'), (33, 'down'), (46, 'down'), (59, 'down'), (72, 'down'), (88, 'ok'),
+                             (110, 'ok'), (132, 'ok'), (154, 'ok'), (176, 'ok'), (198, 'ok'),
+                             (215, 'down'), (230, 'ok'), (248, 'ok'), (266, 'ok'), (282, 'back'), (298, 'ok')]),
+    _re(CLIPS[1], '02'), _re(CLIPS[2], '03'), _re(CLIPS[3], '04'), _re(CLIPS[4], '05'), _re(CLIPS[5], '06'),
+    _re(CLIPS[6], '07', follow=False),
+    _re(V34[1], '08'), _re(V34[2], '09'),
+    _re(CLIPS[7], '10'), _re(CLIPS[8], '11'), _re(CLIPS[9], '12'),
+    _re(MORE[10], '13'),
+    # 14: TAB SIZE is on SETTINGS > LINK PANEL since 0.38: SETTINGS, down to LINK PANEL, TAB SIZE twice, back to
+    # SETTINGS, back to the menu, RESUME
+    _re(NEW[2], '14', follow=False,
+        pad=[(98, 'down'), (106, 'down'), (114, 'down'), (124, 'ok'), (134, 'down'), (142, 'down'), (150, 'down'),
+             (160, 'ok'), (170, 'ok'), (184, 'ok'), (196, 'back'), (204, 'back'), (212, 'ok')],
+        tabsize=[(170, 1), (184, 2)]),
+    _re(V39[1], '15', name='Boss help - Dullahan, the options, HP bar only, the hint before and after a tap'),
+    _re(CLIPS[11], '16', slots={1: ('DEC 9 21:14', ('02', 120)), 2: ('DEC 10 08:03', ('07', 40))}),
+    _re(NEW[0], '17'), _re(NEW[1], '18'),
+    # 19: SAVE FILE (0.37) in the launcher: the page (the save in use, what IMPORT takes), IMPORT (Android's picker not
+    # filmed), the app's answer and the page's new PUT BACK row, EXPORT and its answer, BACK; CONTINUE now asks first
+    # (its state holds the old save), START GAME instead. All menu: the game would start at its title screen
+    dict(k='19', name='Save file - import an Action Replay save, export, then what CONTINUE asks', who=None, room=None,
+         tab='mastery', open=False, n=400, launch=400,
+         pad=[(20, 'down'), (30, 'down'), (40, 'down'), (55, 'ok'), (100, 'ok'), (196, 'down'), (210, 'ok'),
+              (270, 'back'), (283, 'up'), (293, 'up'), (303, 'up'), (316, 'ok'), (376, 'down'), (399, 'ok')],
+         says=[(108, 'CHECKING THE SAVE FILE...', None),
+               (124, 'SAVE FILE IMPORTED (ACTION REPLAY .DUC, GAMES IN SLOTS 2 AND 5). CHOOSE START GAME TO PLAY IT'
+                     ' · THE ONE IT REPLACED IS KEPT', {'saveFile': SAVE_IMPORTED, 'continueOld': True}),
+               (222, 'SAVE FILE EXPORTED: A RAW .SAV (64 KB) THAT OTHER EMULATORS TAKE', None)],
+         hold=[], press=[], layout=[(0, 'wide')], page=[], still=0.4),
+    # 20: the Europe ROM, the launcher's path down to CHANGE ROM and back one longer (SAVE FILE)
+    _re(NEW[3], '20', pad=[(34, 'down'), (42, 'down'), (50, 'down'), (58, 'down'), (84, 'up'), (92, 'up'), (100, 'up'),
+                           (108, 'up'), (120, 'ok')]),
+    _re(NEW[4], '21'),
+    _re(CLIPS[12], '22', boss=True),
+]
+for _c in ALL:
+    _c.setdefault('follow', True)   # SETTINGS > LINK PANEL's two DROPS settings, on as the app starts
+    _c.setdefault('mark', True)
+
 MAIN = CLIPS
 if os.environ.get('SIZZLE_SET') == 'more':
     CLIPS, VERSION = MORE, '0.20'
@@ -592,6 +674,9 @@ elif os.environ.get('SIZZLE_SET') == 'v34':
     CLIPS, VERSION, TITLES = V34, '0.34', V34_TITLES
 elif os.environ.get('SIZZLE_SET') == 'v39':
     CLIPS, VERSION, TITLES = V39, '0.41', V39_TITLES
+elif os.environ.get('SIZZLE_SET') == 'all':
+    CLIPS, VERSION, TITLES = ALL, '0.42', ALL_TITLES
+OVERVIEW = 'png' if os.environ.get('SIZZLE_SET') == 'all' else 'jpg'   # the all-features reel: PNG and GIF only
 
 
 def n_of(c):

@@ -284,7 +284,7 @@ with sync_playwright() as p:
         for vv, pp in pages.items():
             if vv == v:
                 pp.screenshot(path=os.path.join(out, '%s_%04d.png' % (vv, f)))
-        if c['k'] == '13' and f % 30 == 0:   # THE END's state (not TALK's: __test.talk would draw a random number)
+        if c.get('src') and f % 30 == 0:   # THE END's clip (13 in the first reels, 22 in the all-features one): its state (not TALK's: __test.talk would draw a random number)
             events.setdefault('log', []).append([f, pg.evaluate(
                 '(function(){ var e = __test.end(); return e.open ? e.view + (e.saved ? " saved" : "") + " strokes " + e.strokes + " hall " + e.hall : "shut"; })()')])
     b.close()

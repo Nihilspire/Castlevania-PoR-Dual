@@ -531,7 +531,7 @@ index 0be20eb..2deb0ca 100644
      uint8_t *work = (uint8_t *)&state_write_work;
      while (rd32(work + 0x83c) != 0)
 diff --git a/src/frontend/cheats/engine.c b/src/frontend/cheats/engine.c
-index 71e542b..f74273c 100644
+index 71e542b..ba8fe53 100644
 --- a/src/frontend/cheats/engine.c
 +++ b/src/frontend/cheats/engine.c
 @@ -6,6 +6,7 @@
@@ -542,7 +542,7 @@ index 71e542b..f74273c 100644
  #include "mem_access.h"
  
  static uint8_t *base_page(uint64_t entry)
-@@ -27,6 +28,324 @@ static uint64_t entry_page(const uint8_t *machine, uint32_t address)
+@@ -27,6 +28,565 @@ static uint64_t entry_page(const uint8_t *machine, uint32_t address)
  
  typedef int (*fn_fflush)(void *);
  
@@ -704,7 +704,8 @@ index 71e542b..f74273c 100644
 + * the DS's own screen shows none of the new ones (x 256..495 for a 16-px sprite at these bounds). Overlay 0, so the
 + * words are checked every frame and written again if the overlay comes back; Europe's are 0x7760 on
 + * (POR_EU_PICKUP_SHIFT). Not changed: the candles' routine 0x021DB4F4 (its -16..0x110 test also gates the candle's
-+ * hit box: game logic) and the generic draw 0x021DB0A4 (-64..0x140, enemies and most objects).
++ * hit box: game logic) and the generic draw 0x021DB0A4 (-64..0x140, enemies and most objects: widened after 0.42,
++ * below).
 + * POR_WIDE_PICKUPSTILL=1 (desktop) keeps the game's bounds; POR_WIDE_DOORDBG=1 prints each write. */
 +#define POR_PICKUP_AT       0x021E61A0u
 +#define POR_EU_PICKUP_SHIFT 0x7760u
@@ -745,6 +746,243 @@ index 71e542b..f74273c 100644
 +          fprintf(stderr, "pickups: %08x %08x %08x -> %08x %08x %08x\n", w[0], w[3], w[4], want[0], want[1], want[2]); }
 +#endif
 +    return wrote;
++}
++
++/* Portrait of Ruin Dual (Dec 10, after 0.42; the user: "on 0.42 in the meat room the meat hanging still pops in"):
++ * objects drawn by the game's generic draws in WIDE's sides. The hanging carcasses of the butcher's room 1:0:3 (and
++ * enemies and most room objects) give their slot's +4 one of 25 small routines that all start the same way:
++ *   +0x00 push {r4, lr}; sub sp, sp, #8
++ *   +0x08 mvn r1, #0x3f        left (-64)          -> mvn r1, #(0x3f + add)
++ *   +0x0C mov ip, #0x100       bottom
++ *   +0x10 mov r2, r1           top = left          -> mvn r2, #0x3f (the rows stay the game's)
++ *   +0x14 mov r3, #0x140       right (320)         -> mov r3, #(0x140 + add)
++ *   +0x18 mov r4, r0; str ip, [sp]; bl 0x021DA800  the on-screen test (slot, left, top, right, bottom)
++ *   +0x24 cmp r0, #0; addeq sp, sp, #8; popeq {r4, pc}
++ * and past the test only write the slot's screen place (+0x24, +0x28, +0x2C) and draw it (0x0200EF40, 0x0200E464,
++ * 0x0200CF30, 0x0207CD44; one also skips the draw when +0x21 is 0). So an object whose anchor is more than 64 px past
++ * the DS screen's edge was not drawn at all, and WIDE's sides showed it only once it came within 64 (at a room's end
++ * the far side reaches 2 * extra = 86 px at 16:9: the carcasses at x 350 and 387 with the camera at 0). No caller
++ * reads what these return. Their sprites are 3D polygons (the geometry engine: MTX_TRANS, POLYGON_ATTR,
++ * TEXIMAGE_PARAM), which WIDE's 3D draws past the screen's edges, so the sides' OAM scan and its 9-bit x play no part.
++ * The 25 sit in the arm9 (2), overlay 0 (5), overlay 4 (12) and the area overlays 54, 56, 60, 61 (2) and 79.
++ * The 20 that draw with 0x0200E464 get the bounds above in place: one is only written when its head is the game's
++ * words or ours, its bl goes to the test, and the rest of its body hashes as listed (FNV-1a of the words up to its
++ * `pop {r4, pc}`, a bl as its target), so another overlay loaded at the same place is left alone. Europe: the same,
++ * listed apart. The other draws (0x0200EF40 -> 0x0200EF84, 0x0200CF30, 0x0207CD44) also keep a depth count per layer
++ * (G + 0x5528 + 4 * layer): each sprite drawn takes z minus the count and adds its parts to it, so one more object
++ * drawn in the sides moves every later object of its layer and can change what overlaps what on the DS screen (the
++ * room scan's 1:0:20: a translucent glow and the player swapped). Those four in overlay 0 (0x021DAD70 with
++ * 0x0200CF30; 0x021DAF48, 0x021DB014 with its +0x21 check, 0x021DB0A4 with 0x0200EF40) go through one helper written
++ * over 0x021DB014 and 0x021DB0A4 (por_gdraw_ov0_frame); 0x0207E6BC (0x0207CD44, the arm9: no room) keeps the game's
++ * bound. Not changed: callers of the test with other bounds or other uses (the candles' 0x021DB4F4, whose test also
++ * gates the hit box; activation tests 16..240; the `bne` sites that call 0x02012CBC when the test fails).
++ * POR_WIDE_GDRAWSTILL=1 (desktop) keeps the game's bounds and code. */
++typedef struct { uint32_t at, hash; } por_gdraw_site_t;
++static const por_gdraw_site_t por_gdraw_us[] = {
++    { 0x0207145Cu, 0xE141E12Bu }, { 0x021DAEC8u, 0xE141E12Bu },                                  /* arm9, ov 0 */
++    { 0x0222FAACu, 0xE141E12Bu }, { 0x02245D90u, 0xE141E12Bu }, { 0x02247554u, 0xE141E12Bu },
++    { 0x02248AB8u, 0xE141E12Bu }, { 0x0224C19Cu, 0xE141E12Bu }, { 0x0224ECF0u, 0xE141E12Bu },
++    { 0x0224FBCCu, 0xE141E12Bu }, { 0x022511C8u, 0xE141E12Bu }, { 0x0229C8B8u, 0xE141E12Bu },
++    { 0x022A38ECu, 0xE141E12Bu }, { 0x022A4598u, 0xE141E12Bu }, { 0x022AFDE0u, 0xE141E12Bu },    /* overlay 4 */
++    { 0x022DB458u, 0xE141E12Bu }, { 0x022DE908u, 0xE141E12Bu }, { 0x022DB328u, 0xE141E12Bu },
++    { 0x022E1028u, 0xE141E12Bu }, { 0x022E12D8u, 0xE141E12Bu }, { 0x022ED000u, 0xE141E12Bu },    /* 54 56 60 61 79 */
++};
++static const por_gdraw_site_t por_gdraw_eu[] = {
++    { 0x020721D4u, 0xF8A01025u }, { 0x021E2628u, 0xF8A01025u },                                  /* arm9, ov 5 */
++    { 0x022380ECu, 0xF8A01025u }, { 0x0224E3D0u, 0xF8A01025u }, { 0x0224FB94u, 0xF8A01025u },
++    { 0x022510F8u, 0xF8A01025u }, { 0x022547DCu, 0xF8A01025u }, { 0x02257330u, 0xF8A01025u },
++    { 0x0225820Cu, 0xF8A01025u }, { 0x02259808u, 0xF8A01025u }, { 0x022A4EF8u, 0xF8A01025u },
++    { 0x022ABF2Cu, 0xF8A01025u }, { 0x022ACBD8u, 0xF8A01025u }, { 0x022B8420u, 0xF8A01025u },    /* overlay 22 */
++    { 0x022E0498u, 0xF8A01025u }, { 0x022E3948u, 0xF8A01025u }, { 0x022E0368u, 0xF8A01025u },
++    { 0x022E6068u, 0xF8A01025u }, { 0x022E6318u, 0xF8A01025u }, { 0x022F206Cu, 0xF8A01025u },    /* 72 74 78 79 97 */
++};
++#define POR_GDRAW_TEST    0x021DA800u   /* Europe 0x7760 on */
++#define POR_GDRAW_POP     0xE8BD8010u   /* pop {r4, pc} */
++
++static uint32_t por_bl_target(uint32_t w, uint32_t at)
++{
++    if ((w & 0xFF000000u) != 0xEB000000u) return 0u;   /* bl, always */
++    int32_t imm = (int32_t)(w << 8) >> 8;
++    return at + 8u + (uint32_t)imm * 4u;
++}
++
++static int por_gdraw_body_ok(const uint8_t *ram, uint32_t at, uint32_t hash)
++{
++    uint32_t h = 0x811C9DC5u;
++    for (uint32_t k = 12; k < 48; k++) {
++        uint32_t a = at + 4u * k, w = rd32(ram + (a & 0x3fffffu)), t = por_bl_target(w, a), v = t ? t : w;
++        for (int b = 0; b < 4; b++) { h ^= (v >> (8 * b)) & 0xFFu; h *= 0x01000193u; }
++        if (w == POR_GDRAW_POP) return h == hash;
++    }
++    return 0;
++}
++
++static int por_gdraw_frame(nds_t *m, uint8_t *ram, int past, int eu)
++{
++    uint32_t add = past > 0 ? ((uint32_t)past + 3u) & ~3u : 0u;   /* the mov's immediate takes multiples of 4 */
++    if (add > 0xC0u) add = 0xC0u;                                   /* mvn's: 0x3f + add <= 0xff */
++#ifdef POR_HOST
++    { static int still = -1; if (still < 0) still = getenv("POR_WIDE_GDRAWSTILL") != NULL; if (still) add = 0u; }
++#endif
++    const por_gdraw_site_t *s = eu ? por_gdraw_eu : por_gdraw_us;
++    const int n = (int)(sizeof por_gdraw_us / sizeof por_gdraw_us[0]);
++    const uint32_t test = POR_GDRAW_TEST + (eu ? POR_EU_PICKUP_SHIFT : 0u);
++    const uint32_t want_l = add ? 0xE3E01000u | (0x3Fu + add) : 0xE3E0103Fu;
++    const uint32_t want_t = add ? 0xE3E0203Fu : 0xE1A02001u;
++    const uint32_t want_r = add ? 0xE3A03F00u | ((0x140u + add) >> 2) : 0xE3A03D05u;
++    int wrote = 0;
++    for (int i = 0; i < n; i++) {
++        const uint32_t at = s[i].at;
++        uint32_t l = rd32(ram + ((at + 0x08u) & 0x3fffffu));
++        uint32_t t = rd32(ram + ((at + 0x10u) & 0x3fffffu));
++        uint32_t r = rd32(ram + ((at + 0x14u) & 0x3fffffu));
++        if (l == want_l && t == want_t && r == want_r) continue;   /* already right (or never ours: checked below) */
++        if (rd32(ram + (at & 0x3fffffu)) != 0xE92D4010u || rd32(ram + ((at + 4u) & 0x3fffffu)) != 0xE24DD008u
++            || rd32(ram + ((at + 0x0Cu) & 0x3fffffu)) != 0xE3A0CC01u || rd32(ram + ((at + 0x18u) & 0x3fffffu)) != 0xE1A04000u
++            || rd32(ram + ((at + 0x1Cu) & 0x3fffffu)) != 0xE58DC000u
++            || por_bl_target(rd32(ram + ((at + 0x20u) & 0x3fffffu)), at + 0x20u) != test
++            || rd32(ram + ((at + 0x24u) & 0x3fffffu)) != 0xE3500000u
++            || (l & 0xFFFFFF00u) != 0xE3E01000u || (t != 0xE1A02001u && t != 0xE3E0203Fu)
++            || (r != 0xE3A03D05u && (r & 0xFFFFFF00u) != 0xE3A03F00u)
++            || !por_gdraw_body_ok(ram, at, s[i].hash))
++            continue;   /* overlay not there, or not the game's words or ours */
++        if (l != want_l) por_code_write32(m, at + 0x08u, want_l);
++        if (t != want_t) por_code_write32(m, at + 0x10u, want_t);
++        if (r != want_r) por_code_write32(m, at + 0x14u, want_r);
++        wrote = 1;
++#ifdef POR_HOST
++        { static int dbg = -1; if (dbg < 0) dbg = getenv("POR_WIDE_DOORDBG") != NULL;
++          if (dbg) fprintf(stderr, "gdraw: %08x %08x %08x %08x -> %08x %08x %08x\n", at, l, t, r, want_l, want_t, want_r); }
++#endif
++    }
++    return wrote;
++}
++
++/* The four generic draws in overlay 0 whose draw keeps a depth count (above). Each frame the three places are read
++ * whole (A: 0x021DAD70, 32 words; B: 0x021DAF48, 32; CD: 0x021DB014 and 0x021DB0A4 back to back, 68) and only
++ * touched when all of them are the game's words (built here from the routine's layout and its bl targets, so checked
++ * word for word) or all ours: with WIDE's reach they get ours, without it the game's again.
++ *   A  ldr r1, =0x0200CF30; mov r2, #1; b H         the rest of A is left, never reached
++ *   B  b D                                          0x021DAF48 and 0x021DB0A4 are the same routine
++ *   C  ldrsb r1, [r0, #0x21]; cmp r1, #0; bxeq lr; b D    (the +0x21 check before the test: the test only reads)
++ *   H  push {r3-r9, lr}; r4 = slot, r6 = draw, r8 = which count; [sp] = 0x100 (bottom)
++ *      r7 = test(slot, -64, -64, 0x140)             the game's own bound
++ *      test(slot, -64 - add, -64, 0x140 + add); 0: return (nothing written, as the game)
++ *      +0x24/+0x28/+0x2C = the slot's place on screen, as the game's routine writes it
++ *      inside the game's bound (r7 not 0): the draw, as the game's routine calls it (a tail call)
++ *      outside: r8 = the depth count the draw adds to (0x0200EF84: G + 0x5528 + 4 * ((z - 0x1000) / 384), z = +0x2C,
++ *      its own sum; 0x0200CF30: G + 0x5628), r9 = it, r5 = +0x1E (0x0200EF40's blink step, which the game only takes
++ *      when the object is drawn); draw(slot); both put back; return
++ *   D  ldr r1, =0x0200EF40; mov r2, #0; b H
++ * So an object the game draws is drawn exactly as before, with the same depth counts, and one only WIDE draws leaves
++ * no trace in the game's state; it takes the depth the game will give it once inside its bound (in front of the
++ * objects of its layer drawn before it, level with the next). A first try set +0x74's 0x200 (the draws' own "no
++ * count") for those: the game's state stayed the same, but they sat at the back of their layer (the butcher's
++ * carcasses behind their rack's rods) and would jump forward at the game's bound. The test's 0x2000 mode ignores the
++ * bounds (both calls agree). Europe: the same 0x7760 on, its own targets, the same offsets in G. */
++typedef struct { uint32_t a, b, c, test, g, ef40, cf30; } por_gdraw_ov0_t;
++static const por_gdraw_ov0_t por_gdraw_ov0_us = {
++    0x021DAD70u, 0x021DAF48u, 0x021DB014u, 0x021DA800u, 0x020CA580u, 0x0200EF40u, 0x0200CF30u };
++static const por_gdraw_ov0_t por_gdraw_ov0_eu = {
++    0x021E24D0u, 0x021E26A8u, 0x021E2774u, 0x021E1F60u, 0x020CB880u, 0x0200F17Cu, 0x0200D16Cu };
++#define POR_GDRAW_OV0_N 132   /* A 32, B 32, CD 68 */
++static const uint32_t por_gd_head[12] = {
++    0xE92D4010u, 0xE24DD008u, 0xE3E0103Fu, 0xE3A0CC01u, 0xE1A02001u, 0xE3A03D05u, 0xE1A04000u, 0xE58DC000u,
++    0u /* bl test */, 0xE3500000u, 0x028DD008u, 0x08BD8010u };
++static const uint32_t por_gd_skip21[4] = { 0xE1D402D1u, 0xE3500000u, 0x028DD008u, 0x08BD8010u };
++static const uint32_t por_gd_body[19] = {
++    0xE59F2044u, 0xE5943030u, 0xE5921000u, 0xE1A00004u, 0xE2811A1Bu, 0xE5911798u, 0xE0431001u, 0xE5841024u,
++    0xE5921000u, 0xE5942034u, 0xE2811A1Bu, 0xE591179Cu, 0xE0421001u, 0xE5841028u, 0xE5941038u, 0xE584102Cu,
++    0u /* bl draw */, 0xE28DD008u, 0xE8BD8010u };
++/* CD's first 65 words when ours (made by an assembler script and checked with capstone): 0 where por_gd_words fills
++ * in (the C stub 0-3, bl test 13 and 19, the bounds 16 and 18, b 35, the D stub 36-38, G 62, 0x2AAAAAAB 63,
++ * 0x0200EF40 64); H runs from word 4 to 34, jumps over D's stub to 39 and ends at 61. The tail call moves the draw
++ * to ip before the pop (the pop gives r6 back to the caller) */
++#define POR_GD_CD_USED 65
++static const uint32_t por_gd_cd[POR_GD_CD_USED] = {
++    0u, 0u, 0u, 0u, 0xE92D43F8u, 0xE1A04000u, 0xE1A06001u, 0xE1A08002u,
++    0xE3A0CC01u, 0xE58DC000u, 0xE3E0103Fu, 0xE1A02001u, 0xE3A03D05u, 0u, 0xE1A07000u, 0xE1A00004u,
++    0u, 0xE3E0203Fu, 0u, 0u, 0xE3500000u, 0x08BD83F8u, 0xE59F2098u, 0xE5922000u,
++    0xE2822A1Bu, 0xE5921798u, 0xE592279Cu, 0xE2840030u, 0xE8901009u, 0xE0400001u, 0xE0433002u, 0xE2841024u,
++    0xE8811009u, 0xE3570000u, 0x1A000016u, 0u, 0u, 0u, 0u, 0xE59F1054u,
++    0xE5911000u, 0xE2811C55u, 0xE2811028u, 0xE3580000u, 0x12818C01u, 0x024C0A01u, 0x059F203Cu, 0x00C53092u,
++    0x01A05345u, 0x00855FA0u, 0x00818105u, 0xE5989000u, 0xE5D4501Eu, 0xE1A00004u, 0xE12FFF36u, 0xE5889000u,
++    0xE5C4501Eu, 0xE8BD83F8u, 0xE1A00004u, 0xE1A0C006u, 0xE8BD43F8u, 0xE12FFF1Cu, 0u, 0u,
++    0u };
++#define POR_GD_L 16   /* mvn r1, #(0x3f + add) */
++#define POR_GD_R 18   /* mov r3, #(0x140 + add) */
++
++static uint32_t por_arm_bl(uint32_t at, uint32_t to) { return 0xEB000000u | (((to - at - 8u) >> 2) & 0xFFFFFFu); }
++static uint32_t por_arm_b(uint32_t at, uint32_t to) { return 0xEA000000u | (((to - at - 8u) >> 2) & 0xFFFFFFu); }
++
++/* the game's routine at `at` (31 words and its G, or 35 with the +0x21 check) into w; returns its length */
++static int por_gd_orig(uint32_t *w, uint32_t at, int skip21, uint32_t test, uint32_t draw, uint32_t g)
++{
++    int n = 0;
++    for (int i = 0; i < 12; i++) w[n++] = por_gd_head[i];
++    if (skip21) for (int i = 0; i < 4; i++) w[n++] = por_gd_skip21[i];
++    for (int i = 0; i < 19; i++) w[n++] = por_gd_body[i];
++    w[n++] = g;
++    w[8] = por_arm_bl(at + 32u, test);
++    w[n - 4] = por_arm_bl(at + 4u * (uint32_t)(n - 4), draw);
++    return n;
++}
++
++/* the game's words (add 0) or ours for the three places, in one list: A, B, CD */
++static void por_gd_words(const por_gdraw_ov0_t *v, uint32_t add, uint32_t *w)
++{
++    uint32_t *a = w, *b = w + 32, *cd = w + 64;
++    const uint32_t c = v->c, d = c + 0x90u, h = c + 0x10u;
++    por_gd_orig(a, v->a, 0, v->test, v->cf30, v->g);
++    por_gd_orig(b, v->b, 0, v->test, v->ef40, v->g);
++    por_gd_orig(cd, c, 1, v->test, v->ef40, v->g);
++    por_gd_orig(cd + 36, d, 0, v->test, v->ef40, v->g);
++    if (!add) return;
++    a[0] = 0xE59F1004u; a[1] = 0xE3A02001u; a[2] = por_arm_b(v->a + 8u, h); a[3] = v->cf30;
++    b[0] = por_arm_b(v->b, d);
++    for (int i = 4; i < POR_GD_CD_USED; i++) cd[i] = por_gd_cd[i];
++    cd[0] = 0xE1D012D1u; cd[1] = 0xE3510000u; cd[2] = 0x012FFF1Eu; cd[3] = por_arm_b(c + 12u, d);
++    cd[13] = por_arm_bl(c + 4u * 13u, v->test);
++    cd[POR_GD_L] = 0xE3E01000u | (0x3Fu + add);
++    cd[POR_GD_R] = 0xE3A03F00u | ((0x140u + add) >> 2);
++    cd[19] = por_arm_bl(c + 4u * 19u, v->test);
++    cd[35] = por_arm_b(c + 4u * 35u, c + 4u * 39u);
++    cd[36] = 0xE59F1068u; cd[37] = 0xE3A02000u; cd[38] = por_arm_b(d + 8u, h);
++    cd[62] = v->g; cd[63] = 0x2AAAAAABu; cd[64] = v->ef40;
++}
++
++static int por_gdraw_ov0_frame(nds_t *m, uint8_t *ram, int past, int eu)
++{
++    uint32_t add = past > 0 ? ((uint32_t)past + 3u) & ~3u : 0u;
++    if (add > 0xC0u) add = 0xC0u;
++#ifdef POR_HOST
++    { static int still = -1; if (still < 0) still = getenv("POR_WIDE_GDRAWSTILL") != NULL; if (still) add = 0u; }
++#endif
++    const por_gdraw_ov0_t *v = eu ? &por_gdraw_ov0_eu : &por_gdraw_ov0_us;
++    uint32_t cur[POR_GDRAW_OV0_N], game[POR_GDRAW_OV0_N], ours[POR_GDRAW_OV0_N], at[POR_GDRAW_OV0_N];
++    for (int i = 0; i < POR_GDRAW_OV0_N; i++) {
++        at[i] = i < 32 ? v->a + 4u * (uint32_t)i : i < 64 ? v->b + 4u * (uint32_t)(i - 32) : v->c + 4u * (uint32_t)(i - 64);
++        cur[i] = rd32(ram + (at[i] & 0x3fffffu));
++    }
++    por_gd_words(v, 0u, game);
++    por_gd_words(v, add ? add : 4u, ours);
++    int is_game = 1, is_ours = 1;
++    for (int i = 0; i < POR_GDRAW_OV0_N; i++) {
++        if (cur[i] != game[i]) is_game = 0;
++        if (i == 64 + POR_GD_L) { if ((cur[i] & 0xFFFFFF00u) != 0xE3E01000u || (cur[i] & 0xFFu) < 0x3Fu) is_ours = 0; }
++        else if (i == 64 + POR_GD_R) { if ((cur[i] & 0xFFFFFF00u) != 0xE3A03F00u) is_ours = 0; }
++        else if (cur[i] != ours[i]) is_ours = 0;
++    }
++    if (!is_game && !is_ours) return 0;   /* overlay 0 not there (or loading), or not the game's words or ours */
++    const uint32_t *want = add ? ours : game;
++    int wrote = 0;
++    for (int i = 0; i < POR_GDRAW_OV0_N; i++)
++        if (cur[i] != want[i]) { por_code_write32(m, at[i], want[i]); wrote++; }
++#ifdef POR_HOST
++    { static int dbg = -1; if (dbg < 0) dbg = getenv("POR_WIDE_DOORDBG") != NULL;
++      if (dbg && wrote) fprintf(stderr, "gdraw ov0: %d words -> %s (add %u)\n", wrote, add ? "ours" : "the game's", add); }
++#endif
++    return wrote != 0;
 +}
 +
 +#ifdef POR_DEV
@@ -842,6 +1080,9 @@ index 71e542b..f74273c 100644
 +    wrote = por_door_frame(m, ram, past, por_game_eu(ram) ? POR_EU_DOOR_SHIFT : 0u);
 +    /* the pickups' bounds (Dec 10, overlay 0) */
 +    wrote |= por_pickup_frame(m, ram, past, por_game_eu(ram) ? POR_EU_PICKUP_SHIFT : 0u);
++    /* the generic draws' bounds (Dec 10, after 0.42: arm9, overlay 0 and the area overlays) */
++    wrote |= por_gdraw_frame(m, ram, past, por_game_eu(ram));
++    wrote |= por_gdraw_ov0_frame(m, ram, past, por_game_eu(ram));
 +    por_patch_words(past, want_words);
 +    /* all six words must be ours (Portrait of Ruin USA, or Europe 8 bytes on), or none is touched */
 +    for (int i = 0; i < POR_PATCH_WORDS; i++)

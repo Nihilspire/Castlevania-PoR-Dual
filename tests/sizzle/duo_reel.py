@@ -130,6 +130,13 @@ def gif(a):
     return name(k, nm), round(len(c.keep) / 30, 1), os.path.getsize(base + '.gif') // 1024
 
 
+def gifstill(a):
+    """the GIF and the still PNG, no MP4 (Portrait of Ruin Dual's all-features reel, 2026-12-10: the user's "Include png
+    and gif, no mp4 file, except for the combination reel")"""
+    r = gif(a); k, title, nm, out = a[1:]; c = Clip(k, title)
+    c.at(c.m.get('still', .5)).save(os.path.join(out, name(k, nm)) + '.png'); return r
+
+
 def title_card():
     W, H = CFG['_size']; bw, bh = CFG['_b']; im = backdrop(''); gold = [min(255, v + 10) for v in CFG.get('gold', [245, 200, 74])]; im.paste((10, 8, 18), [M, M, M + TW, M + TH])
     sc = 15
@@ -167,7 +174,8 @@ def reel(out):
     for r, (k, title, nm) in enumerate(cl):                # each row: the still, then five moments
         c = Clip(k, title); S.paste(c.at(c.m.get('still', .5)).resize((w, h), Image.LANCZOS), (2, r * (h + 10) + 5))
         for j in range(5): S.paste(c.at((j + .5) / 5).resize((w, h), Image.LANCZOS), ((j + 1) * 300 + 2, r * (h + 10) + 5))
-    S.save(os.path.join(out, '00 Overview.jpg'), quality=90)
+    if CFG.get('overview') == 'png': S.save(os.path.join(out, '00 Overview.png'), optimize=True)   # PNG and GIF only
+    else: S.save(os.path.join(out, '00 Overview.jpg'), quality=90)
 
 
 if __name__ == '__main__':
@@ -175,4 +183,4 @@ if __name__ == '__main__':
     if cmd == 'reel': reel(out)
     else:
         with Pool(2 if cmd == 'make' else 4) as p:             # one x264 'slow' encode of a 2000x2240 frame holds about 2.2 GB: four at once ran WSL's 12 GB out (the kernel killed ffmpeg, seen as BrokenPipe)
-            for r in p.imap_unordered({'sheet': sheet, 'make': make, 'gif': gif}[cmd], jobs): print(r, flush=True)
+            for r in p.imap_unordered({'sheet': sheet, 'make': make, 'gif': gif, 'gifstill': gifstill}[cmd], jobs): print(r, flush=True)
