@@ -80,9 +80,11 @@ srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 
-VIEWS = {'low': (1100, 960, 0, False), 'dom': (768, 696, 3, True), 'drawer': (768, 1080, 3, False)}
+# konkr: WIDE SINGLE SCREEN's drawer on a one-display 960 x 640 handheld (0.40: panelScale() 2, the drawer 512 px)
+VIEWS = {'low': (1100, 960, 0, False), 'dom': (768, 696, 3, True), 'drawer': (768, 1080, 3, False),
+         'konkr': (512, 640, 2, False)}
 modes = [m for _, m in c['layout']]
-need = ['low'] + (['dom'] if {'dominus', 'domswap'} & set(modes) else []) + (['drawer'] if 'single' in modes else [])
+need = sorted({clips.view_of(m) for m in modes} | ({'low'} if c.get('device') != 'konkr' else set()))
 
 
 def mock(minscale, fixed):
@@ -140,6 +142,9 @@ JS_BTN = """(function(name){ var b = __test.layout().btns.filter(function(x){ re
 # a named tap area (__test.hits, in CSS pixels): 0.39's 'hint', the TAP FOR HINT plate
 JS_HIT = """(function(name){ var h = __test.hits().filter(function(x){ return x.name === name; })[0];
   return h ? [h.r[0] + h.r[2] / 2, h.r[1] + h.r[3] / 2] : null; })"""
+# the i-th DROPS card on show, top down (the one-screen GIF's 'cardn': the 2x page's cards aren't where lowxy puts them)
+JS_CARD = """(function(i){ var h = __test.hits().filter(function(x){ return x.card >= 0 && x.r[3] > 20; })
+  .sort(function(a, b){ return a.r[1] - b.r[1]; })[i]; return h ? [h.r[0] + h.r[2] / 2, h.r[1] + h.r[3] / 2] : null; })"""
 
 
 def sig_schedule(rect, f0, f1, strokes):
@@ -221,6 +226,13 @@ with sync_playwright() as p:
                     events['fingers'].append([f, v, xy[0], xy[1], 'tap'])
                 else:
                     errors.append('%d: no tap area %s on the page' % (f, e[2]))
+            if kind == 'cardn' and e[1] == f:
+                xy = pg.evaluate('%s(%d)' % (JS_CARD, e[2]))
+                if xy:
+                    pg.mouse.click(xy[0], xy[1])
+                    events['fingers'].append([f, v, xy[0], xy[1], 'tap'])
+                else:
+                    errors.append('%d: no DROPS card %d on the page' % (f, e[2]))
             if kind in ('tap', 'tapxy') and e[1] == f:
                 pg.mouse.click(e[2], e[3])
                 events['fingers'].append([f, v, e[2], e[3], 'tap'])

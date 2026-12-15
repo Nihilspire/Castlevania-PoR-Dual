@@ -71,7 +71,8 @@ def keys_at(g, i):
 
 
 room = c['room']
-L = ['wide 43', 'edges 1', 'border 3', 'load %d' % c.get('load', 1), 'run 4', 'god 1', 'phase 1', 'run 2'] + pokes
+# WIDE's width a side: 43 (16:9) unless the clip says (the one-screen GIF: 16, MainActivity.wideFit's 3:2 for 960 x 640)
+L = ['wide %d' % c.get('wide', 43), 'edges 1', 'border 3', 'load %d' % c.get('load', 1), 'run 4', 'god 1', 'phase 1', 'run 2'] + pokes
 L += c.get('setup', [])    # before the warp: e.g. a boss's beaten bit cleared, so the room loads with the fight
 ps = c.get('prestate')
 if ps:   # a state saved in another room first, for the pause menu's LOAD; its picture the game's screen as saved

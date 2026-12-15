@@ -41,8 +41,11 @@ def load(path):
         if CFG.get(k): CFG[k] = os.path.join(base, CFG[k])
     if CFG.get('font'):
         for k in ('png', 'glyphs'): CFG['font'][k] = os.path.join(base, CFG['font'][k])
-    k = SIZE[CFG.get('bottom', 'pixels')]; CFG['_b'] = (int(BW * k) & ~1, int(BH * k) & ~1)
-    CFG['_size'] = (TW + 2 * M, (TH + CFG['_b'][1] + HINGE + 2 * M) & ~1)
+    k = SIZE[CFG.get('bottom', 'pixels')]; CFG['_b'] = (int(BW * k) & ~1, int(BH * k) & ~1); CFG['_top'] = (TW, TH)
+    if CFG.get('one'):                                     # one screen (Portrait of Ruin Dual's one-screen GIF, a 960 x 640
+        CFG['_top'] = tuple(2 * v for v in CFG['one'])     # handheld): its pixels doubled, the band under it, no lower screen
+        CFG['_b'] = (0, 0)
+    CFG['_size'] = (CFG['_top'][0] + 2 * M, (CFG['_top'][1] + CFG['_b'][1] + HINGE + 2 * M) & ~1)
 
 
 def lettering(text, scale, rgb):
@@ -64,14 +67,14 @@ def lettering(text, scale, rgb):
 
 
 def backdrop(title):
-    W, H = CFG['_size']; bw, bh = CFG['_b']; a, b = CFG.get('back', [[30, 22, 54], [16, 12, 30]]); im = Image.new('RGB', (W, H)); d = ImageDraw.Draw(im)
+    W, H = CFG['_size']; bw, bh = CFG['_b']; tw, th = CFG['_top']; a, b = CFG.get('back', [[30, 22, 54], [16, 12, 30]]); im = Image.new('RGB', (W, H)); d = ImageDraw.Draw(im)
     for y in range(H): t = y / H; d.line([(0, y), (W, y)], fill=tuple(int(p + (q - p) * t) for p, q in zip(a, b)))
-    for x, y, w, h in ((M, M, TW, TH), ((W - bw) // 2, M + TH + HINGE, bw, bh)):
+    for x, y, w, h in ((M, M, tw, th), ((W - bw) // 2, M + th + HINGE, bw, bh))[:1 if CFG.get('one') else 2]:
         d.rounded_rectangle([x - RIM, y - RIM, x + w + RIM - 1, y + h + RIM - 1], 22, fill=(8, 7, 12), outline=(74, 64, 110), width=2)
-    if title:                                              # in the middle of the band between the two screens
+    if title:                                              # in the middle of the band between the two screens (one: under it)
         gold = CFG.get('gold', [245, 200, 74]); sc = 5
         while sc > 2 and lettering(title, sc, gold).width > W - 2 * M: sc -= 1
-        t = lettering(title, sc, gold); s = lettering(title, sc, [20, 10, 4]); x = (W - t.width) // 2; y = M + TH + RIM + (HINGE - 2 * RIM - t.height) // 2 + 4
+        t = lettering(title, sc, gold); s = lettering(title, sc, [20, 10, 4]); x = (W - t.width) // 2; y = M + th + RIM + (HINGE - 2 * RIM - t.height) // 2 + 4
         im.paste(s, (x + 4, y + 4), s); im.paste(t, (x, y), t)
     return im
 
@@ -82,6 +85,7 @@ class Clip:
         self.keep = [i for i in range(self.m['frames']) if not any(a < i < b for a, b in self.m.get('cut', []))]
     def game(self, i):
         g = Image.open(os.path.join(self.dir, 'g%04d.png' % i)).convert('RGB'); asp = self.m.get('aspect')
+        if CFG.get('one'): return g.resize(CFG['_top'], Image.NEAREST)   # the one screen's own pixels, doubled
         if not asp or asp[i] > 1.5: return g.resize((TW, TH), Image.BILINEAR)
         top = Image.new('RGB', (TW, TH)); w = TH * 4 // 3; top.paste(g.resize((w, TH), Image.BILINEAR), ((TW - w) // 2, 0)); return top
     def link(self, i):
@@ -93,7 +97,9 @@ class Clip:
         return l if l.size == CFG['_b'] else l.resize(CFG['_b'], Image.LANCZOS)
     def frame(self, i):
         if self.bg is None: self.bg = backdrop(self.title)
-        W, H = CFG['_size']; im = self.bg.copy(); im.paste(self.game(i), (M, M)); im.paste(self.link(i), ((W - CFG['_b'][0]) // 2, M + TH + HINGE)); return im
+        W, H = CFG['_size']; im = self.bg.copy(); im.paste(self.game(i), (M, M))
+        if not CFG.get('one'): im.paste(self.link(i), ((W - CFG['_b'][0]) // 2, M + TH + HINGE))
+        return im
     def at(self, t): return self.frame(self.keep[min(len(self.keep) - 1, int(t * len(self.keep)))])
 
 

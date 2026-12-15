@@ -50,9 +50,10 @@ Panel page geometry at 1100 x 960 (3 screen pixels a page pixel, page 366 x 320)
 y 14, x 63 / 182 / 301; DROPS cards at page x 183, y 90 + 74 i; the quest list's rows at page
 y 47 + 11 i - scroll; the back button from art.js (panel.py finds it).
 
-Five sets: CLIPS (the 2026-12-03 reel, 0.19), MORE (the second takes, 0.20), NEW (0.31's GIFs, 2026-12-04), V34
-(0.33's and 0.34's GIFs, 2026-12-06) and V39 (0.38's and 0.39's boss help, 2026-12-10): SIZZLE_SET=more, new, v34 or
-v39 in the environment makes that set the CLIPS every script reads (film.sh, reel.py)."""
+Seven sets: CLIPS (the 2026-12-03 reel, 0.19), MORE (the second takes, 0.20), NEW (0.31's GIFs, 2026-12-04), V34
+(0.33's and 0.34's GIFs, 2026-12-06), V39 (0.38's and 0.39's boss help, 2026-12-10), ALL (every feature of 0.42,
+2026-12-10) and ONE (one 960 x 640 screen, 0.43, 2026-12-11): SIZZLE_SET=more, new, v34, v39, all or one in the
+environment makes that set the CLIPS every script reads (film.sh, reel.py)."""
 import os
 
 N = 300          # film frames: 10 s at 30 fps (the user's ask; 12 s until 2026-12-02's second cut)
@@ -665,6 +666,38 @@ for _c in ALL:
     _c.setdefault('follow', True)   # SETTINGS > LINK PANEL's two DROPS settings, on as the app starts
     _c.setdefault('mark', True)
 
+# The one-screen GIF (2026-12-11; the user, of the features with no GIF yet: "Just 2. Gif only", that is 0.40's one-screen
+# devices and 0.36's WIDE fitted to the screen's shape): the app on a single 960 x 640 display, the Konkr's, as
+# MainActivity lays it out there (no second display: WIDE SINGLE SCREEN by default; wideFit(960, 640) = 16, WIDE at 3:2;
+# panelScale() = 640 / 320 = 2, the drawer max(DOMINUS's 384, 256 x 2) = 512 px, 256 x 320 page pixels). Filmed with the
+# PC driver at wide 16 and 0.43's menu and panel, not on the Konkr. SIZZLE_SET=one (VERSION 0.43), frames in
+# ~/por-work/reel-one, reel.py gif. New keys and modes:
+#   device  'konkr': one display, ONE_SCREEN's size; the launcher says ONE SCREEN and SCREENS: WIDE SINGLE SCREEN 3:2
+#           (menu.py), the panel's view 'konkr' (512 x 640, Native.minScale 2), compose.py writes only g%04d.png
+#   wide    the driver's WIDE width (43 when not given): 16 here, one of the room scan's widths
+#   layout  'konkr' (the 3:2 game filling the screen, the drawer sliding in over its right, the tab on the drawer's
+#           edge) and 'konkrswap' (R2 there: the map in the game's place, filling the screen's height)
+#   page    ('cardn', f, i): a tap on the i-th DROPS card on show, top down (__test.hits)
+ONE_SCREEN = (960, 640)
+ONE_TITLES = {'26': '3:2 Wide Rendering on One-Screen Handhelds'}
+ONE = [
+    # the launcher at 960 x 640 (ONE SCREEN at its foot): up twice to SETTINGS (CONTINUE, START GAME, SAVE STATES, SAVE
+    # FILE, CHANGE ROM, SETTINGS, EXIT; the list wraps), its first row SCREENS: WIDE SINGLE SCREEN 3:2, back, CONTINUE
+    # into the City of Haze's square; Charlotte walks and attacks at 3:2, the pull tab opens the drawer (QUESTS, DROPS,
+    # a card), R2 shows the map in the game's place and R2 brings the game back, the tab shuts the drawer
+    dict(k='26', name='One screen - WIDE at 3-2 on a 960 x 640 handheld, the Link panel in a drawer', who='C',
+         device='konkr', wide=16, room=(1, 0, 19), at=(150, 150), tab='mastery', open=False, n=480, launch=119,
+         follow=True, mark=True,
+         pad=[(22, 'up'), (32, 'up'), (44, 'ok'), (96, 'back'), (118, 'ok')],
+         hold=[(128, 162, 'R'), (442, 470, 'L')],
+         press=[(166, 'Y'), (178, 'Y'), (452, 'Y'), (464, 'Y')],
+         layout=[(0, 'konkr'), (330, 'konkrswap'), (382, 'konkr')],
+         # the card tapped is the second: HIGHLIGHT LAST KILL has the first (the Zombie, killed at 178) picked, and a
+         # tap on a picked card puts it down
+         page=[('tab', 190), ('tabn', 228, 'quests'), ('tabn', 262, 'drops'), ('cardn', 292, 1), ('tab', 420)],
+         still=0.5),
+]
+
 MAIN = CLIPS
 if os.environ.get('SIZZLE_SET') == 'more':
     CLIPS, VERSION = MORE, '0.20'
@@ -676,6 +709,8 @@ elif os.environ.get('SIZZLE_SET') == 'v39':
     CLIPS, VERSION, TITLES = V39, '0.41', V39_TITLES
 elif os.environ.get('SIZZLE_SET') == 'all':
     CLIPS, VERSION, TITLES = ALL, '0.42', ALL_TITLES
+elif os.environ.get('SIZZLE_SET') == 'one':
+    CLIPS, VERSION, TITLES = ONE, '0.43', ONE_TITLES
 OVERVIEW = 'png' if os.environ.get('SIZZLE_SET') == 'all' else 'jpg'   # the all-features reel: PNG and GIF only
 
 
@@ -742,7 +777,8 @@ def bosshelp_at(c, f):
 
 # the captions' words: the app's own names (menu/index.html, MainActivity.BORDER_STYLE)
 MODE_NAME = {'wide': 'WIDE', 'swapped': 'SWAPPED', 'original': 'ORIGINAL', 'dominus': 'DOMINUS',
-             'single': 'WIDE SINGLE SCREEN', 'wideswap': 'WIDE + R2', 'domswap': 'DOMINUS + R2'}
+             'single': 'WIDE SINGLE SCREEN', 'wideswap': 'WIDE + R2', 'domswap': 'DOMINUS + R2',
+             'konkr': 'WIDE SINGLE SCREEN 3:2', 'konkrswap': 'WIDE SINGLE SCREEN + R2'}
 BORDER_NAME = {3: 'GILDED FRAME', 1: 'STONE', 4: 'ROOM MIRRORED'}
 
 
@@ -770,7 +806,7 @@ def layout_at(c, f):
 
 
 def view_of(mode):
-    return {'dominus': 'dom', 'domswap': 'dom', 'single': 'drawer'}.get(mode, 'low')
+    return {'dominus': 'dom', 'domswap': 'dom', 'single': 'drawer', 'konkr': 'konkr', 'konkrswap': 'konkr'}.get(mode, 'low')
 
 
 def in_ff(c, f):

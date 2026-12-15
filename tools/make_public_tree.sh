@@ -5,7 +5,8 @@
 #
 # README.md = the project's RELEASE.md as it is now (the players' page; GitHub shows it), DEVELOPMENT.md = the
 # project's README.md (build, test, changes), LICENSE = GPL-3.0. Left out: the Link and Guide apps with their builds,
-# tests and icons (the user: "Only include DUAL for now"), RELEASE-discord.txt, and out/ (prebuilt, in .gitignore).
+# tests and icons (the user: "Only include DUAL for now"), RELEASE-discord.txt, out/ (prebuilt, in .gitignore), and
+# CLAUDE.md (the sessions' notes, with a Windows path and device serials; the user's "Yes, remove it", Dec 11).
 # The source zip is make_source_zip.py's, which refuses keys and passwords; this only takes files away and renames,
 # then checks again for key files and the ROM's kinds of files.
 set -euo pipefail
@@ -21,7 +22,7 @@ T=$(mktemp -d); unzip -q "$ZIP" -d "$T"
 cp -a "$T/por-dual/." "$OUT/"; rm -rf "$T"
 cd "$OUT"
 rm -rf linkapp guideapp tests/link tests/guide tools/icon/link-lab out
-rm -f tools/build_link_apk.sh tools/build_guide_apk.sh tools/guide_page.sh RELEASE-discord.txt
+rm -f tools/build_link_apk.sh tools/build_guide_apk.sh tools/guide_page.sh RELEASE-discord.txt CLAUDE.md
 mv README.md DEVELOPMENT.md
 cp "$HERE/RELEASE.md" README.md
 rm -f RELEASE.md

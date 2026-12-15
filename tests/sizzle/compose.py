@@ -9,9 +9,13 @@ own shape, no smoothing, the app's default):
   wideswap  R2 in WIDE: top: the map (the tab on its edge); lower: the 16:9 game
   domswap   R2 in DOMINUS: as dominus with the game and the map in each other's places
   single    top: the 16:9 game, the drawer (DOMINUS's column) sliding in with its tab; lower: black
+One display (the clip's device 'konkr', clips.ONE_SCREEN 960 x 640; 0.40's layout there, Pane.rectOf):
+  konkr     WIDE SINGLE SCREEN: the 3:2 game filling the screen, the drawer (512 px, panelScale 2) sliding in
+            over its right with the tab on its edge
+  konkrswap R2 there: the map in the game's place, as large as fits; the drawer and tab as in konkr
 The panel slides as setPanel does (260 ms, decelerating). Fingers are white discs that fade over a third
-of a second. Writes WORK/frames/K/g%04d.png (1920 x 1080), l%04d.png (1280 x 960) and meta.json for
-duo_reel.py (the band and the title are added there)."""
+of a second. Writes WORK/frames/K/g%04d.png (1920 x 1080; one display: its own size), l%04d.png (1280 x 960;
+none for one display) and meta.json for duo_reel.py (the band and the title are added there)."""
 import json
 import os
 import sys
@@ -30,7 +34,10 @@ os.makedirs(out, exist_ok=True)
 for name in os.listdir(out):
     os.remove(os.path.join(out, name))
 TW, TH, LW, LH = 1920, 1080, 1280, 960
-P = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+ONE = c.get('device') == 'konkr'
+OW, OH = clips.ONE_SCREEN if ONE else (TW, TH)
+KD = min(OW, max(OW - min(OH * 4 // 3, OW * 3 // 5), 256 * max(1, min(3, OH // 320))))   # Pane.rectOf's drawer width
+P =os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 ev = json.load(open(os.path.join(pan, 'events.json')))
 
 
@@ -97,7 +104,7 @@ def slide(view):
     return T, opn
 
 
-SL = {v: slide(v) for v in ('low', 'dom', 'drawer')}
+SL = {v: slide(v) for v in ('low', 'dom', 'drawer', 'konkr')}
 
 
 def with_panel(base, view, f, top):
@@ -454,7 +461,8 @@ for f in range(NF):
     g = clips.gframe(c, f)
     if g is None:   # the launcher: the menu over the top display, nothing on the lower one yet
         Image.open(os.path.join(menu_dir, 'm%04d.png' % f)).convert('RGB').save(os.path.join(out, 'g%04d.png' % f), compress_level=1)
-        Image.new('RGB', (LW, LH)).save(os.path.join(out, 'l%04d.png' % f), compress_level=1)
+        if not ONE:
+            Image.new('RGB', (LW, LH)).save(os.path.join(out, 'l%04d.png' % f), compress_level=1)
         continue
     wide = ppm('w%04d.ppm' % g)
     game43 = ppm('s%04d_bot.ppm' % g)
@@ -480,6 +488,22 @@ for f in range(NF):
             top.paste(p, (1152, 0))
         top.paste(fit(game43 if sw else mp, 768, 384), (1152, 696))
         low, px, pdisp = Image.new('RGB', (LW, LH)), 1152, 'top'
+    elif mode in ('konkr', 'konkrswap'):   # one display: the game (or R2's map) filling it, the drawer over its right
+        T, opn = SL['konkr']
+        if mode == 'konkr':   # the game view's own OSD and cards first: the drawer is a view over it
+            top = with_messages(with_bosses(fit(wide, OW, OH), f, wide.width), f, wide.width).convert('RGBA')
+        else:
+            top = fit(mp, OW, OH).convert('RGBA')
+        x = int(OW - KD * T[f])
+        if T[f] > 0:
+            p = panel_png('konkr', f)
+            if p is not None:
+                top.paste(p, (x, 0))
+        if not clips.menu_shown(c, f):   # the tab only while started and the menu shut
+            tw, th = tab_size(OH)
+            top.alpha_composite(tab_image(tw, th, 1 if opn[f] else 0), (x - tw, (OH - th) // 2))
+        top = top.convert('RGB')
+        low, px, pdisp = None, x, 'top'
     else:  # single: the drawer, DOMINUS's column wide, over the 16:9 game
         T, opn = SL['drawer']
         top = fit(wide, TW, TH).convert('RGBA')
@@ -497,7 +521,10 @@ for f in range(NF):
         age = f - fe
         if age < 0 or age >= 11 or (kind == 'drag' and age != 0):
             continue
-        if kind == 'tab':
+        if kind == 'tab' and view == 'konkr':   # the tab's middle on the drawer's edge as it was when tapped
+            tw, th = tab_size(OH)
+            fx, fy = int(OW - KD * SL['konkr'][0][fe]) - tw // 2, OH // 2
+        elif kind == 'tab':
             disp_h = LH if pdisp == 'low' else TH
             tw, th = tab_size(disp_h)
             T, _ = SL[view]
@@ -523,6 +550,10 @@ for f in range(NF):
         if c.get('caption') == 'bosshelp':   # 0.39's GIF: the box stays over the menu, where BOSS HELP is changed
             top = with_caption(top, f)
     top.save(os.path.join(out, 'g%04d.png' % f), compress_level=1)
-    low.save(os.path.join(out, 'l%04d.png' % f), compress_level=1)
-json.dump({'frames': NF, 'still': c['still'], 'aspect': [1.778] * NF}, open(os.path.join(out, 'meta.json'), 'w'))
+    if low is not None:
+        low.save(os.path.join(out, 'l%04d.png' % f), compress_level=1)
+meta = {'frames': NF, 'still': c['still'], 'aspect': [round(OW / OH, 3)] * NF}
+if ONE:
+    meta['one'] = [OW, OH]   # duo_reel.py: one screen in the frame, no lower display
+json.dump(meta, open(os.path.join(out, 'meta.json'), 'w'))
 print('%s: composed %d frames' % (k, NF))

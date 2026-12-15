@@ -71,6 +71,11 @@ if clips.VERSION >= '0.36':   # SCREENS: WIDE 16:9 (MainActivity.wideShape of th
     info['wideShape'] = '16:9'
 if clips.VERSION >= '0.37':   # SAVE FILE (Host.info's saveFile, continueOld; the launcher's SAVE FILE row)
     info['saveFile'], info['continueOld'] = dict(clips.SAVE_FILE), False
+ONE = c.get('device') == 'konkr'
+if ONE:   # one 960 x 640 display: no second (the foot's ONE SCREEN), WIDE SINGLE SCREEN by default (0.40, no screenMode
+    # pref), WIDE fitted at 3:2 (wideShape(wideFitNow()) for 960 x 640)
+    info.update(second=False, screenMode=4, wideSingle=True, wideShape='3:2')
+VW, VH = clips.ONE_SCREEN if ONE else (1920, 1080)
 paused = shot_url(k, clips.gframe(c, PAUSES[0][0])) if started else ''
 now = datetime.datetime.now()
 save_date = now.strftime('%b ') + str(now.day) + now.strftime(' %H:%M')
@@ -162,7 +167,7 @@ MOCK = """
 calls, errors = [], []
 with sync_playwright() as p:
     b = p.chromium.launch()
-    pg = b.new_page(viewport={'width': 1920, 'height': 1080}, device_scale_factor=1)
+    pg = b.new_page(viewport={'width': VW, 'height': VH}, device_scale_factor=1)
     pg.on('pageerror', lambda e: errors.append(str(e)))
     pg.add_init_script(MOCK)
     pg.clock.install()

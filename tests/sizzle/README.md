@@ -70,6 +70,16 @@ the lower screen as the Dual draws it.
   New: 19 SAVE FILE (menu only), with the key `says` (the app's `sayMenu` answers, the stand-in's info updated first;
   Android's file picker isn't filmed). `menu.py` gives 0.36's `wideShape` and 0.37's `saveFile` / `continueOld` and the
   three SAVE FILE calls for `VERSION` 0.36 / 0.37 on.
+- **2026-12-11 one-screen GIF (0.43), `ONE` in `clips.py`:** the user's "Just 2. Gif only" (0.40's one-screen devices
+  and 0.36's WIDE fitted to the screen's shape). One clip, 26, 16 s: the app on one 960 x 640 display (the Konkr's) as
+  `MainActivity` lays it out there: the launcher (ONE SCREEN, SCREENS: WIDE SINGLE SCREEN 3:2), the game at WIDE 16
+  (3:2) filling the screen, the drawer 512 px at page scale 2 with the tab on its edge, R2's map in the game's place.
+  `SIZZLE_SET=one` (`VERSION` 0.43), work folder `~/por-work/reel-one`, `reel.py gif` only. New: the clip keys
+  `device='konkr'` (one display, `clips.ONE_SCREEN`) and `wide` (the driver's width, 43 when not given), the layout
+  modes `konkr` / `konkrswap`, the panel view `konkr` (512 x 640, minScale 2), the page event `('cardn', f, i)` (the
+  i-th DROPS card on show, from `__test.hits()`), `compose.py` writing only `g%04d.png` at 960 x 640 and `meta.json`'s
+  `one`, and `duo_reel.py`'s one-screen frame (config `one`: the screen doubled, the band under it). Filmed on the PC,
+  not on the Konkr. Check sheet `..\Renders\sizzle-0.43-one`.
 - **2026-12-03 untitled cut:** the same with `TITLES = {}` (a blank band) and 02, 07, 11 in their earlier rooms
   (Sandy Grave's sunset, the Entrance, Dark Academy), described in that folder's README.
 - **2026-12-02 reel (0.15):** nine 10 s clips with the user's band titles. Its `clips.py` is gone; its titles
@@ -86,13 +96,14 @@ the project folder's `Sizzle reel renders <date>\` and `Renders\`, never in chat
 |---|---|
 | `clips.py` | What happens in each clip, film frame by film frame (30 a second): room, start, keys held and pressed, SCREENS layout, border style, the panel's taps, drags, tab and L2. The made-up save values. `TITLES` (the band's words, the user's pick) and `SUBTITLE` |
 | `game.py K` | Clip K's game in the desktop driver (`tests/roomscan/run.sh`, the DEV build: GOD and PHASE on so nothing interrupts the take): per film frame the wide picture and both DS screens, every 4th frame the RAM the panel reads. `~/por-work/reel/K/raw` |
-| `panel.py K` | The real panel page (`app/assets/link`) in headless Chromium on Playwright's stepped clock, its `Native` answering from that moment's RAM and the ROM; views `low` (1100 x 960, the lower display), `dom` (DOMINUS's column, 768 x 696) and `drawer` (WIDE SINGLE SCREEN, 768 x 1080). `K/panel`, `events.json` (open/shut, fingers) |
+| `panel.py K` | The real panel page (`app/assets/link`) in headless Chromium on Playwright's stepped clock, its `Native` answering from that moment's RAM and the ROM; views `low` (1100 x 960, the lower display), `dom` (DOMINUS's column, 768 x 696), `drawer` (WIDE SINGLE SCREEN, 768 x 1080) and `konkr` (the one-screen GIF's drawer, 512 x 640, scale 2). `K/panel`, `events.json` (open/shut, fingers) |
 | `menu.py K` | The launcher / pause menu (`app/assets/menu`, the night castle included) at 1920 x 1080 on the stepped clock, keys as `MainActivity` sends them (`pad`), a stand-in `Host` (0.19, the clip's save slots and their pictures from other clips' game screens, a SAVE taking the paused game's screen). Checks the launcher's CONTINUE / the RESUME falls on the frame the clip expects. `K/menu/m%04d.png`, `calls.json` |
 | `compose.py K` | The two displays as `MainActivity` lays them out for each SCREENS mode (and R2's swap), the panel sliding as `setPanel` does, the tab (`tests/tabpreview.html`), fingers; the menu over the top display, the lower one black before CONTINUE, the game held still under the pause menu. `frames/K/g%04d.png` (1920 x 1080), `l%04d.png` (1280 x 960), `meta.json` |
 | `bossfilm.py K` (0.39 GIFs) | For a clip with `boss`: compiles the app's own `BossWatch.java` and `BossBars.java` with `BossFilm.java` and runs them on WSL's JVM over the take's RAM (every dump while the game runs, every film frame under a pause menu), with BOSS HELP from `bosshelp`. `K/boss.json`: per film frame what `Native.boss()` gives the panel and the bars as `ScreenView` draws them (name, label, HP and pale shares, alpha). `panel.py` feeds the page from it (stand-in `Native.boss/bossOpens/panelOpen/panel`); `compose.py` draws the bars (`with_bosses`, a copy of `drawBosses` in Roboto) |
 | `film.sh STEP [K...]` | `game`, `boss` (`bossfilm.py`), `panel`, `menu`, `compose` or `all`, seven clips at a time (all 13: about 6 min) |
 | `font.py` | The game's 8 px font from the ROM (the panel's own `por.js`) as a sheet for the band titles |
 | `reel.py STEP OUT [K...] [--work DIR]` | Writes `config.json` and runs `duo_reel.py`: `sheet` (contact sheets), `make` (MP4, GIF, still per clip; two at a time, since four x264 encodes of this frame ran WSL out of memory), `gif` (the GIF alone per clip, four at a time), `gifstill` (the GIF and the still PNG, no MP4; the all-features reel), `reel` (title card, cross-fades, overview), `all` |
+| `still.py PPM W H OUT` (Dec 13) | One picture of WIDE SINGLE SCREEN on a single W x H display from a take's wide frame, laid out as `MainActivity` does there with the drawer shut: `wideFit`'s width (it refuses a take of another width), the picture as large as fits with no smoothing, the shut tab at `TabBox`'s size. Made `..\Renders\wide-single-1440p` (2560 x 1440, from 02 filmed again with 0.43's driver in `~/por-work/still-1440`) |
 | `duo_reel.py` | The playbook's `templates/showcase/duo_reel.py`; clips are `[k, title, name]` here so the band can be blank before the titles are picked |
 
 ## Making it again
@@ -125,6 +136,11 @@ SIZZLE_SET=v39 python3 tests/sizzle/reel.py gif "<project>/Sizzle reel renders 2
 SIZZLE_SET=all WORK=~/por-work/reel-42 bash tests/sizzle/film.sh all
 SIZZLE_SET=all python3 tests/sizzle/reel.py gifstill "<project>/Sizzle reel renders 2026-12-10 0.42 all features" --work ~/por-work/reel-42
 SIZZLE_SET=all python3 tests/sizzle/reel.py reel "<project>/Sizzle reel renders 2026-12-10 0.42 all features" --work ~/por-work/reel-42
+
+# the one-screen GIF (0.43, the Konkr's 960 x 640; needs WORK/font, copied from ~/por-work/reel-42). About 1.5 min
+SIZZLE_SET=one WORK=~/por-work/reel-one bash tests/sizzle/film.sh all 26
+SIZZLE_SET=one python3 tests/sizzle/reel.py sheet "<project>/Renders/sizzle-0.43-one" 26 --work ~/por-work/reel-one
+SIZZLE_SET=one python3 tests/sizzle/reel.py gif "<project>/Sizzle reel renders 2026-12-11 0.43 one-screen GIF" 26 --work ~/por-work/reel-one
 ```
 
 0.31's set needs, in `~/por-work/reel-new`:

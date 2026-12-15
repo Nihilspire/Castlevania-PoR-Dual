@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.42
+# Portrait of Ruin Dual 0.44
 
 *Castlevania: Portrait of Ruin* (DS, USA or Europe) as a Dual: the game you play and the DS's other screen (the
 map and status), each on its own display, with a **slide-out panel** over the map of things the game
@@ -170,6 +170,14 @@ Below them:
 A CLOSE holds until that ending is over. Once an ending has been seen, a **THE END** tab sits beside the others, so a
 missed card can come back. Saved cards stay on the device, 30 at most.
 
+**On one screen (0.44, the Dual Playbook's "Single screen: the end card shrinks after it's signed"):** in WIDE SINGLE
+SCREEN the panel is a drawer over the game, so once SAVE keeps the card the drawer shrinks to a 4:3 box at the
+screen's right edge, centred top to bottom beside the tab: 30% of the screen's height, at most a third of its width
+(`MainActivity.compactSize`; the Duo's 432 x 324, the Konkr's 256 x 192). It shows the time large, the date and the
+signature, no buttons; a tap anywhere on it brings the whole card back (saved, CLEAR / SAVE / CARDS / CLOSE). Shutting
+the panel (the tab, L2, BACK, the pause menu) closes the card and holds it shut to the end of that ending; the credits
+ending closes it as before. With the panel beside the game (a second display, DOMINUS) nothing changes.
+
 The DEV app adds a red line, "DEV GOD MODE / PHASE USED", when either was on.
 
 ## Boss fights (0.38, 0.39)
@@ -250,7 +258,8 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
 - `python3 tests/linktest.py rom.nds ram.bin outprefix`: the panel in headless Chromium with the
   real ROM and a RAM dump; fails on any page error.
 - `tests/endcard/`: THE END card against the real ending (`mkending.py` plays it in the driver, `endtest.py`
-  feeds the page its dumps); `README.md` there.
+  feeds the page its dumps; 0.44: `cardsmall.py`, the card shrinking after SAVE on one screen, and `creditshot.py`,
+  the credits in WIDE for its whole-screen pictures); `README.md` there.
 - `tests/keymap/keymap.sh`: CONTROLLER BUTTONS. `Keymap.java` on the plain JVM (`KeymapTest.java`), then
   `tests/menutest.py` (the launcher's SETTINGS and the buttons page in headless Chromium). A few seconds.
 - `tests/fastforward/ff.sh` (0.23): fast forward turned on and off mid-game in the driver (`ff 0|1`), against a plain
@@ -313,6 +322,30 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
   `tests/boss/README.md`.
 
 ## Changes
+
+### 0.44 (2026-12-15)
+**THE END card shrinks after it's signed, on one screen** (the user: "\"Single screen: the end card shrinks after
+it's signed\" Add this standard feature and push to github"; the Dual Playbook's standard, from Wario Land 2 Dual
+0.21-0.22). App only; the library is 0.43's.
+- `MainActivity`: `compactSize(w, h)` (4:3, `ch = min(round(h * 0.3), round(w / 3 * 3 / 4))`), `panelCompact`,
+  `setPanelCompact` (only in WIDE SINGLE SCREEN with the panel open), `Pane.rectOf` puts the Link view in the box at
+  the right edge, centred top to bottom, the tab on its left edge as ever. Shutting the panel with the box up shuts it
+  at once (no slide) and tells the page (`dropCompact` -> `onPanelShut`); so do the pause menu and a mode change.
+  `LinkBridge.panelOn()` (the panel a drawer over the game and open) and `panelCompact(on)`.
+- `app.js` "THE END": after a good SAVE, if `Native.panelOn()`, `setCompact(true)`; `drawEndSmall` (the time up to 4x,
+  the date up to 2x, the signature below, a gold border; one hit over all of it, `small`, which asks for the drawer
+  again). `closeEnd(shut, fromApp)`: the app's shut closes the card and holds it (`end.shut`) to the ending's end.
+  `__test.end().compact`, `__test.layout().small` / `.time`.
+- Known: the box's WebView keeps the page's scale (`minScale`), so the box is 144 x 108 page pixels on the Duo, 128 x
+  96 on the Konkr; the time 96 and 48 display pixels tall.
+
+**Tested on the PC:** `tests/endcard/cardsmall.py` (new, 44 checks): the Duo's top display, the Konkr and a 1440p
+handheld, the real ending's dumps; SAVE asks for the box, the box has one tap target and the time, date and signature,
+the credits keep it, a tap brings the whole card back; the credits ending, the app's shut, a second display (no box),
+THE END tab's card. The box covers 6.8% of the game's picture on the Duo and 1440p (the drawer 40%), 8.0% on the
+Konkr (the drawer 53%). `endtest.py` (good 81 checks, bad), `tabcheck.sh` 0 faults. Against 0.43 only the manifest,
+`app.js` and `classes.dex` differ (the library the same); the release has no DEV code. Pictures (game art)
+`..\Renders\endcard-small-0.44`. **Not on a device.**
 
 ### 0.43 (2026-12-10)
 **Enemies and room objects drawn whole in WIDE's sides at a room's end** (the user on 0.42 on the Duo: "on 0.42 in

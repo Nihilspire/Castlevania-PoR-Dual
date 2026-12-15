@@ -6,7 +6,7 @@
  * One canvas, drawn at a whole number of screen pixels per page pixel, in the game's 8 px font. */
 (function () {
   'use strict';
-  var VERSION = '0.43';
+  var VERSION = '0.44';
   var N = window.Native, POR = window.POR, ART = window.ART;
   var cv = document.getElementById('c'), cx = cv.getContext('2d');
   var W = 360, H = 270, S = 1;
@@ -36,12 +36,12 @@
     { items: ['Ground Meat'], hint: 'City of Haze butcher room: punch the hanging meat bare-handed.' },
     { kill: ['Great Ghost'], hint: 'Sandy Grave: keep killing the respawning Ghosts until the Great Ghost comes.' },
     { kill: ['Hill Guard'], count: 10, hint: 'Defeat 10 Hill Guards in the Great Stairway.' },
-    { hint: 'Button input as Jonathan: → ↓ ← → + Y.' },
+    { hint: 'Button input as Jonathan: â†’ â†“ â† â†’ + Y.' },
     { hint: 'Spinning Art three times in a row in Wind\'s room.' },
     { kill: ['Dodo'], hint: 'Forgotten City, near Poison Worm. It appears at random and runs.' },
     { hint: 'Talk to Wind while cursed (a Lilith kiss below the Nation of Fools warp).' },
     { items: ['Statue\'s Tear'], hint: 'Nation of Fools: examine the statue at the lower left after accepting.' },
-    { hint: 'Button input as Jonathan: ↑ ← ↓ → + Y.' },
+    { hint: 'Button input as Jonathan: â†‘ â† â†“ â†’ + Y.' },
     { items: ['Nun\'s Habit', 'Nun\'s Robes', 'Nun\'s Shoes'], hint: 'Charlotte wears all three. Shoes: City of Haze. Robes: hidden room near the Nation of Fools entrance. Habit: near the Sandy Grave entrance.' },
     { hint: 'Talk to Wind with gold ending in 777.' },
     { hint: 'Talk to Wind with MP at zero.' },
@@ -61,7 +61,7 @@
     { items: ['New York Steak'], hint: 'Also one behind a breakable ledge before The Creature.' },
     { hint: 'Dark Academy piano room, right of the second warp: wait inside for the ghost to play.' },
     { hint: 'Five different cakes (City of Haze, 13th Street, the hidden bakery).' },
-    { hint: 'Press ↑ at the big cross in the 13th Street church.' },
+    { hint: 'Press â†‘ at the big cross in the 13th Street church.' },
     { hint: 'CON 100 or more: Stonewall held while talking to Wind.' },
     { items: ['Tome of Arms p1', 'Tome of Arms p2'], hint: 'Both are in the Nest of Evil.' },
     { kinds: 100, hint: 'Kill 100 different kinds of enemy.' },
@@ -464,19 +464,67 @@
     return c;
   }
   var end = { open: false, manual: false, auto: false, shut: false, inEnd: false, snap: null, sig: [], saved: false,
-              view: 'card', hallAt: 0, msg: '', box: null };
+              view: 'card', hallAt: 0, msg: '', box: null, compact: false };
   function loadHall() { try { return JSON.parse(localStorage.getItem('pd.hall') || '[]'); } catch (e) { return []; } }
   function ended() { return localStorage.getItem('pd.ended') === '1' || loadHall().length > 0; }
   function openEnd(manual) {
+    if (end.compact) setCompact(false);
     end.snap = snapshot(); end.sig = []; end.saved = false; end.open = true; end.manual = manual;
     end.view = 'card'; end.msg = '';
     if (N.panel) { end.auto = !manual; N.panel(true); }
   }
-  function closeEnd(shut) {
+  // fromApp: the app shut the panel itself (onPanelShut), so it isn't asked to again
+  function closeEnd(shut, fromApp) {
     end.open = false; end.view = 'card';
     if (shut && end.inEnd) end.shut = true;
-    if (end.auto && N.panel) N.panel(false);
+    if (end.auto && N.panel && !fromApp) { end.compact = false; N.panel(false); }   // the app drops the box as it shuts
+    else if (!fromApp) setCompact(false);
+    end.compact = false;
     end.auto = false;
+  }
+  // 0.44, the Dual Playbook's "Single screen: the end card shrinks after it's signed" (from Wario Land 2 Dual 0.22):
+  // in WIDE SINGLE SCREEN the panel is a drawer over the game, so a card left open through the credits hides them.
+  // SAVE makes it a small 4:3 box at the screen's right edge (Native.panelCompact, MainActivity: 30% of the height)
+  // with only the time, the date and the signature. A tap on the box brings the whole card back; shutting the panel
+  // (the tab, LINK PANEL, BACK, the pause menu) shuts the card (onPanelShut). With a second display nothing changes.
+  function setCompact(on) {
+    if (end.compact === on) return;
+    end.compact = on;
+    if (N && N.panelCompact) N.panelCompact(on);
+  }
+  window.onPanelShut = function () { if (end.compact) { closeEnd(true, true); draw(); } };
+  /** The saved card, small: the time as large as fits, the date under it, the signature below. */
+  function drawEndSmall() {
+    var c = end.snap || {}, d = new Date(c.at || Date.now());
+    var dS = d.getFullYear() + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + ('0' + d.getDate()).slice(-2);
+    var tS = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    cx.fillStyle = css(C.dark, 0.96); cx.fillRect(0, 0, W, H);
+    cx.strokeStyle = css(C.gold); cx.lineWidth = 1; cx.strokeRect(1.5, 1.5, W - 3, H - 3);
+    // whole multiples of the 8 px font: the time up to 4x, the date up to 2x, each held to the box's width, and both
+    // small enough to leave the signature at least a third of the box
+    var room = W - 12, ts = Math.max(1, Math.min(4, Math.floor(room / Math.max(1, tw(tS))))),
+        ds = Math.max(1, Math.min(2, Math.floor(room / Math.max(1, tw(dS)))));
+    while (ts > 1 && 6 + 8 * ts + 3 + 8 * ds + 4 > H * 0.62) ts--;
+    if (6 + 8 * ts + 3 + 8 * ds + 4 > H * 0.62) ds = 1;
+    function big(s, y, k, col) {
+      cx.save(); cx.translate(Math.round((W - tw(s) * k) / 2), y); cx.scale(k, k); txt(s, 0, 0, col); cx.restore();
+    }
+    big(tS, 6, ts, C.white);
+    big(dS, 6 + 8 * ts + 3, ds, C.silver);
+    // the signature in what's left, the field's points as shares of the box below the date
+    var sy = 6 + 8 * ts + 3 + 8 * ds + 4, sx = 6, sw = W - 12, sh = H - sy - 6;
+    cx.save(); cx.beginPath(); cx.rect(sx, sy, sw, sh); cx.clip();
+    cx.strokeStyle = css(C.white); cx.lineWidth = 2; cx.lineCap = 'round'; cx.lineJoin = 'round';
+    end.sig.forEach(function (st) {
+      cx.beginPath();
+      st.forEach(function (p, i) { var px = sx + p[0] * sw, py = sy + p[1] * sh; if (i) cx.lineTo(px, py); else cx.moveTo(px, py); });
+      if (st.length === 1) cx.lineTo(sx + st[0][0] * sw + 0.5, sy + st[0][1] * sh);
+      cx.stroke();
+    });
+    cx.restore();
+    end.box = { small: [0, 0, W, H], time: [Math.round((W - tw(tS) * ts) / 2), 6, tw(tS) * ts, 8 * ts], sig: null };
+    // no buttons: the whole box is one tap, back to the full card
+    hits.push({ x: 0, y: 0, w: W, h: H, name: 'small', act: function () { setCompact(false); } });
   }
   /** Each poll: open at an ending, hold a CLOSE until it's over, and after it let an unsigned or saved card go. */
   function endWatch(r) {
@@ -621,7 +669,11 @@
     var hall = loadHall();
     hall.unshift({ c: end.snap, s: end.sig.map(function (st) { return st.map(function (p) { return [+p[0].toFixed(4), +p[1].toFixed(4)]; }); }) });
     try { localStorage.setItem('pd.hall', JSON.stringify(hall.slice(0, 30))); end.saved = true; end.msg = ''; }
-    catch (e) { end.msg = 'COULD NOT KEEP IT'; }
+    catch (e) { end.msg = 'COULD NOT KEEP IT'; return; }
+    // 0.44: where the panel is a drawer over the game (WIDE SINGLE SCREEN), out of the credits' way
+    var over = false;
+    try { over = !!(N.panelCompact && N.panelOn && N.panelOn()); } catch (e2) { over = false; }
+    if (over) setCompact(true);
   }
 
   // ---- drawing helpers: the game's font and pieces when read, plain canvas text until then
@@ -1168,6 +1220,7 @@
     cx.imageSmoothingEnabled = false;
     backdrop();
     if (!state.loaded) { txt(state.error || 'READING THE ROM...', W / 2, H / 2 - 4, C.silver, 'center'); return; }
+    if (end.open && end.compact) { drawEndSmall(); return; }   // 0.44: saved, in WIDE SINGLE SCREEN's small box
     if (end.open) { drawEnd(); return; }   // THE END takes the whole page
     var r = state.ram;
     // the tabs: the game's title plates, the page's own lit; after an ending, THE END too (0.16). Always the plain
@@ -1373,7 +1426,7 @@
     end: function () {
       return { open: end.open, manual: end.manual, shut: end.shut, inEnd: end.inEnd, view: end.view, saved: end.saved,
                strokes: end.sig.length, msg: end.msg, hall: loadHall().length, ended: ended(), snap: end.snap, auto: end.auto,
-               hallAt: end.hallAt };
+               hallAt: end.hallAt, compact: end.compact };
     },
     tap: function (name) {
       for (var i = hits.length - 1; i >= 0; i--) if (hits[i].name === name && hits[i].act) { hits[i].act(); draw(); return true; }
@@ -1412,7 +1465,8 @@
       function css(a) { return a ? [bb.left + a[0] * k, bb.top + a[1] * k, a[2] * k, a[3] * k] : null; }
       var btn = hits.filter(function (h) { return h.name && /^(clear|save|cards|close|back|prev|next)$/.test(h.name); })
                     .map(function (h) { return { name: h.name, r: css([h.x, h.y, h.w, h.h]) }; });
-      return { sig: css(end.box && end.box.sig), date: css(end.box && end.box.date), btns: btn, vw: innerWidth, vh: innerHeight, W: W, H: H, S: S };
+      return { sig: css(end.box && end.box.sig), date: css(end.box && end.box.date), btns: btn, vw: innerWidth, vh: innerHeight, W: W, H: H, S: S,
+               small: css(end.box && end.box.small), time: css(end.box && end.box.time) };
     }
   };
 

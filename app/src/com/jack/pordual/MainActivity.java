@@ -53,7 +53,7 @@ import java.util.Locale;
 /** Portrait of Ruin Dual: the game (the DS lower screen, where it's played) on this display, the DS upper screen
  *  (map and status) with the Link page sliding over it on the second display. */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.43";
+    static final String VERSION = "0.44";
     static final int PICK_ROM = 7, PICK_SAVE = 8, MAKE_SAVE = 9;   // 0.37: SAVE FILE's IMPORT and EXPORT
     static final int SLOT_AUTO = 8, SLOT_QUICK = 7;   // core state slots; the player's are 1-4
     /** SCREENS (0.6, the user's three): ORIGINAL as on the DS (the map on the top display, the game on the
@@ -186,6 +186,30 @@ public class MainActivity extends Activity {
     }
     /** The drawer's width is at least this many of the panel's columns (the Duo's drawer: 768 px at 3x). */
     static final int PANEL_COLS = 256;
+
+    /** THE END's small box (0.44, the Dual Playbook's "Single screen: the end card shrinks after it's signed", as
+     *  Wario Land 2 Dual's PanelGeom.compactW/H): 4:3, 30% of the display's height and at most a third of its
+     *  width; {width, height}. The Duo's 1920 x 1080: 432 x 324; the Konkr's 960 x 640: 256 x 192. */
+    static int[] compactSize(int w, int h) {
+        int ch = Math.max(1, Math.min(Math.round(h * 0.3f), Math.round(w / 3f * 3f / 4f)));
+        return new int[] { Math.round(ch * 4f / 3f), ch };
+    }
+    /** THE END's card is the small box (setPanelCompact); only in WIDE SINGLE SCREEN with the drawer open. */
+    boolean panelCompact;
+
+    /** The page's SAVE asks for the small box, its tap for the whole drawer again (LinkBridge.panelCompact). */
+    void setPanelCompact(boolean on) {
+        if (on && !(wideSingle() && panelOpen)) on = false;
+        if (panelCompact == on) return;
+        panelCompact = on;
+        infoPane().requestLayout();
+    }
+    /** The drawer shut, or gone with a mode change, while the box was up: the page shuts the card (onPanelShut). */
+    void dropCompact() {
+        if (!panelCompact) return;
+        panelCompact = false;
+        evalLink("window.onPanelShut&&onPanelShut()");
+    }
 
     /** DOMINUS on a w x h window: { game, panel, map } as left, top, right, bottom. The game gets 60% of
      *  the width at most (4:3, as tall as fits: 1152 x 864 of the Duo's 1920 x 1080, 4.5x; 0.9-0.10 gave it
@@ -396,6 +420,7 @@ public class MainActivity extends Activity {
             info.addView(tab, at + 1);
         }
         if (dominus() && panelOpen) { panelOpen = false; panelT = 0; if (slide != null) slide.cancel(); }
+        if (!wideSingle()) dropCompact();   // 0.44: the small box is WIDE SINGLE SCREEN's alone
         topPane.requestLayout();
         lowPane.requestLayout();
         evalLink("window.relayout&&relayout()");   // Native.minScale and fixed() follow the mode
@@ -429,6 +454,11 @@ public class MainActivity extends Activity {
                 // the panel alone, the column's width and the display's height; the game, or with R2 the
                 // map, fills the display under it
                 // at least PANEL_COLS of the panel's columns (0.40: the Konkr's 960 x 640, 512 px at 2x; the Duo 768)
+                if (v == link && panelCompact) {   // 0.44: THE END saved, the small box at the right edge
+                    int[] s = compactSize(w, h);
+                    int x = (int) (w - s[0] * panelT), y = (h - s[1]) / 2;
+                    return new int[] { x, y, x + s[0], y + s[1] };
+                }
                 int dw = Math.min(w, Math.max(r[1][2] - r[1][0], PANEL_COLS * panelScale())), x = (int) (w - dw * panelT);
                 if (v == link) return new int[] { x, 0, x + dw, h };
                 return new int[] { 0, 0, w, h };
@@ -607,6 +637,15 @@ public class MainActivity extends Activity {
     void setPanel(boolean open) {
         if (!started && open) return;
         if (dominus()) return;   // always shown there; L2 does nothing
+        if (!open && panelCompact) {
+            // 0.44: the small box goes at once (a slide would grow it to the whole drawer first), and the card with it
+            if (slide != null) slide.cancel();
+            panelOpen = false; panelT = 0;
+            infoPane().requestLayout();
+            evalLink("window.onPanel&&onPanel(false)");
+            dropCompact();
+            return;
+        }
         panelOpen = open;
         if (slide != null) slide.cancel();
         slide = ValueAnimator.ofFloat(panelT, open ? 1f : 0f);
@@ -736,6 +775,7 @@ public class MainActivity extends Activity {
         rwKey = rwCombo = false; holdRewind();  // before the pause, so QUIT TO TITLE finds the sound back on
         if (running) Native.pause(true);
         if (panelOpen) { panelOpen = false; panelT = 0; }
+        dropCompact();   // 0.44: the menu shuts the drawer, and THE END's small box with it
         menu.setVisibility(View.VISIBLE);
         infoPane().requestLayout();
         evalMenu("window.show&&show(" + started + ")");
@@ -1158,7 +1198,7 @@ public class MainActivity extends Activity {
                     SaveFile.install(saveDir, got.raw, now);
                     prefs.edit().putLong("saveChangedAt", now).apply();
                     msg = "SAVE FILE IMPORTED (" + got.kind + ", " + SaveFile.slotWords(got.games())
-                        + "). CHOOSE START GAME TO PLAY IT" + (had ? " · THE ONE IT REPLACED IS KEPT" : "");
+                        + "). CHOOSE START GAME TO PLAY IT" + (had ? " Â· THE ONE IT REPLACED IS KEPT" : "");
                 } catch (Exception ex) {
                     msg = "COULD NOT IMPORT IT: NOTHING CHANGED";
                 }
@@ -1197,7 +1237,7 @@ public class MainActivity extends Activity {
             String when = saveDate(last), games = SaveFile.slotWords(last);
             SaveFile.putBack(saveDir, now);
             prefs.edit().putLong("saveChangedAt", now).apply();
-            sayMenu("THE SAVE CHANGED " + when + (games.isEmpty() ? "" : " (" + games + ")") + " IS BACK · THE ONE IT REPLACED IS KEPT");
+            sayMenu("THE SAVE CHANGED " + when + (games.isEmpty() ? "" : " (" + games + ")") + " IS BACK Â· THE ONE IT REPLACED IS KEPT");
         } catch (Exception e) {
             sayMenu("COULD NOT PUT IT BACK: NOTHING CHANGED");
         }
@@ -1409,6 +1449,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean bossOpens() { return !wideSingle(); }
         /** The panel open now (0.38): a fight opening it shuts it again only if it opened it. */
         @JavascriptInterface public boolean panelOpen() { return panelOpen; }
+        /** The panel is a drawer over the game, open (0.44, WIDE SINGLE SCREEN): THE END's SAVE shrinks it. */
+        @JavascriptInterface public boolean panelOn() { return wideSingle() && panelOpen; }
+        /** THE END's small box (0.44): on after SAVE, off when it's tapped or the card closes. */
+        @JavascriptInterface public void panelCompact(final boolean on) { ui.post(new Runnable() { public void run() { setPanelCompact(on); } }); }
         /** THE END card's mark (0.16): a DEV option was on in this game. Always false in the release. */
         @JavascriptInterface public boolean devUsed() { return devUsed; }
     }

@@ -55,6 +55,8 @@ cfg = {
     'back': [[40, 25, 74], [10, 9, 32]],      # the launcher's night sky (scene.js SKY), lighter at the top
     'overview': getattr(clips, 'OVERVIEW', 'jpg'),   # the all-features reel: 00 Overview.png (PNG and GIF only)
 }
+if any(c.get('device') == 'konkr' for c in clips.CLIPS):   # the one-screen GIF: one 960 x 640 screen in the frame
+    cfg['one'] = list(clips.ONE_SCREEN)
 cp = os.path.join(W, 'config.json')
 json.dump(cfg, open(cp, 'w'), indent=1)
 dr = os.path.join(HERE, 'duo_reel.py')

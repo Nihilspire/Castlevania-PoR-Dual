@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.43
+# Portrait of Ruin Dual 0.44
 
 *Castlevania: Portrait of Ruin* (Nintendo DS, USA or Europe) companion application: A guide panel slides out over the screen with information taken from the running game's RAM addresses. It shows what the game keeps to itself or allows for easier access to the information:
 Sub-weapon mastery, what each of Wind's quests needs and where to find it, and every enemy's drops with your real chance of getting them, a dialogue log and some more improvements (Like widescreen support).
@@ -46,7 +46,8 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
   <img width="2000" height="2240" alt="11 Shop - a warning before you sell a quest item" src="https://github.com/user-attachments/assets/0ec18127-4c57-4933-b6da-44165049dcfa" />
 
 - **THE END:** When the credits roll, a card with your run in numbers (time, map rate, quests, bosses, mastery, kills,
-  level) appears that you can sign with a finger and keep.
+  level) appears that you can sign with a finger and keep. In WIDE SINGLE SCREEN, once you save it the card shrinks to
+  a small box with the time, the date and your signature, so the credits stay in view; tap the box for the whole card.
   <img width="2000" height="2240" alt="22 The End card - your run in numbers, signed" src="https://github.com/user-attachments/assets/62b39dd7-ecba-4e7b-bd92-33c1aa7064b9" />
 
 - **Save states:** Four slots, each with a picture, plus a quick save and CONTINUE.
@@ -72,7 +73,7 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 - **For RetroAchievements:** the Europe ROM, an internet connection and a RetroAchievements.org account.
 
 ## Install
-1. Download `Portrait.of.Ruin.Dual.0.43.apk` from the Assets of
+1. Download `Portrait.of.Ruin.Dual.0.44.apk` from the Assets of
    [the latest release](https://github.com/Nihilspire/Castlevania-PoR-Dual/releases/latest).
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
@@ -121,7 +122,8 @@ SETTINGS > CONTROLLER BUTTONS (see Settings).
 Open it with L2 or the tab on the edge of the map screen. Close it with another tap, Back button or L2. Tap a tab on the top of the panel to
 switch: **MASTERY**, **QUESTS**, **DROPS**, **TALK** (described above). Tap an enemy card in DROPS for its
 description, and a quest in QUESTS for its details. After you've seen an ending, a **THE END** tab brings the card
-back. Signed cards are kept on the device (up to 30).
+back. Signed cards are kept on the device (up to 30). In WIDE SINGLE SCREEN, SAVE shrinks the card to a small box at
+the screen's right edge, beside the tab: tap the box to bring the whole card back, or close the panel to close it.
 
 In a boss fight the panel opens itself and becomes the boss's page until the fight is over (in WIDE SINGLE SCREEN,
 where it would cover the game, a message says the hint is there instead): the bosses' cards and **TAP FOR HINT**,
@@ -210,7 +212,7 @@ SETTINGS > RETROACHIEVEMENTS: turn it ON, then LOG IN with your RetroAchievement
 
 ## Source and licence
 Portrait of Ruin Dual is free software under the GNU General Public License, version 3 or later (`LICENSE`). The
-source for this version is this repository, and `Portrait.of.Ruin.Dual.0.43.source.zip` beside the APK.
+source for this version is this repository, and `Portrait.of.Ruin.Dual.0.44.source.zip` beside the APK.
 `DEVELOPMENT.md` says how to build it.
 
 ## Credits

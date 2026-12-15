@@ -24,6 +24,8 @@ The code is in `app/assets/link/app.js`, section "THE END". The RAM it reads is 
 | `badwarp.py NAME CLEAR [BB0 BB4] [ROOM]` | (0.20) The 1000% save with boss flag bits cleared (and story flags set), warped into a room: the live entities. How the sisters' bit was found |
 | `badorder.py [ROOT]` | (0.22) From `mkbadending.py`'s state 6, 2 frames at a time: which comes first in the bad ending, area 12 or story bit 15. Seen: the same frame (f1726). About 1 min |
 | `tabcheck.sh` | The panel's text check (`tests/linktest.py --textcheck=1`) with THE END's tab in the row, at the four panel sizes |
+| `cardsmall.py ROM DUMPDIR [CREDITSDIR]` | (0.44) The card shrinking after SAVE in WIDE SINGLE SCREEN (Dual Playbook 05, "Single screen: the end card shrinks after it's signed"): the page at the drawer's and the box's sizes for the Duo's top display, the Konkr and 1440p, fed `mkending.py`'s dumps, a stand-in Native with `panelOn` / `panelCompact`. 44 checks with CREDITSDIR (whole-screen pictures and how much of the game's picture the drawer and the box cover), 41 without. About a minute. Pictures (game art) to `..\Renders\endcard-small-0.44`, with two that have no game art (the plain font, the game's picture a flat panel) |
+| `creditshot.py [OUTDIR]` | (0.44) Plays the ending in the driver from `mkending.py`'s `root` (as it does, A every 3 s through state 2) and takes wide frames of the credits at 600, 1800, 4200 and 7200 frames in, at 16:9 (`_w43`) and 3:2 (`_w16`). About 12 min. Default OUTDIR `~/por-work/end/credits` |
 
 All run in WSL with `python3`. Strip CR first if an editor added it (`sed -i 's/\r$//'`).
 
