@@ -53,7 +53,7 @@ import java.util.Locale;
 /** Portrait of Ruin Dual: the game (the DS lower screen, where it's played) on this display, the DS upper screen
  *  (map and status) with the Link page sliding over it on the second display. */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.44";
+    static final String VERSION = "0.45";
     static final int PICK_ROM = 7, PICK_SAVE = 8, MAKE_SAVE = 9;   // 0.37: SAVE FILE's IMPORT and EXPORT
     static final int SLOT_AUTO = 8, SLOT_QUICK = 7;   // core state slots; the player's are 1-4
     /** SCREENS (0.6, the user's three): ORIGINAL as on the DS (the map on the top display, the game on the
@@ -1198,7 +1198,7 @@ public class MainActivity extends Activity {
                     SaveFile.install(saveDir, got.raw, now);
                     prefs.edit().putLong("saveChangedAt", now).apply();
                     msg = "SAVE FILE IMPORTED (" + got.kind + ", " + SaveFile.slotWords(got.games())
-                        + "). CHOOSE START GAME TO PLAY IT" + (had ? " Â· THE ONE IT REPLACED IS KEPT" : "");
+                        + "). CHOOSE START GAME TO PLAY IT" + (had ? " · THE ONE IT REPLACED IS KEPT" : "");
                 } catch (Exception ex) {
                     msg = "COULD NOT IMPORT IT: NOTHING CHANGED";
                 }
@@ -1237,7 +1237,7 @@ public class MainActivity extends Activity {
             String when = saveDate(last), games = SaveFile.slotWords(last);
             SaveFile.putBack(saveDir, now);
             prefs.edit().putLong("saveChangedAt", now).apply();
-            sayMenu("THE SAVE CHANGED " + when + (games.isEmpty() ? "" : " (" + games + ")") + " IS BACK Â· THE ONE IT REPLACED IS KEPT");
+            sayMenu("THE SAVE CHANGED " + when + (games.isEmpty() ? "" : " (" + games + ")") + " IS BACK · THE ONE IT REPLACED IS KEPT");
         } catch (Exception e) {
             sayMenu("COULD NOT PUT IT BACK: NOTHING CHANGED");
         }

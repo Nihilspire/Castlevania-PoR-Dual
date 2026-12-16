@@ -6,7 +6,7 @@
  * One canvas, drawn at a whole number of screen pixels per page pixel, in the game's 8 px font. */
 (function () {
   'use strict';
-  var VERSION = '0.44';
+  var VERSION = '0.45';
   var N = window.Native, POR = window.POR, ART = window.ART;
   var cv = document.getElementById('c'), cx = cv.getContext('2d');
   var W = 360, H = 270, S = 1;
@@ -36,12 +36,12 @@
     { items: ['Ground Meat'], hint: 'City of Haze butcher room: punch the hanging meat bare-handed.' },
     { kill: ['Great Ghost'], hint: 'Sandy Grave: keep killing the respawning Ghosts until the Great Ghost comes.' },
     { kill: ['Hill Guard'], count: 10, hint: 'Defeat 10 Hill Guards in the Great Stairway.' },
-    { hint: 'Button input as Jonathan: â†’ â†“ â† â†’ + Y.' },
+    { hint: 'Button input as Jonathan: → ↓ ← → + Y.' },
     { hint: 'Spinning Art three times in a row in Wind\'s room.' },
     { kill: ['Dodo'], hint: 'Forgotten City, near Poison Worm. It appears at random and runs.' },
     { hint: 'Talk to Wind while cursed (a Lilith kiss below the Nation of Fools warp).' },
     { items: ['Statue\'s Tear'], hint: 'Nation of Fools: examine the statue at the lower left after accepting.' },
-    { hint: 'Button input as Jonathan: â†‘ â† â†“ â†’ + Y.' },
+    { hint: 'Button input as Jonathan: ↑ ← ↓ → + Y.' },
     { items: ['Nun\'s Habit', 'Nun\'s Robes', 'Nun\'s Shoes'], hint: 'Charlotte wears all three. Shoes: City of Haze. Robes: hidden room near the Nation of Fools entrance. Habit: near the Sandy Grave entrance.' },
     { hint: 'Talk to Wind with gold ending in 777.' },
     { hint: 'Talk to Wind with MP at zero.' },
@@ -61,7 +61,7 @@
     { items: ['New York Steak'], hint: 'Also one behind a breakable ledge before The Creature.' },
     { hint: 'Dark Academy piano room, right of the second warp: wait inside for the ghost to play.' },
     { hint: 'Five different cakes (City of Haze, 13th Street, the hidden bakery).' },
-    { hint: 'Press â†‘ at the big cross in the 13th Street church.' },
+    { hint: 'Press ↑ at the big cross in the 13th Street church.' },
     { hint: 'CON 100 or more: Stonewall held while talking to Wind.' },
     { items: ['Tome of Arms p1', 'Tome of Arms p2'], hint: 'Both are in the Nest of Evil.' },
     { kinds: 100, hint: 'Kill 100 different kinds of enemy.' },

@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.44
+# Portrait of Ruin Dual 0.45
 
 *Castlevania: Portrait of Ruin* (DS, USA or Europe) as a Dual: the game you play and the DS's other screen (the
 map and status), each on its own display, with a **slide-out panel** over the map of things the game
@@ -322,6 +322,38 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
   `tests/boss/README.md`.
 
 ## Changes
+
+### 0.45 (2026-12-16)
+**0.44's mangled text put right** (found while forking 0.44 into Dawn of Sorrow Dual). During 0.44's work
+`MainActivity.java` and `app.js` were each rewritten whole by something that read their UTF-8 as Windows-1252 (most
+likely Windows PowerShell 5.1), so every non-ASCII character in them came out as two or three:
+- SAVE FILE's messages after an import ("... CHOOSE START GAME TO PLAY IT · THE ONE IT REPLACED IS KEPT") and after
+  PUT BACK ("THE SAVE CHANGED <date> ... IS BACK · THE ONE IT REPLACED IS KEPT") showed `Â·` for `·`.
+- Three `QUEST_HINTS` (the two button inputs as Jonathan, the 13th Street church's cross) had `â†’`, `â†“`, `â†‘`, and
+  `â†` plus an invisible U+0090, for their arrows. On the panel that drew three gaps an arrow and a stray glyph for
+  each `←`.
+
+Both files are back to 0.43's text on those five lines, byte for byte, and nothing else changed. App only; the library
+is 0.43's. Known, and older than 0.44: the game's 8 px font has no arrows (192 glyphs, 0x20-0xDF; `ART.text` skips any
+other character with a 4 px gap), so those hints' arrows are gaps on the panel, as in 0.43.
+
+**Checked on the PC:**
+- **The fix:** each of the five lines equals its line in 0.43's source zip, byte for byte. The two files differ from
+  0.44's only there.
+- **The search:** every text file in the project folder was searched with a pattern wider than `Â` and `Ã`, and nothing
+  is left. The game's character tables in `por.js` and `research\por-rom-format.md` hold those letters on purpose.
+- **The APKs:** against 0.44 only the manifest, `app.js` and `classes.dex` differ. The library is 0.44's (and 0.43's)
+  byte for byte, the release has no DEV code, and the certificate is the same. The dex holds `·` twice and no `Â·`;
+  0.44's held `Â·` twice. `app.js` has the three hints' arrows and no mojibake.
+- **The font:** checked in the page (`linktest.py --eval`, `POR.font8()`): no arrow has a glyph. 0.44's form of the first
+  hint drew 219 px against 185.
+- **The tests:** `savefile.sh` (102 checks and five saves), `keymap.sh` with `menutest.py`, `region.sh`, `tabhit.sh`
+  (275,134 checks), and `guidetest.py` (37 hints, all OK). The QUESTS text check ran through every quest at the five
+  sizes and three dumps, with 0 faults. Also `boss.sh`, `endtest.py` good (81) and bad (11), and `cardsmall.py` (41;
+  the three picture checks need the credits frames).
+
+`cardsmall.py` always writes its page pictures to `..\Renders\endcard-small-0.44`, so 11 of them now carry Dec 16's
+date (the README there says which). **Not on a device.**
 
 ### 0.44 (2026-12-15)
 **THE END card shrinks after it's signed, on one screen** (the user: "\"Single screen: the end card shrinks after
