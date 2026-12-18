@@ -53,7 +53,7 @@ import java.util.Locale;
 /** Portrait of Ruin Dual: the game (the DS lower screen, where it's played) on this display, the DS upper screen
  *  (map and status) with the Link page sliding over it on the second display. */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.45";
+    static final String VERSION = "0.52";
     static final int PICK_ROM = 7, PICK_SAVE = 8, MAKE_SAVE = 9;   // 0.37: SAVE FILE's IMPORT and EXPORT
     static final int SLOT_AUTO = 8, SLOT_QUICK = 7;   // core state slots; the player's are 1-4
     /** SCREENS (0.6, the user's three): ORIGINAL as on the DS (the map on the top display, the game on the
@@ -71,7 +71,8 @@ public class MainActivity extends Activity {
      *  had the map under it); R2 swaps the game for the map, filling the display (0.12, the user's: "the
      *  second screen is covered there by R2").
      *  In DOMINUS and the drawer the panel draws at 3x (Native.minScale), the size of the lower display's; since 0.40
-     *  less on a display under 960 px tall (panelScale), and the drawer at least 256 of its columns wide.
+     *  less on a display under 960 px tall (panelScale), and the drawer at least 256 of its columns wide; since 0.50
+     *  4x on one 1280 px tall or more.
      *  With no mode picked, WIDE SINGLE SCREEN when there is one display (0.40, screenMode; Order of Ecclesia Dual 0.9's). */
     static final int SCREEN_ORIGINAL = 0, SCREEN_SWAPPED = 1, SCREEN_WIDE = 2, SCREEN_DOMINUS = 3, SCREEN_WIDE_SINGLE = 4;
     /** WIDE's width (0.36; the user: "adapt the Wide screen rendering to suppor 3:2 as well ... auto select widescreen
@@ -171,10 +172,13 @@ public class MainActivity extends Activity {
     }
 
     /** The Link panel's pixel scale on one display (DOMINUS, the WIDE SINGLE SCREEN drawer): the page is made for
-     *  320 rows, the Duo's lower display at 3x, so the display's height / 320, at most 3 (the Duo's 1080: 3, as
-     *  0.11-0.39 always used; the Konkr's 640: 2). 0.40, from Order of Ecclesia Dual 0.9, the user on the Konkr there:
-     *  "text is too cramped on the konkr screen in the link panel. Can't really read as it cuts off" (at 3x its
-     *  drawer was 128 columns). */
+     *  320 rows, the Duo's lower display at 3x, so the display's height / 320, at most 4 (the Duo's 1080: 3, as
+     *  0.11-0.39 always used; the Konkr's 640: 2; a 1440p screen such as the Pocket S's: 4). 0.40, from Order of
+     *  Ecclesia Dual 0.9, the user on the Konkr there: "text is too cramped on the konkr screen in the link panel.
+     *  Can't really read as it cuts off" (at 3x its drawer was 128 columns). 0.50, the user: "Let the panel scale up one
+     *  more step": 0.40-0.49 stopped at 3, 1 dp a page pixel on the Pocket S's density 3.0 against 1.30-1.33 on the Duo
+     *  and the Konkr, so its tab bands were 42 dp and its quest rows 11 (docs/touch-targets.md). At 4 its drawer is the
+     *  Duo's page, 256 x 360, in the same 1024 px. */
     int panelScale() {
         int h = topPane != null ? topPane.getHeight() : 0;
         if (h <= 0) {
@@ -182,7 +186,7 @@ public class MainActivity extends Activity {
             getWindowManager().getDefaultDisplay().getRealSize(p);
             h = Math.min(p.x, p.y);
         }
-        return Math.max(1, Math.min(3, h / 320));
+        return Math.max(1, Math.min(4, h / 320));
     }
     /** The drawer's width is at least this many of the panel's columns (the Duo's drawer: 768 px at 3x). */
     static final int PANEL_COLS = 256;
@@ -252,7 +256,7 @@ public class MainActivity extends Activity {
 
     int keyBits, axisBits, touchX, touchY;
     boolean touchDown;
-    final int[] gameBuf = new int[(256 + 2 * 64) * 192], mapBuf = new int[256 * 192], info = new int[2];
+    final int[] gameBuf = new int[(256 + 2 * 64) * 192], mapBuf = new int[256 * 192], info = new int[3];
 
     // ------------------------------------------------------------------ lifecycle
 
@@ -301,6 +305,7 @@ public class MainActivity extends Activity {
         }, ui);
         layoutScreens();
         applySettings();
+        planLoad();   // PLANNER's target and its count (0.47), and the pin over the game
         Choreographer.getInstance().postFrameCallback(frameLoop);
         ui.postDelayed(raTick, 1000);
     }
@@ -671,11 +676,108 @@ public class MainActivity extends Activity {
             int w = info[0];
             game.extra = (w - 256) / 2;
             game.shift = info[1];
+            game.hud = info[2];   // 0.48: the HUD's move in the wide picture
             game.set(gameBuf, w);
             map.set(mapBuf, 256);
             bossFrame();
+            planFrame();
         }
     };
+
+    // ------------------------------------------------------------------ PLANNER (0.47)
+
+    /** The user: "Let's add the planner tab from Dawn of Sorrow and OoE to this game", then "let it start by tapping on
+     *  a drop listed in the DROP tab instead of its own tab". A drop tapped on DROPS (app.js "PLANNER") makes that item
+     *  the target and hands it over (LinkBridge.planSet: its enemies, name, odds); TargetWatch counts its enemies'
+     *  kills on the frames and sees a copy come, kept in the preferences across sessions; the panel reads the count
+     *  (LinkBridge.plan) and the target goes over the game (ScreenView.setPin), where it stays with the panel shut,
+     *  under the boss bars in a fight (BossBars.pinTop). Order of Ecclesia Dual 0.18's, on Portrait of Ruin's own kill
+     *  counts. 0.47-0.51 showed it only after PIN TO GAME (pref planPin); since 0.52 whenever there's a target (the
+     *  user: "Let's make the TRACK auto pin to game screen"): STOP on the panel takes it away. */
+    final TargetWatch plan = new TargetWatch();
+    volatile String planName = "", planOdds = "";
+    final TargetWatch.Ram planRam = new TargetWatch.Ram() { public byte[] read(int a, int n) { return Native.ram(a, n); } };
+
+    void planLoad() {
+        java.util.ArrayList<Integer> es = new java.util.ArrayList<Integer>();
+        for (String p : prefs.getString("planEnemies", "").split(";")) {
+            try { if (p.length() > 0) es.add(Integer.parseInt(p)); }
+            catch (NumberFormatException e) { /* a damaged entry: left out */ }
+        }
+        int[] ids = new int[es.size()];
+        for (int i = 0; i < ids.length; i++) ids[i] = es.get(i);
+        synchronized (plan) {
+            plan.restore(prefs.getInt("planG", -1), ids, prefs.getInt("planKills", 0), prefs.getInt("planHeld", 0), prefs.getInt("planGot", -1));
+        }
+        planName = prefs.getString("planName", "");
+        planOdds = prefs.getString("planOdds", "");
+        planPush();
+    }
+
+    void planSave() {
+        synchronized (plan) {
+            prefs.edit().putInt("planG", plan.g).putString("planEnemies", plan.enemies()).putInt("planKills", plan.kills)
+                 .putInt("planHeld", plan.held).putInt("planGot", plan.got)
+                 .putString("planName", planName).putString("planOdds", planOdds).apply();
+        }
+    }
+
+    void planFrame() {
+        boolean ch;
+        synchronized (plan) { ch = plan.frame(planRam); }
+        if (ch) { planSave(); planPush(); }
+    }
+
+    /** A state loaded by the app (a slot, QUICK LOAD, LOAD's pages): the counter's next read counts nothing. */
+    void planLoaded() { synchronized (plan) { plan.loaded(); } }
+
+    /** The pin's lines to the game's view: the target's, none without one (0.52: no PIN to wait for). UI thread. */
+    void planPush() {
+        if (game == null) return;
+        String[] lines = null;
+        boolean held = false, got = false;
+        synchronized (plan) {
+            if (plan.g >= 0 && planName.length() > 0) {
+                int h = Math.max(0, plan.heldNow >= 0 ? plan.heldNow : plan.held);
+                held = h > 0;
+                got = plan.got >= 0 && h > plan.held;
+                lines = new String[] { planName, h > 0 ? "HELD " + h : "NOT HELD",
+                        got ? "GOT ONE AFTER " + plan.got + (plan.got == 1 ? " KILL" : " KILLS") : "KILLED " + plan.kills, planOdds };
+            }
+        }
+        game.setPin(lines, held, got);
+    }
+
+    /** The target's count now, for the panel: {"g","kills","held","got","heldNow"}. */
+    String planJson() {
+        synchronized (plan) {
+            return "{\"g\":" + plan.g + ",\"kills\":" + plan.kills + ",\"held\":" + plan.held + ",\"got\":" + plan.got
+                 + ",\"heldNow\":" + plan.heldNow + "}";
+        }
+    }
+
+    /** A new target from the panel: {"g":id,"name":"...","odds":"...","enemies":[id,...]}, g -1 none. UI thread. */
+    void planSetNow(String json) {
+        try {
+            JSONObject o = new JSONObject(json);
+            int g = o.optInt("g", -1);
+            JSONArray es = o.optJSONArray("enemies");
+            int n = es == null || g < 0 ? 0 : es.length();
+            int[] ids = new int[n];
+            for (int i = 0; i < n; i++) ids[i] = es.getInt(i);
+            int heldNow = -1;
+            synchronized (plan) {
+                if (running && g >= 0) heldNow = TargetWatch.heldOf(planRam, g, plan.shift);
+                plan.set(g, ids, heldNow);
+            }
+            planName = g >= 0 ? o.optString("name", "") : "";
+            planOdds = g >= 0 ? o.optString("odds", "") : "";
+        } catch (org.json.JSONException e) {
+            return;   // not a target: nothing changes
+        }
+        planSave();
+        planPush();
+    }
 
     // ------------------------------------------------------------------ BOSS HP (0.38)
 
@@ -720,7 +822,11 @@ public class MainActivity extends Activity {
         ffOn = false;            // a game starts at normal speed (Ds.config(false, ...) below)
         rwKey = rwCombo = false; Native.rewindHold(false);
         bossReset();             // BOSS HP (0.38): the last game's bars gone, this ROM's addresses
-        applySettings();         // REWIND's setting too (Native.rewind); the core frees the last game's history
+        synchronized (plan) {    // PLANNER (0.47): this ROM's addresses; the first read takes the counts as they are
+            plan.shift = bossShift;
+            plan.begin();
+        }
+        applySettings();        // REWIND's setting too (Native.rewind); the core frees the last game's history
         // RetroAchievements (0.28): logged in and the set for this ROM asked for; START GAME starts its progress
         // again, a state brings back its own as it loads
         ra.gameStart(romFile.getAbsolutePath(), romKey(), slot < 0, Ds.region(romCode()) == 0 ? RA_USA_HINT : "");
@@ -970,6 +1076,7 @@ public class MainActivity extends Activity {
     void loadSlot(int n, String said, String empty) {
         if (!new File(stateDir, "rom_" + n + ".dss").exists()) { game.showOsd(empty); return; }
         Native.stateLoad(n);
+        planLoaded();
         game.showOsd(said);
     }
 
@@ -1377,7 +1484,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void load(final int n) {
             ui.post(new Runnable() { public void run() {
                 if (!new File(stateDir, "rom_" + n + ".dss").exists()) return;
-                if (running) { Native.stateLoad(n); closeMenu(); } else startGame(n);
+                if (running) { Native.stateLoad(n); planLoaded(); closeMenu(); } else startGame(n);
             } });
         }
         @JavascriptInterface public boolean busy() { return Native.stateBusy(); }
@@ -1455,6 +1562,23 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void panelCompact(final boolean on) { ui.post(new Runnable() { public void run() { setPanelCompact(on); } }); }
         /** THE END card's mark (0.16): a DEV option was on in this game. Always false in the release. */
         @JavascriptInterface public boolean devUsed() { return devUsed; }
+        /** PLANNER (0.47): the target's count, as the app counts it on the frames (TargetWatch). */
+        @JavascriptInterface public String plan() { return planJson(); }
+        /** PLANNER: a new target (its count from 0; over the game at once), from TRACK on DROPS' enemy page, or none
+         *  (STOP); JSON as planSetNow takes it. */
+        @JavascriptInterface public void planSet(final String json) { ui.post(new Runnable() { public void run() { planSetNow(json); } }); }
+        /** PLANNER's RESET: the count from 0, what you hold now the start. */
+        @JavascriptInterface public void planReset() {
+            ui.post(new Runnable() { public void run() { synchronized (plan) { plan.reset(); } planSave(); planPush(); } });
+        }
+        /** PLANNER: the target's name and odds at your LCK now, for the pin, as they change (a ring, LCK going up). */
+        @JavascriptInterface public void planInfo(final String name, final String odds) {
+            ui.post(new Runnable() { public void run() {
+                if (name.equals(planName) && odds.equals(planOdds)) return;
+                synchronized (plan) { if (plan.g < 0) return; }
+                planName = name; planOdds = odds; planSave(); planPush();
+            } });
+        }
     }
 
     /** Set by the DEV build only (tools/make_dev_app.py): GOD or PHASE on at any time since the game started. */

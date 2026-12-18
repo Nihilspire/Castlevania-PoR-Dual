@@ -1252,10 +1252,10 @@ index cf8fc86..dfb141f 100644
      }
  
 diff --git a/src/gpu/gpu2d/line.c b/src/gpu/gpu2d/line.c
-index 34e6e50..4fb68a7 100644
+index 34e6e50..f8e9bdb 100644
 --- a/src/gpu/gpu2d/line.c
 +++ b/src/gpu/gpu2d/line.c
-@@ -632,6 +632,437 @@ static __attribute__((noinline)) void output_vram_row_rgba4(uint8_t *dst,
+@@ -632,6 +632,456 @@ static __attribute__((noinline)) void output_vram_row_rgba4(uint8_t *dst,
  }
  #endif
  
@@ -1273,6 +1273,7 @@ index 34e6e50..4fb68a7 100644
 +extern __thread int gpu2d_obj_scan_xoff;
 +extern __thread int gpu2d_obj_scan_wide;
 +extern __thread int gpu2d_obj_scan_world;
++extern __thread int gpu2d_obj_scan_hud;   /* 0.48 */
 +extern uint32_t gpu2d_obj_scan_gen[2];
 +extern void gpu2d_obj_scan_oam(gpu2d_engine_t *R);
 +extern void gpu2d_compose_build_layer_order(gpu2d_engine_t *r);
@@ -1319,6 +1320,7 @@ index 34e6e50..4fb68a7 100644
 +static int wide_shadow_d[2][3];
 +static int wide_shadow_wide[2][3];
 +static int wide_shadow_world[2][3];
++static int wide_shadow_hud[2][3];   /* 0.48 */
 +
 +/* Master brightness as the engine applies it (DS: up to white or down to
 + * black by factor/16), for columns the layers didn't draw. */
@@ -1496,9 +1498,19 @@ index 34e6e50..4fb68a7 100644
 +          }
 +      } }
 +#endif
++    /* 0.48 (Order of Ecclesia Dual 0.6's; the user: "Also slide over HP bar on display to left aligned in wide
++     * rooms"): the HUD, the HP and MP box (sprites, obj.c gpu2d_obj_scan_hud) and the partner's portrait (3D quads,
++     * gpu3d/wide3d.c), at the wide picture's left edge as on the DS screen, not `extra` in from it; beside a room
++     * narrower than the picture at the room's left end, off the border. In play, on the play screen (3D on BG0);
++     * how far comes with the 3D frame's edge (ed.hud). Its rows get a middle pass of their own when there's no
++     * room-end middle: the game's line with the HUD moved, its 3D from the third shadow when the frame drew HUD
++     * quads (gpu3d/raster/workers.c), else the game's own. Desktop: POR_WIDE_HUDSTILL=1 is 0.47's place. */
++    int hud = (e->dispcnt & 0x108u) == 0x108u ? ed.hud : 0;
++    int hud_mid = hud && !has_middle && line < POR_HUD_ROWS;
++    if (line < POR_HUD_ROWS) por_wide_note_hud(hud);   /* for touches on the HUD */
 +    int scan_wide = extra;
 +
-+    for (int side = 0; side < (has_middle ? 3 : 2); side++) {
++    for (int side = 0; side < (has_middle || hud_mid ? 3 : 2); side++) {
 +        gpu2d_engine_t **slot = &wide_shadow[e->index][side];
 +        if (!*slot) {
 +            *slot = (gpu2d_engine_t *)calloc(1, sizeof(gpu2d_engine_t));
@@ -1522,20 +1534,24 @@ index 34e6e50..4fb68a7 100644
 +            || wide_shadow_extra[e->index][side] != extra
 +            || wide_shadow_d[e->index][side] != d
 +            || wide_shadow_wide[e->index][side] != scan_wide
-+            || wide_shadow_world[e->index][side] != world) {
++            || wide_shadow_world[e->index][side] != world
++            || wide_shadow_hud[e->index][side] != hud) {
 +            gpu2d_obj_scan_xoff = d;
 +            gpu2d_obj_scan_wide = scan_wide;
 +            gpu2d_obj_scan_world = world;
++            gpu2d_obj_scan_hud = hud;
 +            gpu2d_obj_scan_oam(s);
 +            gpu2d_obj_scan_xoff = 0;
 +            gpu2d_obj_scan_wide = 0;
 +            gpu2d_obj_scan_world = 0;
++            gpu2d_obj_scan_hud = 0;
 +            wide_shadow_gen[e->index][side] = gpu2d_obj_scan_gen[e->index];
 +            wide_shadow_disp[e->index][side] = e->dispcnt;
 +            wide_shadow_extra[e->index][side] = extra;
 +            wide_shadow_d[e->index][side] = d;
 +            wide_shadow_wide[e->index][side] = scan_wide;
 +            wide_shadow_world[e->index][side] = world;
++            wide_shadow_hud[e->index][side] = hud;
 +        }
 +        s->oam_dirty = 0;
 +
@@ -1544,6 +1560,9 @@ index 34e6e50..4fb68a7 100644
 +         * from the same moved view (gpu3d/wide3d.c), so it isn't scrolled. */
 +        int three = (disp & 8u) && (disp & 0x100u);
 +        int three_side = three && por_wide3d_ready() && por_wide3d_shadow_extra(side) == extra;
++        /* 0.48: the HUD's own middle (no room-end middle): its 3D is the game's own line wherever the third
++         * shadow has none (workers.c wide3d_line falls back to it), never left out */
++        int real3d = side == 2 && !has_middle;
 +        for (unsigned i = 0; i < 4 && bd != 0; i++) {
 +            gpu2d_bg_t *b = &s->bg[i];
 +            if (i == 0 && three) continue;
@@ -1571,7 +1590,7 @@ index 34e6e50..4fb68a7 100644
 +#endif
 +        /* Without a side 3D frame (wide just switched on, a different extra),
 +         * leave the 3D layer out of the sides rather than show the wrong part. */
-+        if (three && !three_side) {
++        if (three && !three_side && !real3d) {
 +            s->dispcnt = disp & ~0x100u;
 +            gpu2d_compose_build_layer_order(s);
 +        }
@@ -1599,7 +1618,7 @@ index 34e6e50..4fb68a7 100644
 +            for (int x = 0; x < 256; x++) row[extra + x] = wide_rgba(out + (size_t)x * bpp, bpp);
 +        }
 +    }
-+    if (!has_middle)
++    if (!has_middle && !hud_mid)
 +        for (int x = 0; x < 256; x++) row[extra + x] = wide_rgba(dst + (size_t)x * bpp, bpp);
 +
 +    /* Anything but play (the title, file select, the pause, shop and quest
@@ -1693,7 +1712,7 @@ index 34e6e50..4fb68a7 100644
  void gpu2d_line_finish_work(uint8_t *shadow, recon_b2_job *t)
  {
      memcpy(shadow, t->obj0, sizeof t->obj0);
-@@ -922,6 +1353,10 @@ void gpu2d_line_render_full(uint8_t *ctx, uint8_t *dst, uint32_t line, gpu_outpu
+@@ -922,6 +1372,10 @@ void gpu2d_line_render_full(uint8_t *ctx, uint8_t *dst, uint32_t line, gpu_outpu
          ((fn_chk)fortify_memcpy)(cop, dst, (uint64_t)pix * bpp, cop_size);
  
      output_row(ctx, dst, pl, g, wr, ef, bpp, doubled, half_of_row(ctx, bpp, wr));
@@ -1705,10 +1724,10 @@ index 34e6e50..4fb68a7 100644
      if (!ghost || ((const gpu2d_engine_t *)ctx)->unmapped_2 != 0 || pix == 0) return;
      if (bpp == 2) {
 diff --git a/src/gpu/gpu2d/obj.c b/src/gpu/gpu2d/obj.c
-index acbffd6..ed71e90 100644
+index acbffd6..7b1dd0c 100644
 --- a/src/gpu/gpu2d/obj.c
 +++ b/src/gpu/gpu2d/obj.c
-@@ -374,10 +374,24 @@ extern void gpu2d_line_compute_span_range3(int32_t x, int32_t a, int32_t b, int3
+@@ -374,10 +374,65 @@ extern void gpu2d_line_compute_span_range3(int32_t x, int32_t a, int32_t b, int3
  
  
  
@@ -1723,7 +1742,48 @@ index acbffd6..ed71e90 100644
 +__thread int gpu2d_obj_scan_xoff;
 +__thread int gpu2d_obj_scan_wide;
 +__thread int gpu2d_obj_scan_world;
++/* 0.48 (Order of Ecclesia Dual 0.6's): how far the HUD moves in the wide picture, to sit at its left edge as on the
++ * DS screen (gpu2d/wide.h). Portrait of Ruin's HP and MP box is one run of OAM entries, all priority 0, all inside
++ * the screen's top-left 192 x 34 (in the Forest of Doom 27 of them): the HP bar first (8x8 tiles at y 2 from x 36),
++ * then the MP bar, the HP digits and the frame, whose last piece is a 32x8 at x 68, y 16. Damage numbers (priority
++ * 0 too, pairs of 8x8 digits) come before it, so the run starts at the HP bar's first tile, not at the first sprite
++ * in the corner, and ends with that frame piece; at least 16 entries, hidden ones between them skipped. None if
++ * there's no such run. */
++__thread int gpu2d_obj_scan_hud;
 +uint32_t gpu2d_obj_scan_gen[2];
++
++#ifndef POR_HUD_ROWS
++#define POR_HUD_ROWS 34    /* as gpu2d/wide.h */
++#define POR_HUD_COLS 192
++#endif
++static uint32_t hud_run(const uint8_t *oam, uint32_t *end)
++{
++    static const uint8_t sw[12] = {8, 16, 32, 64, 16, 32, 32, 64, 8, 8, 16, 32};
++    static const uint8_t sh[12] = {8, 16, 32, 64, 8, 8, 16, 32, 16, 32, 32, 64};
++    uint32_t start = 0, seen = 0;
++    for (uint32_t i = 0; i < N_OAM; i++) {
++        const uint8_t *o = oam + i * 8;
++        uint32_t a0 = rd16(o), a1 = rd16(o + 2), a2 = rd16(o + 4);
++        if ((a0 & 0x300u) == 0x200u) continue;               /* hidden: neither in nor out */
++        uint32_t shape = a0 >> 14, k = shape * 4u + (a1 >> 14);
++        int32_t x = (int32_t)(a1 << 23) >> 23;
++        uint32_t y = a0 & 0xffu;
++        int in = shape != 3 && !(a0 & 0x100u) && !(a2 & 0xc00u)
++              && x >= 0 && x + sw[k] <= POR_HUD_COLS && y + sh[k] <= POR_HUD_ROWS;
++        if (!in) { seen = 0; continue; }
++        if (!seen) {
++            if (k != 0 || x != 36 || y != 2) continue;       /* not the HP bar's first tile */
++            start = i;
++        }
++        seen++;
++        if (k == 5 && x == 68 && y == 16) {                  /* the frame's last piece (32x8) */
++            if (seen >= 16) { *end = i + 1; return start; }
++            seen = 0;
++        }
++    }
++    *end = 0;
++    return 0;
++}
 +
  void gpu2d_obj_scan_oam(gpu2d_engine_t *R) {
  
@@ -1733,7 +1793,7 @@ index acbffd6..ed71e90 100644
  
      uint32_t shift = (disp & (1u << 4)) ? (((disp >> 20) & 3u) + 5u) : 5u;
      uint64_t base_obj = (R->index == 1) ? 0x600000ull : 0x400000ull;
-@@ -391,7 +405,7 @@ void gpu2d_obj_scan_oam(gpu2d_engine_t *R) {
+@@ -391,7 +446,7 @@ void gpu2d_obj_scan_oam(gpu2d_engine_t *R) {
      uint8_t skip[16];
      uint32_t n_salt = 0;
  
@@ -1742,7 +1802,16 @@ index acbffd6..ed71e90 100644
          uint32_t mask = 0, prio = 0, tbase = 0;
          for (uint32_t i = 0; i < N_OAM; i++) {
              const uint8_t *e = oam + i * 8;
-@@ -487,10 +501,17 @@ void gpu2d_obj_scan_oam(gpu2d_engine_t *R) {
+@@ -458,6 +513,8 @@ void gpu2d_obj_scan_oam(gpu2d_engine_t *R) {
+     };
+     const uint8_t *sizes = obj_size_table;
+     uint32_t sig = 0;
++    uint32_t hud_a = 0, hud_b = 0;   /* 0.48: the HUD's entries [hud_a, hud_b) */
++    if (gpu2d_obj_scan_hud && gpu2d_obj_scan_wide) hud_a = hud_run(oam, &hud_b);
+     uint32_t v_a0 = 0xffff, v_a1 = 0xffff, v_a2 = 0xffff;
+ 
+     for (uint32_t i = 0; i < N_OAM; i++) {
+@@ -487,10 +544,18 @@ void gpu2d_obj_scan_oam(gpu2d_engine_t *R) {
  
          uint32_t width  = sizes[size * 2];
          uint32_t widthE = width << doubles;
@@ -1751,6 +1820,7 @@ index acbffd6..ed71e90 100644
 +        /* a room sprite moved by `mv` is seen in the wide picture from game
 +         * x -wide-mv to 256+wide-mv: x9 past 255 is on the right up to there */
 +        int32_t mv = (gpu2d_obj_scan_world && (a2 & 0xc00u)) ? gpu2d_obj_scan_world : 0;
++        if (i >= hud_a && i < hud_b) mv = gpu2d_obj_scan_hud;   /* 0.48: the HUD, priority 0 */
 +        int32_t right = gpu2d_obj_scan_wide - mv;
 +        if (gpu2d_obj_scan_wide && right > 0 && x9 >= 0x100u && x9 < 0x100u + (uint32_t)right)
 +            x = (int32_t)x9;
@@ -1762,7 +1832,7 @@ index acbffd6..ed71e90 100644
  
          rec->y = (int16_t)(uint16_t)y;
          rec->attribute = 0;
-@@ -537,7 +558,7 @@ void gpu2d_obj_scan_oam(gpu2d_engine_t *R) {
+@@ -537,7 +602,7 @@ void gpu2d_obj_scan_oam(gpu2d_engine_t *R) {
                      heightF  = height;
                  }
              } else {
@@ -1773,10 +1843,10 @@ index acbffd6..ed71e90 100644
                  ox -= (int32_t)hw * pa;
 diff --git a/src/gpu/gpu2d/wide.c b/src/gpu/gpu2d/wide.c
 new file mode 100644
-index 0000000..9a752d1
+index 0000000..aa1389b
 --- /dev/null
 +++ b/src/gpu/gpu2d/wide.c
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,102 @@
 +/* Portrait of Ruin Dual: buffers and setting for the wide picture.
 + * The drawing is in line.c (por_wide_bands) and obj.c (the moved scan). */
 +#include <stdint.h>
@@ -1810,6 +1880,7 @@ index 0000000..9a752d1
 +static volatile int front_valid;
 +static volatile int edges_on = 1;
 +static volatile int shift_now, shift_front;
++static volatile int hud_now, hud_front;   /* 0.48 */
 +static volatile int border_style = 3;
 +uint8_t *por_main_ram;
 +volatile uint32_t por_ram_shift;
@@ -1818,6 +1889,8 @@ index 0000000..9a752d1
 +int por_wide_edges(void) { return edges_on; }
 +void por_wide_note_shift(int shift) { shift_now = shift; }
 +int por_wide_frame_shift(void) { return front_valid ? shift_front : 0; }
++void por_wide_note_hud(int hud) { hud_now = hud; }
++int por_wide_frame_hud(void) { return front_valid ? hud_front : 0; }
 +static volatile int lit_now, lit_before;
 +void por_wide_note_lit(void) { lit_now = 1; }
 +int por_wide_lit_before(void) { return lit_before; }
@@ -1849,6 +1922,7 @@ index 0000000..9a752d1
 +    if (extra_now) {
 +        extra_front = extra_now;
 +        shift_front = shift_now;
++        hud_front = hud_now;
 +        front_valid = 1;
 +        __atomic_store_n(&back, back ^ 1, __ATOMIC_RELEASE);
 +        __atomic_add_fetch(&seq, 1u, __ATOMIC_RELEASE);
@@ -1861,6 +1935,7 @@ index 0000000..9a752d1
 +    engine_now = ((b_screen & 1u) == (unsigned)screen_set) ? 0u : 1u;
 +    extra_now = extra_set;
 +    shift_now = 0;
++    hud_now = 0;
 +    lit_before = lit_now;
 +    lit_now = 0;
 +}
@@ -1876,10 +1951,10 @@ index 0000000..9a752d1
 +}
 diff --git a/src/gpu/gpu2d/wide.h b/src/gpu/gpu2d/wide.h
 new file mode 100644
-index 0000000..969c13d
+index 0000000..e3462d8
 --- /dev/null
 +++ b/src/gpu/gpu2d/wide.h
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,92 @@
 +/* Portrait of Ruin Dual: the wide picture of one 2D engine.
 + *
 + * The core draws its two 256x192 screens exactly as before. With wide on,
@@ -1925,7 +2000,15 @@ index 0000000..969c13d
 +    int valid;          /* a room in play was read for this frame */
 +    int shift;          /* the wide view's camera minus the game's, pixels */
 +    int out_l, out_r;   /* picture columns past the room's left / right end */
++    int hud;            /* 0.48: how far the HUD moves in the picture (0 or less; below) */
++    int hud3d;          /* 0.48: the frame drew HUD quads in 3D (the partner's portrait) */
 +} por_edge_t;
++/* 0.48 (Order of Ecclesia Dual 0.6's; the user: "Also slide over HP bar on display to left aligned in wide rooms"):
++ * in play the HUD, the HP and MP box (sprites, gpu2d/obj.c gpu2d_obj_scan_hud) and the partner's portrait (3D
++ * quads, gpu3d/wide3d.c hud_run), sits at the wide picture's left edge as on the DS screen, not `extra` columns in
++ * from it; beside a room narrower than the picture, at the room's left end. Its corner of the DS screen: */
++#define POR_HUD_ROWS 34
++#define POR_HUD_COLS 192
 +void por_wide_set_edges(int on);
 +int por_wide_edges(void);
 +/* Main RAM (4 MiB at 0x02000000), set each frame by the frontend. */
@@ -1940,6 +2023,10 @@ index 0000000..969c13d
 +/* The finished frame's shift: picture column x shows DS screen column
 + * x - extra + shift (for touches). */
 +int por_wide_frame_shift(void);
++/* 0.48: and its HUD's move (POR_HUD_ROWS x POR_HUD_COLS from the screen's corner): there picture column x shows DS
++ * screen column x - extra - hud. por_wide_note_hud from the line renderer, as the shift. */
++void por_wide_note_hud(int hud);
++int por_wide_frame_hud(void);
 +/* For the line renderer: this frame drew something not black (noted per
 + * line); whether the previous frame did. */
 +void por_wide_note_lit(void);
@@ -2011,6 +2098,29 @@ index 4dac132..e1626d3 100644
      for (i = 0; i < nreg; i++) {
          gpu3d_primitive_run_t *reg = &ctx->primitive_run[i];
          uint32_t sig  = ctx->primitive_run[i + 1].first_vertex;
+diff --git a/src/gpu/gpu3d/raster/bands.c b/src/gpu/gpu3d/raster/bands.c
+index 7e11d31..a9bd5d6 100644
+--- a/src/gpu/gpu3d/raster/bands.c
++++ b/src/gpu/gpu3d/raster/bands.c
+@@ -1900,6 +1900,10 @@ void gpu3d_raster_band_compose_set_alpha(gpu_t *machine) {
+     }
+ }
+ 
++/* 0.48 (Portrait of Ruin Dual): set by gpu3d/raster/workers.c while it draws the HUD's rows of the wide middle
++ * alone: the bands from this one on are left out (0 = all of them) */
++int por_wide3d_band_stop;
++
+ void gpu3d_raster_band_draw_dispatch(unsigned char *machine) {
+ 
+     gpu3d_band_header_t *cfg = (gpu3d_band_header_t *)(machine + GPU3D_BAND_HEADER_OFFSET);
+@@ -1928,6 +1932,7 @@ void gpu3d_raster_band_draw_dispatch(unsigned char *machine) {
+         uint32_t idx = f * row_height + base;
+         uint32_t y0 = idx << 4;
+         uint32_t y1 = y0 + 16;
++        if (por_wide3d_band_stop && idx >= (uint32_t)por_wide3d_band_stop) return;
+ 
+         gpu3d_raster_band_attr_tables_build(machine, y0, 16);
+         cfg->band_mark = 0xffffffffu;
 diff --git a/src/gpu/gpu3d/raster/texture.c b/src/gpu/gpu3d/raster/texture.c
 index ba8c171..7fc9176 100644
 --- a/src/gpu/gpu3d/raster/texture.c
@@ -2044,10 +2154,10 @@ index ba8c171..7fc9176 100644
                             buf_current, arg_size, palette,
                             channel, narrow_off, format, color0);
 diff --git a/src/gpu/gpu3d/raster/workers.c b/src/gpu/gpu3d/raster/workers.c
-index d16a40b..542e8f9 100644
+index d16a40b..2f14c09 100644
 --- a/src/gpu/gpu3d/raster/workers.c
 +++ b/src/gpu/gpu3d/raster/workers.c
-@@ -17,6 +17,174 @@ uint32_t raster_reciprocal_30[RASTER_RECIPROCAL_TABLE_WORDS];
+@@ -17,6 +17,187 @@ uint32_t raster_reciprocal_30[RASTER_RECIPROCAL_TABLE_WORDS];
  uint32_t raster_reciprocal_31[RASTER_RECIPROCAL_TABLE_WORDS];
  uint64_t raster_frame_thread[2];
  
@@ -2061,10 +2171,13 @@ index d16a40b..542e8f9 100644
 +#include "../../gpu2d/wide.h"
 +extern gpu3d_t *por_wide3d_shadow[3];
 +extern int por_wide3d_extra(void);
++extern int por_wide3d_shadow_extra(int side);
++extern int por_wide3d_band_stop;   /* 0.48, bands.c */
 +extern por_edge_t por_wide3d_bank_edge(unsigned bank);
 +__thread int por_wide3d_side = -1;
 +/* per destination frame: [0] left side, [1] right side, [2] the middle when
-+ * the view is moved at a room's end (gpu3d/wide3d.c) */
++ * the view is moved at a room's end (gpu3d/wide3d.c), or (0.48) only the HUD's
++ * rows of it, the HUD's quads moved (wide3d_middle 2) */
 +static unsigned char wide3d_buf[2][3][256 * 192 * 4];
 +static unsigned char *wide3d_dest[2];
 +static int wide3d_valid[2], wide3d_next;
@@ -2089,8 +2202,9 @@ index d16a40b..542e8f9 100644
 + * The geometry flips bit 6 on every other triangle of a strip (0x43: 3 vertices), and the whole word read as
 + * the count (67) ran past the bank for a strip near the end of the frame's list, so those triangles were left
 + * out of both sides: the sea showed through Mercay's sand at the sides' edges (the Duo, Dec 10). */
++/* 0.48: and (ymax under 192) only those reaching above row ymax, for the HUD's rows */
 +static uint32_t wide3d_copy_list(gpu3d_polygon_t *dst, const gpu3d_polygon_list_t *src,
-+                                 const gpu3d_bank_vertex_t *v, uint32_t vc, int x0, int x1)
++                                 const gpu3d_bank_vertex_t *v, uint32_t vc, int x0, int x1, int ymax)
 +{
 +    uint32_t n = src->count, out = 0;
 +    if (n > GPU3D_BANK_POLYGONS) n = GPU3D_BANK_POLYGONS;
@@ -2098,27 +2212,29 @@ index d16a40b..542e8f9 100644
 +        const gpu3d_polygon_t *p = &src->polygon[i];
 +        uint32_t f = p->first_vertex, c = p->vertex_count & 0xfu;
 +        if (f + c > vc) continue;
-+        int lo = 0x7fffffff, hi = -1;
++        int lo = 0x7fffffff, hi = -1, top = 0x7fffffff;
 +        for (uint32_t k = 0; k < c; k++) {
-+            int x = v[f + k].x;
++            int x = v[f + k].x, y = v[f + k].y;
++            if (y >= 0x8000) y -= 0x10000;
 +            if (x < lo) lo = x;
 +            if (x > hi) hi = x;
++            if (y < top) top = y;
 +        }
-+        if (hi < x0 || lo >= x1) continue;
++        if (hi < x0 || lo >= x1 || top >= ymax) continue;
 +        dst[out++] = *p;
 +    }
 +    return out;
 +}
 +
-+static void wide3d_load_bank(gpu3d_t *dst, const gpu3d_t *src, uint64_t which, int x0, int x1)
++static void wide3d_load_bank(gpu3d_t *dst, const gpu3d_t *src, uint64_t which, int x0, int x1, int ymax)
 +{
 +    uint32_t vc = src->vertex_bank[which].count;
 +    if (vc > GPU3D_BANK_VERTICES) vc = GPU3D_BANK_VERTICES;
 +    memcpy(dst->vertex_bank[which].vertex, src->vertex_bank[which].vertex, vc * sizeof(gpu3d_bank_vertex_t));
 +    dst->vertex_bank[which].count = vc;
 +    const gpu3d_bank_vertex_t *v = src->vertex_bank[which].vertex;
-+    dst->opaque[which].count = wide3d_copy_list(dst->opaque[which].polygon, &src->opaque[which], v, vc, x0, x1);
-+    dst->translucent[which].count = wide3d_copy_list(dst->translucent[which].polygon, &src->translucent[which], v, vc, x0, x1);
++    dst->opaque[which].count = wide3d_copy_list(dst->opaque[which].polygon, &src->opaque[which], v, vc, x0, x1, ymax);
++    dst->translucent[which].count = wide3d_copy_list(dst->translucent[which].polygon, &src->translucent[which], v, vc, x0, x1, ymax);
 +}
 +
 +static void wide3d_render(gpu_t *gpu, gpu3d_t *g3, unsigned char *dest)
@@ -2144,16 +2260,22 @@ index d16a40b..542e8f9 100644
 +    int e = por_wide3d_extra();
 +    por_edge_t ed = por_wide3d_bank_edge((unsigned)which);
 +    int middle = ed.valid && ed.shift != 0 && por_wide3d_shadow[2];
-+    for (int side = 0; side < (middle ? 3 : 2); side++) {
++    /* 0.48: no room-end middle, but the HUD moved and the frame has HUD quads: the middle's HUD rows from the
++     * third shadow (gpu3d/wide3d.c feeds it while the HUD is moved), only the polygons reaching those rows */
++    int hudmid = !middle && ed.hud && ed.hud3d && por_wide3d_shadow[2] && por_wide3d_shadow_extra(2) == e;
++    for (int side = 0; side < (middle || hudmid ? 3 : 2); side++) {
 +        /* left pass: its band is columns [0, e); right pass: [256-e, 256);
 +         * the middle (a moved view) all of it */
 +        int x0 = side == 1 ? 256 - e : 0, x1 = side == 0 ? e : 256;
-+        wide3d_load_bank(g3, por_wide3d_shadow[side], which, x0, x1);
++        wide3d_load_bank(g3, por_wide3d_shadow[side], which, x0, x1, side == 2 && hudmid ? POR_HUD_ROWS : 192);
 +        gpu->raster.frame_front = wide3d_buf[slot][side];
 +        gpu3d_raster_band_bucket_classify_by_depth(g3, gpu->bucket[0], &g3->opaque[which], g3->vertex_bank[which].vertex, 0);
 +        gpu3d_raster_band_bucket_classify(g3, gpu->bucket[1], &g3->translucent[which], g3->vertex_bank[which].vertex, 1);
 +        boss_hdr->threads = 1;
++        /* 0.48: the HUD's middle needs only its rows: the bands holding rows 0-33 (16 rows a band) */
++        por_wide3d_band_stop = side == 2 && hudmid ? (POR_HUD_ROWS + 15) / 16 : 0;
 +        gpu3d_raster_band_draw_dispatch(C0);
++        por_wide3d_band_stop = 0;
 +        uint32_t end = gpu->raster.disp3dcnt;
 +        if ((end & 0x20) && *(uint32_t *)((unsigned char *)gpu->vram.config + 1180) == 0) {
 +            uint32_t k = (end >> 6) & 3;
@@ -2173,7 +2295,7 @@ index d16a40b..542e8f9 100644
 +    g3->translucent[which].count = tc;
 +    gpu->raster.frame_front = front;
 +    wide3d_valid[slot] = 1;
-+    wide3d_middle[slot] = middle;
++    wide3d_middle[slot] = middle ? 1 : hudmid ? 2 : 0;
 +    wide3d_edge[slot] = ed;
 +}
 +
@@ -2195,6 +2317,7 @@ index d16a40b..542e8f9 100644
 +    int s = wide3d_slot(table, 0);
 +    if (s < 0 || !wide3d_valid[s] || line < 0 || line >= 192 || side < 0 || side > 2) return NULL;
 +    if (side == 2 && !wide3d_middle[s]) return NULL;
++    if (side == 2 && wide3d_middle[s] == 2 && line >= POR_HUD_ROWS) return NULL;   /* 0.48: only the HUD's rows */
 +    return wide3d_buf[s][side] + (size_t)line * 256 * 4;
 +}
 +
@@ -2216,13 +2339,13 @@ index d16a40b..542e8f9 100644
 +    int s = wide3d_slot(table, 0);
 +    if (s < 0 || !wide3d_valid[s]) return 0;
 +    *out = wide3d_edge[s];
-+    return wide3d_middle[s];
++    return wide3d_middle[s] == 1;   /* 0.48: a room-end middle (2 is the HUD's rows alone) */
 +}
 +
  void gpu3d_raster_frame_dispatch(gpu_t *gpu, uint32_t mode) {
  
      int (*mtx_lock)(void *)   = nds_platform_default()->threads.mutex_lock;
-@@ -131,6 +299,7 @@ void gpu3d_raster_frame_dispatch(gpu_t *gpu, uint32_t mode) {
+@@ -131,6 +312,7 @@ void gpu3d_raster_frame_dispatch(gpu_t *gpu, uint32_t mode) {
              else if (k == 2) gpu3d_raster_band_flush_fogged(gpu);
              else             gpu3d_raster_band_compose_set_alpha(gpu);
          }
@@ -2230,7 +2353,7 @@ index d16a40b..542e8f9 100644
          return;
      }
  
-@@ -139,6 +308,7 @@ void gpu3d_raster_frame_dispatch(gpu_t *gpu, uint32_t mode) {
+@@ -139,6 +321,7 @@ void gpu3d_raster_frame_dispatch(gpu_t *gpu, uint32_t mode) {
      if ((void *)dest == prev) return;
      ((void *(*)(void *, const void *, unsigned long))sym_libc_memcpy)(
                 dest, prev, 0x30000);
@@ -2238,7 +2361,7 @@ index d16a40b..542e8f9 100644
  }
  
  unsigned char *gpu3d_raster_scanline_lookup_half(const gpu_t *ctx, uint32_t idx) {
-@@ -874,6 +1044,11 @@ void *gpu3d_raster_scanline_lookup_filtered(gpu_t *param_1, int param_2)
+@@ -874,6 +1057,11 @@ void *gpu3d_raster_scanline_lookup_filtered(gpu_t *param_1, int param_2)
      uint32_t p2 = (uint32_t)param_2;
      unsigned char *table = (flagB == 0) ? p1->raster.frame_front : p1->raster.frame_back;
  
@@ -2252,10 +2375,10 @@ index d16a40b..542e8f9 100644
          uint32_t idx = p2 << 8;
 diff --git a/src/gpu/gpu3d/wide3d.c b/src/gpu/gpu3d/wide3d.c
 new file mode 100644
-index 0000000..e4bc651
+index 0000000..2eef4e5
 --- /dev/null
 +++ b/src/gpu/gpu3d/wide3d.c
-@@ -0,0 +1,709 @@
+@@ -0,0 +1,892 @@
 +/* Portrait of Ruin Dual: the 3D layer for the wide picture.
 + *
 + * The DS clips 3D to its 256-pixel screen and the rasterizer keeps x in 16
@@ -2430,6 +2553,40 @@ index 0000000..e4bc651
 +    return v;
 +}
 +
++/* 0.48: desktop only, POR_WIDE_HUDSTILL=1 keeps the HUD at its DS place in the picture, as through 0.47 */
++static int hud_still(void)
++{
++#ifdef POR_HOST
++    static int hs = -1;
++    if (hs < 0) hs = getenv("POR_WIDE_HUDSTILL") != NULL;
++    return hs;
++#else
++    return 0;
++#endif
++}
++
++/* 0.48: a run of the HUD drawn in 3D: tagged 0 (the HUD's tag, see move_for), every vertex screen-fixed (w 4096)
++ * and inside the HUD's corner of the DS screen, 16 px of slack each way but the bottom. In play that is the
++ * partner's portrait and its frame (nine quads at x 154-182, y -3 to 28 in the Forest of Doom); City of Haze's
++ * houses (tag 0 too) are in perspective. 0.49: with the partner called out a small portrait of them sits beside
++ * it, its frame's right quads reaching x 193; 0.48 took the right edge at 192 exactly, so those two stayed at
++ * the DS place (seen on the Duo). */
++static int hud_run(const gpu3d_t *ctx, uint32_t r, uint32_t nreg, uint32_t n)
++{
++    if (ctx->primitive_run[r].polygon_attr & 3u) return 0;
++    uint32_t a = ctx->primitive_run[r].first_vertex;
++    uint32_t b = r + 1 < nreg ? ctx->primitive_run[r + 1].first_vertex : n;
++    if (b > n) b = n;
++    if (a >= b) return 0;
++    for (uint32_t k = a; k < b; k++) {
++        const gpu3d_vertex_t *v = &ctx->vertex[k];
++        if (v->w != 4096) return 0;
++        int32_t sx = 128 + v->x / 32, sy = 96 - v->y * 3 / 128;
++        if (sx < -16 || sx > POR_HUD_COLS + 16 || sy < -16 || sy > POR_HUD_ROWS) return 0;
++    }
++    return 1;
++}
++
 +static void edge_read_frame(int extra)
 +{
 +    memset(&edge_now, 0, sizeof edge_now);
@@ -2440,8 +2597,10 @@ index 0000000..e4bc651
 +    memset(layer_bd, 0, sizeof layer_bd);
 +    memset(layer_short, 0, sizeof layer_short);
 +    memset(layer_capped, 0, sizeof layer_capped);
-+    if (!por_main_ram || extra <= 0 || !por_wide_edges()) return;
++    if (!por_main_ram || extra <= 0) return;
 +    if (por_main_ram[POR_RAM(POR_GAME_STATE) & 0x3fffffu] != 2) return;
++    edge_now.hud = hud_still() ? 0 : -extra;   /* 0.48: in play the HUD at the picture's edge (no room read) */
++    if (!por_wide_edges()) return;
 +    int found = 0, cam = 0, room_w = 0;
 +    int32_t x0 = 0, lx[4], lrate[4], lw[4];
 +    for (uint32_t i = 0; i < 4; i++) {
@@ -2497,6 +2656,8 @@ index 0000000..e4bc651
 +    int r = wcam + 256 + extra - room_w;
 +    edge_now.out_l = l > 0 ? l : 0;
 +    edge_now.out_r = r > 0 ? r : 0;
++    /* 0.48: beside a room narrower than the picture, the HUD keeps to the room's left end */
++    if (edge_now.hud) edge_now.hud = (edge_now.out_l < extra ? edge_now.out_l : extra) - extra;
 +    /* Layers a side can't be filled from (see layer_bd). On the DS screen (moved at a room's end) a
 +     * layer runs from column ex to ex + its width; the left side wants columns -extra..0, the right
 +     * 256..256+extra. Only layers that cover the DS screen itself: one that ends on the game's own
@@ -2666,11 +2827,53 @@ index 0000000..e4bc651
 + * screen whole so the clipper drops it. Drawn after the layer itself at the same depth, so where the
 + * mirror image overlaps the layer the layer stays; what lands outside the side is clipped or never
 + * read (workers.c takes the side's columns only). */
++/* 0.51: how far this batch's quads of layer li stand off the layer's own place, whole pixels; 0 if they don't
++ * all agree or it can't be told. A screen shake (the Treant's thump in Forest of Doom 7:0:5, 7:1:3) moves every
++ * vertex a pixel sideways for a frame or two, which the layer's x in RAM (layer_axis) doesn't hold: mirrored about
++ * the layer's end as RAM gives it, the layer and its mirror image stood a pixel or two apart, a seam in the colour
++ * behind them (the user, Dec 18: "the background splits when it thumps, showing brown seams around the ruins").
++ * DrawTiles puts its 16 px tiles on a grid from the layer's whole-pixel x (anchor), so each tile's left edge is
++ * off that grid by the shake. Screen-fixed quads (w 4096) on whole pixels only; more than 4 px is no shake. */
++static int layer_jolt(const gpu3d_t *ctx, int li, int anchor, uint32_t nreg, uint32_t n)
++{
++    int d = 99;
++    for (uint32_t r = 0; r < nreg; r++) {
++        if (ctx->primitive_run[r].type != 1 || layer_of(ctx->primitive_run[r].polygon_attr) != li) continue;
++        uint32_t a = ctx->primitive_run[r].first_vertex;
++        uint32_t b = r + 1 < nreg ? ctx->primitive_run[r + 1].first_vertex : n;
++        if (b > n) b = n;
++        for (; a + 3 < b; a += 4) {
++            int32_t m = 0x7fffffff;
++            for (uint32_t k = a; k < a + 4; k++) {
++                if (ctx->vertex[k].w != 4096) return 0;
++                if (ctx->vertex[k].x < m) m = ctx->vertex[k].x;
++            }
++            if (m & 31) return 0;                    /* not on a whole pixel (32 clip units a pixel at w 4096) */
++            int e = ((m / 32 + 128 - anchor) % 16 + 16) % 16;
++            if (e >= 8) e -= 16;
++            if (d == 99) d = e;
++            else if (d != e) return 0;
++        }
++    }
++    return d == 99 || d < -4 || d > 4 ? 0 : d;
++}
++
 +static void mirror_pass(const gpu3d_t *ctx, gpu3d_t *s, int side, int extra, int shift, uint32_t nreg, uint32_t n)
 +{
 +    uint8_t on[4];
 +    int ax[4];
 +    for (int i = 0; i < 4; i++) { on[i] = layer_short[side][i]; ax[i] = layer_axis[side][i]; }
++    /* 0.51: mirrored where the layer's tiles are this frame, a shake and all (layer_jolt) */
++    for (int i = 0; i < 4 && i < rate_n; i++) {
++        if (!on[i]) continue;
++        int j = layer_jolt(ctx, i, layer_axis[0][i] - (shift ? layer_move[i] : 0), nreg, n);
++#ifdef POR_HOST
++        { static int say = -1; if (say < 0) say = getenv("POR_WIDE_JOLT") != NULL;
++          if (say && j) fprintf(stderr, "jolt frame %ld side %d layer %d axis %d by %d\n", dbg_swaps, side, i, ax[i], j); }
++        { static int off = -1; if (off < 0) off = getenv("POR_WIDE_NOJOLT") != NULL; if (off) j = 0; }
++#endif
++        ax[i] += j;
++    }
 +    /* 0.20: a right end taken from what the game can show (layer_capped) moves out to where the
 +     * layer's own quads in this batch end, if further: mirror only past the tiles it has */
 +    for (uint32_t r = 0; side == 1 && r < nreg; r++) {
@@ -2731,6 +2934,84 @@ index 0000000..e4bc651
 +}
 +
 +/* At the start of every real batch commit. */
++/* 0.51: the darkness of Forest of Doom's dark rooms (special object 0x19 in 7:0:7, 7:0:10, 7:2:7, 7:2:10, 7:2:18)
++ * is a grid of 8 x 7 see-through quads, 64 px each, polygon ID 11, tagged 1, every one the same 64-texel block of
++ * one texture, centred on the light round the player: 256 px either side of it, enough for the DS screen wherever
++ * the player stands. At a room's end the wide picture reaches 2 * extra past the screen on the far side, and with
++ * the player near the end the grid stopped short there: the room showed lit (7:0:7's right end: the picture's left
++ * 58 columns; the user, Dec 18: "a darkness effect that runs out in wide rooms at near the end"). So at a room's
++ * end each side and the middle draw the grid's quads once more, 512 px (the grid's width) toward the far side,
++ * where they carry the grid on. The light's own quads (alpha 20 and 12, the same size) land 448 px or more past
++ * the player, out of sight. */
++static int dark_quad(const gpu3d_t *c, uint32_t at, uint32_t a)
++{
++    uint32_t alpha = (at >> 16) & 31u;
++    if ((at & 3u) != 1u || ((at >> 24) & 63u) != 11u || alpha == 0u || alpha == 31u) return 0;
++    int32_t x0 = 0x7fffffff, x1 = -0x7fffffff, y0 = 0x7fffffff, y1 = -0x7fffffff;
++    int s0 = 0x7fff, s1 = -0x7fff, t0 = 0x7fff, t1 = -0x7fff;
++    for (uint32_t k = a; k < a + 4; k++) {
++        if (c->vertex[k].w != 4096) return 0;
++        int32_t x = c->vertex[k].x, y = c->vertex[k].y;
++        int st = (int16_t)(c->vertex_texcoord[k] & 0xffffu), tt = (int16_t)(c->vertex_texcoord[k] >> 16);
++        if (x < x0) x0 = x; if (x > x1) x1 = x;
++        if (y < y0) y0 = y; if (y > y1) y1 = y;
++        if (st < s0) s0 = st; if (st > s1) s1 = st;
++        if (tt < t0) t0 = tt; if (tt > t1) t1 = tt;
++    }
++    /* 64 px across (32 clip units a pixel), 60-68 rows down (4096 / 96 a row), 64 texels each way (12.4) */
++    return x1 - x0 == 64 * 32 && y1 - y0 >= 2560 && y1 - y0 <= 2902 && s1 - s0 == 1024 && t1 - t0 == 1024;
++}
++
++static int dark_any(const gpu3d_t *c, uint32_t nreg, uint32_t n)
++{
++    for (uint32_t r = 0; r < nreg; r++) {
++        if (c->primitive_run[r].type != 1) continue;
++        uint32_t a = c->primitive_run[r].first_vertex;
++        uint32_t b = r + 1 < nreg ? c->primitive_run[r + 1].first_vertex : n;
++        if (b > n) b = n;
++        for (; a + 3 < b; a += 4)
++            if (dark_quad(c, c->primitive_run[r].polygon_attr, a)) return 1;
++    }
++    return 0;
++}
++
++/* The grid's quads again, moved by px (the side's move for the room's things) and 512 px toward dir; everything
++ * else moved off the screen whole so the clipper drops it. Drawn after the batch, beside the grid, never over it. */
++static void dark_pass(const gpu3d_t *ctx, gpu3d_t *s, int64_t px, int dir, uint32_t nreg, uint32_t n)
++{
++    side_copy(s, ctx, nreg);
++    px += dir * 512;
++    for (uint32_t r = 0; r < nreg; r++) {
++        uint32_t a = s->primitive_run[r].first_vertex;
++        uint32_t b = r + 1 < nreg ? s->primitive_run[r + 1].first_vertex : n;
++        if (b > n) b = n;
++        uint32_t at = s->primitive_run[r].polygon_attr;
++        int quads = s->primitive_run[r].type == 1;
++        for (uint32_t k = a; k < b; k += (quads && k + 3 < b) ? 4 : 1) {
++            int keep = quads && k + 3 < b && dark_quad(ctx, at, k);
++            uint32_t m = (quads && k + 3 < b) ? 4 : 1;
++            for (uint32_t j = k; j < k + m; j++) {
++                gpu3d_vertex_t *v = &s->vertex[j];
++                int64_t w = v->w;
++                uint8_t code = (uint8_t)(s->clip_code[j] & ~3u);
++                if (keep) {
++                    int64_t x = (int64_t)v->x + (w * px) / 128;
++                    v->x = (int32_t)x;
++                    if (x > w) code |= 1u;
++                    if (x < -w) code |= 2u;
++                } else {
++                    v->x = (int32_t)(w > 0 ? 4 * w : -4 * w);
++                    code |= w > 0 ? 1u : 2u;
++                }
++                s->clip_code[j] = code;
++            }
++        }
++    }
++    in_shadow = 1;
++    gpu3d_poly_commit_pending_batch(s);
++    in_shadow = 0;
++}
++
 +void por_wide3d_commit(gpu3d_t *ctx)
 +{
 +    if (in_shadow) return;
@@ -2778,6 +3059,14 @@ index 0000000..e4bc651
 +                  (long long)y0, (long long)y1, (long long)z0, (long long)z1, (long long)w0, (long long)w1, tp,
 +                  a < GPU3D_LIST_VERTICES ? ctx->vertex_color[a] : 0, b > a && b - 1 < GPU3D_LIST_VERTICES ? ctx->vertex_color[b - 1] : 0,
 +                  backdrop_run(ctx, r, nreg, n) ? " BACKDROP" : "");
++              static int tex = -1;
++              if (tex < 0) tex = getenv("POR_WIDE_POLYTEX") != NULL;
++              if (tex && b - a == 4 && b <= n) { /* debug: a quad's texcoords (s, t as 12.4), colours */
++                  fprintf(stderr, "poly  st");
++                  for (uint32_t k = a; k < b; k++)
++                      fprintf(stderr, " (%d,%d)", (int16_t)(ctx->vertex_texcoord[k] & 0xffffu), (int16_t)(ctx->vertex_texcoord[k] >> 16));
++                  fprintf(stderr, " col %04x %04x %04x %04x\n", ctx->vertex_color[a], ctx->vertex_color[a + 1], ctx->vertex_color[a + 2], ctx->vertex_color[a + 3]);
++              }
 +          }
 +      } }
 +#endif
@@ -2831,8 +3120,22 @@ index 0000000..e4bc651
 +    { static int nb = -1; if (nb < 0) nb = getenv("POR_WIDE_NOBACKDROP") != NULL; if (nb) any_bd = 0; }
 +#endif
 +    int64_t cam_dx = any_pv ? -persp_k * (int64_t)shift / 4096 : 0;
++    /* 0.48: the HUD drawn in 3D moves as its sprites do (gpu2d/line.c): in each side and the middle by `hud`. With
++     * the HUD moved the middle shadow is fed every batch, also with no room-end shift: the HUD's rows of the middle
++     * are drawn from it when the frame has HUD quads (gpu3d/raster/workers.c). */
++    static uint8_t hd[GPU3D_PRIMITIVE_RUNS];
++    int hud = edge_now.hud, any_hud = 0;
++    for (uint32_t r = 0; hud && r < nreg; r++) {
++        hd[r] = (uint8_t)hud_run(ctx, r, nreg, n);
++        any_hud |= hd[r];
++    }
++    if (any_hud) edge_now.hud3d = 1;
++    int any_dark = shift != 0 && dark_any(ctx, nreg, n);
++#ifdef POR_HOST
++    { static int nd = -1; if (nd < 0) nd = getenv("POR_WIDE_NODARK") != NULL; if (nd) any_dark = 0; }
++#endif
 +    for (int side = 0; side < SIDES; side++) {
-+        if (side == 2 && shift == 0) continue;
++        if (side == 2 && shift == 0 && !hud) continue;
 +        if (!por_wide3d_shadow[side]) {
 +            por_wide3d_shadow[side] = (gpu3d_t *)calloc(1, sizeof(gpu3d_t));
 +            if (!por_wide3d_shadow[side]) return;
@@ -2844,14 +3147,15 @@ index 0000000..e4bc651
 +         * a view moved right by `shift` moves each layer left by its part */
 +        int64_t base = side == 0 ? extra : side == 1 ? -extra : 0;
 +        int edge = side == 0 ? BD_LEFT : side == 1 ? BD_RIGHT : 0;
-+        int per_run = shift || any_bd;
++        int per_run = shift || any_bd || any_hud;
 +        uint32_t r = 0;
 +        int mirror = 0;
 +        int64_t px = base, cx = 0;
 +#define RUN_MOVE(R) do { \
 +            int br_ = any_bd ? bd[R] : 0; \
 +            mirror = (br_ & edge) != 0; cx = 0; \
-+            if (br_) px = base; \
++            if (any_hud && hd[R]) { mirror = 0; px = base + hud; } \
++            else if (br_) px = base; \
 +            else if (any_pv && pv[R]) { px = base; cx = cam_dx; } \
 +            else px = base + (shift ? move_for(s->primitive_run[R].polygon_attr) : 0); \
 +        } while (0)
@@ -2888,6 +3192,8 @@ index 0000000..e4bc651
 +        gpu3d_poly_commit_pending_batch(s);
 +        in_shadow = 0;
 +        if (side < 2) mirror_pass(ctx, s, side, extra, shift, nreg, n);
++        /* 0.51: at a room's end the darkness grid carried on toward the far side (dark_pass) */
++        if (any_dark) dark_pass(ctx, s, base + world_move, shift < 0 ? -1 : 1, nreg, n);
 +    }
 +}
 +

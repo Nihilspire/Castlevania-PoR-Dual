@@ -71,6 +71,8 @@
   // ---- text (the single-byte encoding of USA's and Europe's English)
   var SPECIAL = '・¡¢£¨©®°±´¸¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýŒœˆ˜‐‗‘’‚“”„•…′″›※€™«»⁰';
   var BUTTONS = ['L', 'R', 'A', 'B', 'X', 'Y', '←', '→', '↑', '↓'];
+  POR.SPECIAL = SPECIAL;   // for tests/textenc (0.46)
+  POR.BUTTONS = BUTTONS;
   var textPtr = null;
   function text(id) {
     if (!textPtr || id < 0 || id > 0x748) return '';
@@ -295,17 +297,23 @@
     }
     return out;
   };
-  /** The game's 8 px font (/font/LD_font_u8.DAT): 10-byte records, a big-endian id (character
-   *  code - 0x20) and 8 rows of 1 bit per pixel, leftmost bit first; the first 192 are ASCII and
-   *  Latin-1 from 0x20. Spacing: the glyph's lit columns (left .. right) plus one; a space 4. */
+  /** The game's 8 px font (/font/LD_font_u8.DAT): 10-byte records, a big-endian id and 8 rows of 1 bit per pixel,
+   *  leftmost bit first. The first 192 (id = place) are in the text's own byte order: ids 0x00-0x5E ASCII from 0x20,
+   *  0x5F-0xBE the characters of SPECIAL in its order (the accented capitals squashed to fit their marks), 0xBF none
+   *  of the text's; keyed here by the character each draws. 0.46: through 0.45 by id + 0x20 as if Latin-1, so past
+   *  ASCII a character drew with another's glyph (an E with an acute as an oe) or none (every lowercase accented
+   *  letter); no text the panel shows uses one (tests/textenc), so nothing showed. Found by Order of Ecclesia Dual
+   *  0.17, whose font is the same. Spacing: the glyph's lit columns (left .. right) plus one; a space 4. */
   POR.font8 = function () {
     var f = POR.file('/font/LD_font_u8.DAT');
     if (!f) return null;
     var glyphs = {};
     for (var k = 0; k < 192 && k * 10 + 10 <= f.length; k++) {
       var id = (f[k * 10] << 8) | f[k * 10 + 1], rows = f.subarray(k * 10 + 2, k * 10 + 10), left = 8, right = -1;
+      var code = id < 0x5F ? id + 0x20 : id <= 0xBE ? SPECIAL.charCodeAt(id - 0x5F) : 0;
+      if (!code) continue;
       for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) if ((rows[r] >> (7 - c)) & 1) { left = Math.min(left, c); right = Math.max(right, c); }
-      glyphs[id + 0x20] = right < 0 ? { rows: rows, left: 0, w: 4 } : { rows: rows, left: left, w: right - left + 2 };
+      glyphs[code] = right < 0 ? { rows: rows, left: 0, w: 4 } : { rows: rows, left: left, w: right - left + 2 };
     }
     return glyphs;
   };

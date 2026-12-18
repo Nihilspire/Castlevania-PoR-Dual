@@ -391,6 +391,30 @@ The carcasses themselves were checked by walks (the butcher's room end to end, 1
 identical (`..\Renders\decor-wide`). Room 1:0:20 was checked with the scan's own script for the room: every game
 screen identical to 0.42's, and the RAM differing only in drawing state.
 
+## 0.51 (Dec 18): the mirror axis in a shake, and the darkness at a room's end
+
+`wide3d.c` `layer_jolt` (a mirrored layer's axis follows its own tiles when a shake moves them) and `dark_pass`
+(Forest of Doom's darkness grid drawn again past its far edge at a room's end), `docs/widescreen.md` "0.51". The scan
+run again at all four widths against the last ones (tags `j43` / `i43`, `j16` / `i16` from 0.49's driver; `j32` /
+`h32`, `j26` / `h26` from 0.48's, which 0.49 didn't change at those widths):
+
+- **Every width**: every game screen identical; **5 of 3,709 wide pictures changed** (`scancmp.py`); no crash.
+- **Four are the two wide dark rooms' ends** (7:0:7 and 7:2:10, k0 and k6), now dark to the picture's edge on the far
+  side and in the middle's moved part (16:9: 5,019-6,637 px each). `endcmp.py` calls 7:2:10's right end at 16:9
+  "further" (10 -> 11): the darkness differs from the game's own screen beside it more than the lit room did by a hair.
+- **One is 2:1:16's first shot** (2-8 px in column 0 of the left side, rows 167-177): the scan shoots it on the first
+  frame after the warp settles, when the 0.75 layer's tiles stand a pixel off its data (`POR_WIDE_JOLT=1` logs the one
+  correction, frame 61, layer 1, +1). The mirror now meets the tiles, and that column continues the wall where 0.49's
+  showed a pixel of the floor's green (`..\Renders\shake-0.51\s2116_crop.png`). `endcmp.py` at 5:3: 22,461 -> 22,462.
+- **Every frame of the walk at 16:9** (`stripscan.py`, tags `s50old` with `-E POR_WIDE_NOJOLT=1 -E POR_WIDE_NODARK=1`,
+  `s51new` with `-E POR_WIDE_JOLT=1`; `stripcmp.py`): **160 of 228,154 frames differ**, no shift differs. 144 are the
+  dark rooms' ends (72 each), 1 is the frame after leaving 7:2:10 (its grid still drawn, as the next room's frame 0),
+  7 are the Treant rooms' thumps (7:0:5 5, 7:1:3 2), and 8 are in four other rooms (7:1:14 4 frames in a row, 3:1:21 2,
+  9:0:19 1, 9:0:43 1) where a 1 px correction changed only the picture's outermost column (column 0; replayed with
+  pictures, `..\Renders\shake-0.51\walk_col0.png`: a pixel-wide strip there in both versions, its content a pixel
+  over). The jolt log has 543 lines in 12 rooms; in the other six (7:0:1 by 2, 0:1:21, 9:0:8, 9:0:15, 2:2:3, 7:1:17)
+  no pixel changed. So the correction never fires in ordinary walking or panning.
+
 ## Other checks
 
 - **Middle and stop**: no shot in either run. The middle is the game's own screen at shift 0, and the

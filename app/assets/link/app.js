@@ -2,11 +2,13 @@
  * MASTERY: each owned sub-weapon's SP against what mastering it takes, and the best SP to farm here.
  * QUESTS: Wind's 37 quests, their status from the game, what each needs and where to get it.
  * DROPS: a card per enemy placed where you are (everything the game's enemy page shows, its bestiary
- * picture), with both drops at the real chance at your LCK; the cards turn over on a new area.
+ * picture), with both drops at the real chance at your LCK; the cards turn over on a new area. A card tapped opens
+ * its page (0.50), where a drop's TRACK button counts your kills for it (PLANNER, 0.47; on the page itself since
+ * 0.52, with RESET and STOP), shown over the game while it's tracked.
  * One canvas, drawn at a whole number of screen pixels per page pixel, in the game's 8 px font. */
 (function () {
   'use strict';
-  var VERSION = '0.45';
+  var VERSION = '0.52';
   var N = window.Native, POR = window.POR, ART = window.ART;
   var cv = document.getElementById('c'), cx = cv.getContext('2d');
   var W = 360, H = 270, S = 1;
@@ -86,8 +88,8 @@
     0x8B: 'It plods after you and leaps over you, and touching it hurts. When it gallops off one end of the room it charges back in from that same end: be ready there.',
     0x8C: 'Hitting the cauldron raises the slime as a tall column with a face that throws red globs across the room, then sinks back. Small slimes crawl the floor too.',
     0x8D: 'Her red hearts charm Jonathan for a long time: he follows her and attacks Charlotte, and you play Charlotte. Keep him clear of them. Her leap leaves a green mist that hurts, and she thrusts her staff from a short way off.',
-    0x8E: 'While the shell of bodies holds, hits do nothing, and bodies drop off it to walk the floor in crowds: keep clear. Once it bursts, the core hangs high in the middle: reach up at it, and watch for its chains of fireballs.',
-    0x8F: 'Aim at the frog on its back: hits on the body are guarded. It swims from corner to corner. When the water drains and its back swells, a jet runs along the floor and climbs the far wall: keep out of the far corner.',
+    0x8E: 'Attacking the mass makes parts fall off it, but you need to get to the center before you can start damaging it. The bodies that drop off walk the floor in crowds: keep clear. Once it bursts, the core hangs high in the middle: reach up at it, and watch for its chains of fireballs.',
+    0x8F: 'Aim at the frog on its back: hits on the body are guarded. It swims from corner to corner. When the water drains and its back swells, its water jet attack runs along the floor and climbs the far wall: keep out of the far corner.',
     0x90: 'He swoops in with his scythe low along the floor, or rises over you and drives it straight down, while small sickles fly round the room. Later he hangs in a turning square of chains as his scythe flies at you alone: jump to hit him then.',
     0x91: 'She dashes about and hangs in the air, but lands to sweep blades along the floor: hit her then. From the air she sends a wave across at head height, and late on she leaves moons hanging that fly at you a moment later.',
     0x93: 'His red balls bounce across the room and leave lines of blood that stay: keep out of them. Small canvases mean his paintings are about to send creatures out, and the blue heads turn you to stone. His flying frame hurts to touch.',
@@ -106,9 +108,21 @@
   var TABS = [['mastery', 'MASTERY'], ['quests', 'QUESTS'], ['drops', 'DROPS'], ['talk', 'TALK']];
   var state = {
     tab: localStorage.getItem('pd.tab') || 'mastery',
-    scroll: { mastery: 0, quests: 0, drops: 0, detail: 0, shop: 0, talk: 0, boss: 0 }, shopView: false,
-    quest: 0, dropSel: -1, lastKill: -1, ram: null, loaded: false, art: false, error: ''
+    scroll: { mastery: 0, quests: 0, drops: 0, detail: 0, shop: 0, talk: 0, boss: 0, enemy: 0 }, shopView: false,
+    quest: 0, dropSel: -1, lastKill: -1, ram: null, loaded: false, art: false, error: '',
+    enemyView: -1   // 0.50: the enemy whose page DROPS shows (a card tapped), -1 the cards
   };
+  function numPref(k, d) { var v = parseInt(localStorage.getItem(k), 10); return isNaN(v) ? d : v; }
+  // PLANNER's target (0.47) and its count: the app counts on the game's frames (TargetWatch.java, Native.plan) and
+  // keeps them; these are the page's copy, and the count itself on a page without the app's (the Link). Since 0.52
+  // the app shows the target over the game whenever there is one (no PIN): the page's 'pd.pin' is no longer kept.
+  var plan = { g: numPref('pd.target', -1), kills: numPref('pd.tkills', 0), held: numPref('pd.theld', 0),
+               got: numPref('pd.tgot', -1) };
+  function planSave() {
+    localStorage.setItem('pd.target', plan.g); localStorage.setItem('pd.tkills', plan.kills);
+    localStorage.setItem('pd.theld', plan.held); localStorage.setItem('pd.tgot', plan.got);
+  }
+  function planNative() { return !!(N && N.plan && N.planSet); }
   if (!TABS.some(function (t) { return t[0] === state.tab; })) state.tab = 'drops';
   var hits = [];
 
@@ -126,10 +140,10 @@
   // BOSS's reads come from the app (Native.boss), not from here: keep this function's hex() reads in step with
   // linkapp/ra.js BLOCKS
   function poll() {
-    if (!N.playing || !N.playing()) { state.ram = null; killPrev = null; return; }
+    if (!N.playing || !N.playing()) { state.ram = null; killPrev = planPrev = null; return; }
     var r = {};
     var g = hex(0x020F6284, 1);
-    if (!g) { state.ram = null; killPrev = null; return; }
+    if (!g) { state.ram = null; killPrev = planPrev = null; return; }
     r.mode = g[0];
     var pos = hex(0x02111768, 0x20);
     r.room = u32(pos, 0);
@@ -163,6 +177,7 @@
     state.ram = r;
     shopWatch(r);
     endWatch(r);
+    planPoll(r);
     killWatch(r);
     bossWatch();
   }
@@ -210,13 +225,27 @@
     var r = state.ram;
     return boss.on && !(r && state.shopView && r.mode === SHOP);
   }
+  // Stella is fought twice: alone in the Tower of Death (room 0:8:15), later with Loretta in the Master's Keep
+  // (0:11:1). 0.50, the user: "There's a story falg of talking to Wind and finding out his real name that happens
+  // after wards, or the flag of using the cog on the machine to open the door. Set it so her solo fight tip is shown
+  // if one of those flags isnt set yet". Both are story flags at 0x02111BB0 (RAM-MAP.md): bit 30, set by Wind's scene
+  // as he tells his real name (overlay 79, text 0x6CD; the game's TALK goes by it too, for the locket talk 0x725), and
+  // bit 10, event 10, set as the cog goes into its machine (object 0x9E in 0:8:1, text 0x743, the Cog taken). Without
+  // the game's flags (no RAM read), or in the Boss Rush (area 10, its own mode), her full HP decides as in 0.38-0.49:
+  // 1875 alone in the Tower of Death, 2500 with her sister.
+  var WIND_NAMED = 0x40000000, COG_IN = 0x400, BOSS_RUSH = 10;
+  function stellaSolo(r, has, max) {
+    if (r && r.items && r.area !== BOSS_RUSH) return !(r.story[0] & WIND_NAMED) || !(r.story[0] & COG_IN);
+    return !has[0x92] && !(max[0x91] > 1875);
+  }
   /** The way to win this fight: the tip's text, and a line of how things stand (or ''), with its colour. */
   function bossTip(list, r) {
     var has = {}, max = {};
     list.forEach(function (b) { has[b.id] = (has[b.id] || 0) + 1; max[b.id] = Math.max(max[b.id] || 0, b.max); });
     var out = { tip: '', note: '', col: C.white };
     if (has[0x87] || has[0x88] || has[0x89]) out.tip = BOSS_TIPS.trio;
-    else if (has[0x92] || (has[0x91] && max[0x91] > 1875)) {   // Stella alone, before the Master's Keep, has 1875
+    else if ((has[0x91] || has[0x92]) && stellaSolo(r, has, max)) out.tip = BOSS_TIPS[0x91];   // her first fight
+    else if (has[0x91] || has[0x92]) {
       out.tip = BOSS_TIPS.sisters;
       var s = POR.findItem('Sanctuary'), sk = s >= SKILL0 ? s - SKILL0 : SANCTUARY;
       out.note = owned(r, sk) ? 'You have Sanctuary.' : 'You don\'t have Sanctuary yet.';
@@ -801,7 +830,9 @@
   }
 
   function drawQuests(b) {
-    var r = state.ram, listW = Math.round(b.w * 0.38), y0 = b.y, rowH = 11, view = b.h;
+    // 0.50: rows 15 page px tall (11 through 0.49: 14-19 dp on the Duo and the Konkr, 11 on the Pocket S; the user:
+    // "Quest LOG we can increase the sizing a little bit to help"), the text centred in them
+    var r = state.ram, listW = Math.round(b.w * 0.38), y0 = b.y, rowH = 15, ty = 4, view = b.h;
     var maxScroll = Math.max(0, 37 * rowH - view);
     state.scroll.quests = Math.max(0, Math.min(maxScroll, state.scroll.quests));
     var done = 0;
@@ -811,12 +842,12 @@
       var y = y0 + i * rowH - state.scroll.quests;
       if (y < y0 - rowH || y > y0 + view) return;
       var bits = r ? r.quests[i] : 0, st = questStatus(bits);
-      if (i === state.quest) rowSel(b.x - 2, y - 1, listW + 4, rowH);
+      if (i === state.quest) rowSel(b.x - 2, y, listW + 4, rowH);
       // a red ! for an unfinished quest whose one-of-a-kind item you hold (0.14), else its status dot
       var hiq = QUEST_HINTS[i] || {}, atRisk = !(bits & 8) && (hiq.keep || []).some(function (nm) { return have(r, POR.findItem(nm)) > 0; });
-      if (atRisk) txt('!', b.x, y + 1, C.red);
-      else { cx.fillStyle = css(st.c); cx.fillRect(b.x, y + 3, 3, 3); }
-      txt(qq.name, b.x + 6, y + 1, (bits & 8) ? C.dim : (bits ? C.white : C.faint));
+      if (atRisk) txt('!', b.x, y + ty, C.red);
+      else { cx.fillStyle = css(st.c); cx.fillRect(b.x, y + ty + 2, 3, 3); }
+      txt(qq.name, b.x + 6, y + ty, (bits & 8) ? C.dim : (bits ? C.white : C.faint));
       clipHit({ x: b.x - 2, y: y, w: listW + 4, h: rowH, act: (function (k) { return function () { state.quest = k; state.scroll.detail = 0; }; })(i) }, y0, view);
     });
     cx.restore();
@@ -934,6 +965,8 @@
       // HELD DROPS IN GREEN (0.34): a drop you hold or wear, its name in green
       txt(clip(POR.itemName(d[0]), hw - 20 - tw(pct)), hx + 14, dy + 1, mark && holds(state.ram, d[0]) ? C.green : C.white);
       if (pct) txt(pct, hx + hw - 3, dy + 1, C.white, 'right');
+      // PLANNER's target (0.47): a gold edge round its bar
+      if (plan.g >= 0 && d[0] === plan.g) { cx.strokeStyle = css(C.gold); cx.lineWidth = 1; cx.strokeRect(hx + 0.5, dy + 0.5, hw - 1, 9); }
     });
     // weaknesses and resistances (the element boxes on the game's card)
     [['WEAK', e.weak, C.gold], ['RESISTS', e.resist, C.blue]].forEach(function (p, i) {
@@ -954,6 +987,7 @@
   function drawDrops(b) {
     var r = state.ram, L = lck();
     if (!POR.placed) { txt('READING WHERE EVERY ENEMY LIVES...', b.x + b.w / 2, b.y + 40, C.silver, 'center'); return; }
+    if (state.enemyView >= 0 && POR.enemies[state.enemyView]) { drawEnemy(b); return; }   // a card's page (0.50)
     var list = areaEnemies(), place = r ? POR.areaName(r.area, r.sector) : '';
     var key = place + ':' + list.map(function (e) { return e.id; }).join(',');
     if (dropsKey !== null && key !== dropsKey && state.tab === 'drops') {
@@ -1005,17 +1039,320 @@
       drawCard(who, x, y, cw, L, kills, !showOld && state.dropSel === who.id, mark);
       if (s < 1) { cx.fillStyle = 'rgba(0,0,0,' + (0.6 * (1 - s)).toFixed(2) + ')'; cx.fillRect(x, y, cw, CARD_H); }
       cx.restore();
-      if (!showOld && s >= 1) clipHit({ x: x, y: y, w: cw, h: CARD_H, card: who.id, act: (function (id) { return function () { state.dropSel = state.dropSel === id ? -1 : id; }; })(who.id) }, y0, view);
+      if (!showOld && s >= 1) {
+        // 0.50: the whole card opens its page (drawEnemy), where the drops are tapped. 0.47-0.49 shared the card's
+        // right side out between its two drops (27-42 dp tall on the Duo, 21-24 on the Pocket S: docs/touch-targets.md)
+        // and left the card only its picture, name row and RESISTS
+        clipHit({ x: x, y: y, w: cw, h: CARD_H, card: who.id, act: (function (id) { return function () { enemyOpen(id); }; })(who.id) }, y0, view);
+      }
     }
     cx.restore();
     if (flip && now - flip.t0 > TURN * 2 + STEP * n) flip = null;
     scrollHit('drops', b.x - 2, y0, b.w + 4, view, maxScroll);
     var sel = state.dropSel >= 0 ? POR.enemies[state.dropSel] : null;
     help = sel && list.indexOf(sel) >= 0 ? (state.dropSel === state.lastKill ? 'LAST KILL: ' : '') + sel.name + ': ' + sel.desc
-         : 'Tap a card for its description. Drop chances use the game\'s own formula at your LCK.';
+         : 'Tap a card for its page and its drops. Drop chances use the game\'s own formula at your LCK.';
   }
   var dropsList = [];
 
+  // ---- DROPS' enemy page (0.50; the user: "For the DROPS, we can make it nested so tapping on the card opens it full
+  // panel, then you can tap the drop there to start tracking"). A card tapped opens its enemy over the whole page: the
+  // picture, number, name, kills, HP, EXP, SP, WEAK and RESISTS; each drop a bar 48 dp tall or more with its chance at
+  // your LCK, the kills that takes on average and how many you hold; where it lives; the game's description. One list
+  // that scrolls, BACK pinned under it to the cards (as the DROPS tab is).
+  // 0.52 (the user: "Let's make the TRACK auto pin to game screen. Remove the lowest menu and add the buttons needed
+  // for tracking and reset to the large card of the monster inside"): no PLANNER view under the page. A drop not
+  // tracked has a TRACK button at its bar's right, the whole bar its tap area: tapped, it's the target from 0 kills
+  // (another target's count ends) and the app shows it over the game. The tracked drop's bar has a gold edge and its
+  // count in a line of its own (side by side: in the TRACK button's place), and RESET and STOP go beside BACK.
+  // The drops come straight after the picture; where the picture and two drops don't fit in view together
+  // (DOMINUS, ORIGINAL's top display: short pages) they come first, under the name, and where two bars stacked still
+  // don't (DOMINUS at a larger TAB SIZE, on the Konkr at any) they stand side by side, the names wrapped: both whole
+  // and 48 dp tall with no scroll. The card stays picked (its gold edge) for the cards.
+  function enemyOpen(id) {
+    if (!POR.enemies[id]) return;
+    state.dropSel = id; state.enemyView = id; state.scroll.enemy = 0;
+  }
+  function drawEnemy(b) {
+    var r = state.ram, e = POR.enemies[state.enemyView], L = lck(), mark = markHeld();
+    var cc = cardColours() || { header: [96, 60, 40], bar: [64, 100, 120], box: [10, 8, 18] };
+    var kills = r ? u16(r.kills, e.id * 2) : 0, x = b.x, w = b.w;
+    var ph = TH, py = b.y + b.h - ph, y0 = b.y, view = Math.max(0, py - 4 - y0);
+    var dh = Math.max(30, Math.ceil(48 * (window.devicePixelRatio || 1) / S)), gap = 4;   // a drop's bar, 48 dp or more
+    function labelled(label, names) {   // WEAK / RESISTS: the label, the names wrapped beside it
+      var lw = tw(label) + 5, ls = wrap(names.length ? names.join(', ') : '-', w - lw);
+      return { label: label, lw: lw, lines: ls, none: !names.length };
+    }
+    var weak = labelled('WEAK', POR.elementNames(e.weak)), res = labelled('RESISTS', POR.elementNames(e.resist));
+    var nd = [e.drop1, e.drop2].filter(function (g) { return g >= 0 && POR.itemName(g); }).length;
+    var where = POR.placed ? POR.placesOf(e) : [], here = r ? POR.areaName(r.area, r.sector) : '';
+    var isHere = !!here && where.indexOf(here) >= 0;   // as the planner's: HERE in gold
+    var whereLines = wrap(where.length ? (isHere ? 'HERE: ' : '') + where.join(', ') : '-', w);
+    var desc = e.desc ? wrap(String(e.desc).replace(/\n/g, ' '), w) : [];
+    // the page's parts, each [height, draw(y)], laid out first so the list knows its height
+    var NAME = [12, function (y) {
+      var no = 'NO.' + (e.id + 1);
+      txt(clip(e.name, w - tw(no) - 8), x, y, C.gold);
+      txt(no, x + w, y, C.silver, 'right');
+    }];
+    var PIC = [70, function (t) {   // the picture in its box, the kills and stats beside it
+      cx.fillStyle = css(cc.box); cx.fillRect(x + 1, t + 1, 64, 64);
+      cx.strokeStyle = css(cc.header); cx.lineWidth = 1; cx.strokeRect(x + 0.5, t + 0.5, 65, 65);
+      enemySprite(e, x + 1, t + 1, 64, 64, !kills);
+      var sx = x + 72;
+      [['KILLED', kills], ['HP', e.hp], ['EXP', e.exp], ['SP', e.sp]].forEach(function (p, i) {
+        var yy = t + 4 + i * 14, lw = txt(p[0] + ' ', sx, yy, C.silver);
+        txt(clip(String(p[1]), x + w - sx - lw), sx + lw, yy, i === 0 && !kills ? C.silver : C.white);
+      });
+    }];
+    // where even the name and two bars stacked don't fit in view (DOMINUS at a larger TAB SIZE, and on the Konkr at
+    // any), the two bars go side by side, so both are whole without a scroll
+    var pair = NAME[0] + 12 + 2 * dh + gap > view;
+    // the tracked drop's bar, stacked, has three lines: 36 page px at least (0.52). Only the list's height follows it,
+    // never the order or the pairing above (those hang on dh alone)
+    function barH(dg) { return !pair && plan.g >= 0 && dg === plan.g ? Math.max(dh, 36) : dh; }
+    function bar(dg, di, bx, by, bw, bh) {   // a drop in the game's drop-bar colour, numbered as the game numbers them
+      var ch = di ? e.chance2 : e.chance1, p = ch ? Math.min(100, POR.dropPct(ch, L)) : 0;
+      var isT = plan.g >= 0 && dg === plan.g, n = heldCount(r, dg), tx = bx + 16, full = bw >= w, name = POR.itemName(dg);
+      cx.fillStyle = css(cc.bar); cx.fillRect(bx, by, bw, bh);
+      cx.fillStyle = 'rgb(16,14,24)'; cx.fillRect(bx + 1, by + 1, 11, bh - 2);
+      txt(String(di + 1), bx + 4, by + Math.floor((bh - 8) / 2), C.white);
+      // TRACK (0.52) on a drop not tracked: a button the bar's height at its right where every drop's name and chance
+      // on the page fit beside it (tallTrack: the drawer and wider, most enemies), else a boxed word at the right of a
+      // line; the whole bar is its tap area either way
+      var bW = tw('TRACK') + 10, tall = full && !isT && tallTrack;
+      var tw0 = bw - 20 - (tall ? bW + 4 : 0), rx = bx + bw - 4 - (tall ? bW + 4 : 0);
+      var pct = ch ? pctText(p) : '', held = n ? 'HELD ' + n : '';
+      var ncol = mark && holds(r, dg) ? C.green : C.white;
+      var avg = !ch ? '' : p >= 100 ? 'EVERY KILL' : p <= 0 ? 'NO CHANCE' : 'AVG ' + kAvg(p) + (kAvg(p) === 1 ? ' KILL' : ' KILLS');
+      var avgS = p > 0 && p < 100 ? 'AVG ' + kAvg(p) : avg;
+      // the tracked drop's count, longest first: TRACKING: KILLED n, or GOT ONE AFTER n KILLS once a copy came (green)
+      var gotIt = isT && plan.got >= 0 && n > plan.held, ccol = gotIt ? C.green : C.gold;
+      var counts = !isT ? [] : gotIt ? ['GOT ONE AFTER ' + plan.got + (plan.got === 1 ? ' KILL' : ' KILLS'), 'GOT ONE: ' + plan.got, 'GOT ONE']
+                 : ['TRACKING: KILLED ' + plan.kills, 'KILLED ' + plan.kills, plan.kills + ' KILLS', String(plan.kills)];
+      function fit(list, room) {
+        for (var k = 0; k < list.length; k++) if (tw(list[k]) <= room) return list[k];
+        return clip(list[list.length - 1], room);
+      }
+      // a line: [left text, its colour, right items [text, colour, boxed] from the bar's right edge leftward]
+      function rw(items) { var t = 0; items.forEach(function (it) { t += tw(it[0]) + (it[2] ? 6 : 0) + 6; }); return t; }
+      var TRK = ['TRACK', C.white, true], lines = [];
+      if (full) {   // stacked: the name and chance; the kills to expect, HELD (and TRACK); the tracked one's count
+        var r1 = pct ? [[pct, C.white]] : [], r2 = (!isT && !tall ? [TRK] : []).concat(held ? [[held, C.green]] : []);
+        lines.push([clip(name, tw0 - rw(r1)), ncol, r1]);
+        lines.push([clip(tw(avg) <= tw0 - rw(r2) ? avg : avgS, tw0 - rw(r2)), C.silver, r2]);
+        if (isT) lines.push([fit(counts, tw0), ccol, []]);
+      } else {   // side by side: the name (two lines at most), TRACK or the count, the chance and the kills where there's room
+        var max = Math.floor((bh + 2) / 10), right = isT ? [fit(counts, tw0), ccol] : TRK;
+        var withPct = pct && tw(pct) + rw([right]) <= tw0;
+        var nl = wrap(name, tw0);
+        if (nl.length > 2) nl = [nl[0], nl.slice(1).join(' ')];
+        var pctAlone = pct && !withPct && nl.length + 2 <= max;
+        if (nl.length + 1 + (pctAlone ? 1 : 0) > max) nl = [name];
+        nl.forEach(function (l) { lines.push([clip(l, tw0), ncol, []]); });
+        if (pctAlone) lines.push([pct, C.white, []]);
+        lines.push([withPct ? pct : '', C.white, [right]]);
+        if (avg && lines.length < max) lines.push([clip(avgS, tw0), C.silver, []]);
+      }
+      var ly = by + Math.floor((bh - (lines.length * 10 - 2)) / 2);
+      lines.forEach(function (l, i) {
+        var yy = ly + i * 10, cur = rx;
+        if (l[0]) txt(l[0], tx, yy, l[1]);
+        l[2].forEach(function (it) {
+          var t = tw(it[0]);
+          if (it[2]) {   // TRACK on a line: a dark box round the word
+            cx.fillStyle = 'rgb(16,14,24)'; cx.fillRect(cur - t - 6, yy - 1, t + 6, 10);
+            cx.strokeStyle = css(C.white); cx.lineWidth = 1; cx.strokeRect(cur - t - 5.5, yy - 0.5, t + 5, 9);
+            txt(it[0], cur - 3, yy, it[1], 'right');
+            cur -= t + 12;
+          } else {
+            txt(it[0], cur, yy, it[1], 'right');
+            cur -= t + 6;
+          }
+        });
+      });
+      if (tall) {   // TRACK, a dark button the bar's height
+        var kx = bx + bw - 3 - bW;
+        cx.fillStyle = 'rgb(16,14,24)'; cx.fillRect(kx, by + 3, bW, bh - 6);
+        cx.strokeStyle = css(C.white); cx.lineWidth = 1; cx.strokeRect(kx + 0.5, by + 3.5, bW - 1, bh - 7);
+        txt('TRACK', kx + bW / 2, by + Math.floor((bh - 8) / 2), C.white, 'center');
+      }
+      // the target: a gold edge round its bar, as on the cards
+      if (isT) { cx.strokeStyle = css(C.gold); cx.lineWidth = 1; cx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1); }
+    }
+    var shown = [e.drop1, e.drop2].filter(function (g) { return g >= 0 && POR.itemName(g); }), barsH = 0;
+    shown.forEach(function (g, k) { barsH += barH(g) + (k ? gap : 0); });
+    var tallTrack = !pair && shown.every(function (g) { return tw(POR.itemName(g)) + 6 + tw('100.00%') <= w - 24 - (tw('TRACK') + 10); });
+    var DROPS = [12 + (nd ? (pair ? dh : barsH) : 10) + 8, function (y) {
+      txt('DROPS AT LCK ' + L, x, y, C.gold);
+      y += 12;
+      if (!nd) txt('NO DROPS', x, y, C.faint);
+      var two = pair && nd === 2, bw = two ? Math.floor((w - gap) / 2) : w;
+      [e.drop1, e.drop2].forEach(function (dg, di) {
+        if (dg < 0 || !POR.itemName(dg)) return;
+        var bx = two && di ? x + w - bw : x, bh = barH(dg);
+        bar(dg, di, bx, y, bw, bh);
+        // the bar and half the gap round it: two drops' areas meet (below each other, or beside: at the gap's middle)
+        var mid = x + bw + gap / 2, hx = two && di ? mid : x - 2, hw = two ? (di ? x + w + 2 - mid : mid - hx) : w + 4;
+        clipHit({ x: hx, y: y - gap / 2, w: hw, h: bh + gap, card: e.id, drop: dg, name: 'drop:' + e.id + ':' + di,
+                  act: (function (gg) { return function () { track(gg); }; })(dg) }, y0, view);
+        if (!two) y += bh + gap;
+      });
+    }];
+    var ELEM = [(weak.lines.length + res.lines.length) * 10 + 6, function (y) {   // weaknesses and resistances
+      [[weak, C.gold], [res, C.blue]].forEach(function (p) {
+        var part = p[0];
+        txt(part.label, x, y, p[1]);
+        part.lines.forEach(function (l, i) { txt(l, x + part.lw, y + i * 10, part.none ? C.faint : C.white); });
+        y += part.lines.length * 10;
+      });
+    }];
+    var WHERE = [12 + whereLines.length * 10 + 6, function (y) {   // where it lives (HERE in gold)
+      txt('WHERE', x, y, C.gold);
+      whereLines.forEach(function (l, i) { txt(l, x, y + 12 + i * 10, isHere ? C.gold : where.length ? C.silver : C.faint); });
+    }];
+    var DESC = [desc.length * 10, function (y) { desc.forEach(function (l, i) { txt(l, x, y + i * 10, C.white); }); }];
+    // the order hangs on the layout only (the view and the bars' height, for two drops), never on the enemy
+    var parts = NAME[0] + PIC[0] + 12 + 2 * dh + gap <= view ? [NAME, PIC, DROPS, ELEM, WHERE, DESC]
+              : [NAME, DROPS, PIC, ELEM, WHERE, DESC];
+    var total = 0;
+    parts.forEach(function (p) { total += p[0]; });
+    var maxScroll = Math.max(0, total - view);
+    state.scroll.enemy = Math.max(0, Math.min(maxScroll, state.scroll.enemy || 0));
+    var y = y0 - state.scroll.enemy;
+    cx.save(); cx.beginPath(); cx.rect(x - 2, y0, w + 4, view); cx.clip();
+    parts.forEach(function (p) { p[1](y); y += p[0]; });
+    cx.restore();
+    scrollHit('enemy', x - 2, y0, w + 4, view, maxScroll);
+    // BACK; RESET and STOP while one of this enemy's drops is tracked (0.52)
+    var here = plan.g >= 0 && (e.drop1 === plan.g || e.drop2 === plan.g) && !!POR.itemName(plan.g);
+    var list = [['BACK', 'enemy:back', function () { state.enemyView = -1; }, 1]];
+    if (here) list.push(['RESET', 'plan:reset', planReset, 1], ['STOP', 'plan:stop', function () { setTarget(-1); }, 1]);
+    plates(b, py, ph, list);
+    // the text box shows two lines on most layouts: what matters first
+    var over = planNative();
+    help = (state.enemyView === state.lastKill ? 'LAST KILL. ' : '') +
+           (here ? (over ? 'Shown over the game. ' : '') + 'Counting kills of every enemy that drops it.'
+            : plan.g >= 0 && POR.itemName(plan.g) ? 'Tracking ' + POR.itemName(plan.g) + '. TRACK to switch.'
+            : 'TRACK counts your kills for a drop' + (over ? ' and shows it over the game.' : '.'));
+  }
+
+  // ---- PLANNER (0.47; Dawn of Sorrow Dual 0.4's and Order of Ecclesia Dual 0.18's, the user: "Let's add the planner
+  // tab from Dawn of Sorrow and OoE to this game", then "let it start by tapping on a drop listed in the DROP tab
+  // instead of its own tab"). No tab of its own. 0.47-0.51: a drop tapped (on a card, since 0.50 on the card's enemy
+  // page) opened a view of it with every enemy that drops it, the count, RESET, STOP, PIN TO GAME and TRACK THIS.
+  // 0.52 (the user: "Let's make the TRACK auto pin to game screen. Remove the lowest menu and add the buttons needed
+  // for tracking and reset to the large card of the monster inside. This eliminates some menuing"): that view is
+  // gone. The enemy page (drawEnemy) has it all: TRACK on each drop not tracked (the target from 0 kills: track),
+  // the tracked drop's count on its bar (TRACKING: KILLED n, GOT ONE AFTER n KILLS once a copy comes: its enemies'
+  // kills since), RESET and STOP beside BACK. The app shows the target over the game's top right whenever there is
+  // one, with the panel shut, under the boss bars in a fight (ScreenView.drawPin, BossBars.pinTop): no PIN.
+  // On the cards the target's drop has a gold edge. The app counts (TargetWatch.java, on the game's frames, kept across
+  // sessions, so it goes on with the panel shut): this hands it the target (Native.planSet: its enemies; every
+  // ordinary enemy that drops it, as bosses' drops don't come by farming), reads the count each poll (Native.plan) and
+  // keeps the pin's name and best odds current (Native.planInfo). A page without it (the Link) counts by its own
+  // polls, as killWatch reads kills, and has no pin.
+  var planSent = '', planPrev = null;   // the last poll's kill counts, for the page's own count (null: none yet)
+  function targetEnemies(g) {
+    return POR.enemies.filter(function (e) { return e && !e.boss && g >= 0 && (e.drop1 === g || e.drop2 === g); });
+  }
+  // kills to expect at p percent a kill: on average 100 / p; nine times in ten within ln 0.1 / ln(1 - p)
+  function kAvg(p) { return p <= 0 ? 0 : p >= 100 ? 1 : Math.max(1, Math.round(100 / p)); }
+  function kNine(p) { return p <= 0 ? 0 : p >= 100 ? 1 : Math.ceil(Math.log(0.1) / Math.log(1 - p / 100)); }
+  function pctText(p) { return p.toFixed(2) + '%'; }
+  /** The target's enemies at your LCK now, best chance first (those here first among equals):
+   *  {e, pct, avg, nine, here, where}. */
+  function targetOdds(g) {
+    var L = lck(), here = {};
+    if (state.ram && POR.placed) areaEnemies().forEach(function (e) { here[e.id] = 1; });
+    return targetEnemies(g).map(function (e) {
+      var c = Math.max(e.drop1 === g ? e.chance1 : 0, e.drop2 === g ? e.chance2 : 0);
+      var p = c ? Math.min(100, POR.dropPct(c, L)) : 0;
+      return { e: e, pct: p, avg: kAvg(p), nine: kNine(p), here: !!here[e.id], where: POR.placed ? POR.placesOf(e).join(', ') : '' };
+    }).sort(function (a, b) { return b.pct - a.pct || (b.here ? 1 : 0) - (a.here ? 1 : 0); });
+  }
+  function oddsLine(x) { return !x ? '' : x.pct >= 100 ? 'EVERY KILL' : x.pct <= 0 ? 'NO CHANCE' : pctText(x.pct) + '  AVG ' + x.avg; }
+  /** How many of g you hold: in the bag and worn by either player; a skill 1 once owned (TargetWatch.heldOf). */
+  function heldCount(r, g) {
+    if (!r || g < 0) return 0;
+    if (g >= SKILL0) return owned(r, g - SKILL0) ? 1 : 0;
+    var n = have(r, g);
+    if (g >= 96) [r.equip, r.equip2].forEach(function (eq) {
+      if (eq) WORN.forEach(function (w) { var v = u16(eq, w[0] * 2); if (v > 0 && w[1] + v === g) n++; });
+    });
+    return n;
+  }
+  /** A new target (-1: none), its count from 0: to the app, which counts, or kept here. */
+  function setTarget(g) {
+    plan.g = g; plan.kills = 0; plan.got = -1; plan.held = heldCount(state.ram, g); planPrev = null;
+    planSave();
+    if (planNative()) {
+      var odds = g >= 0 ? oddsLine(targetOdds(g)[0]) : '';
+      N.planSet(JSON.stringify({ g: g, name: g >= 0 ? POR.itemName(g) : '', odds: odds,
+        enemies: targetEnemies(g).map(function (e) { return e.id; }) }));
+      planSent = g >= 0 ? POR.itemName(g) + '|' + odds : '';
+    }
+  }
+  function planReset() {
+    plan.kills = 0; plan.got = -1; plan.held = heldCount(state.ram, plan.g);
+    planSave();
+    if (planNative()) N.planReset();
+  }
+  /** TRACK (0.52): a drop's bar tapped on the enemy page: the target from 0 kills, unless it already is. */
+  function track(g) {
+    if (g < 0 || !POR.itemName(g) || g === plan.g) return;
+    setTarget(g);
+  }
+  function inGame(r) { return !!r && (r.mode === 2 || r.mode === 7 || r.mode === SHOP || r.mode === 9); }
+  // each poll: the app's count (and the pin's name and odds when they change: your LCK, a ring), or on a page without
+  // it the target's enemies' kills since the last poll by TargetWatch's rules (any count down or all up by more than 8:
+  // a load, nothing counted)
+  function planPoll(r) {
+    if (planNative()) {
+      var s = null;
+      try { s = JSON.parse(N.plan() || 'null'); } catch (e) { s = null; }
+      if (s) { plan.g = s.g; plan.kills = s.kills; plan.held = s.held; plan.got = s.got; }
+      if (plan.g >= 0 && N.planInfo) {   // state.ram is this poll's: the odds at its LCK
+        var name = POR.itemName(plan.g), odds = oddsLine(targetOdds(plan.g)[0]);
+        if (name && name + '|' + odds !== planSent) { N.planInfo(name, odds); planSent = name + '|' + odds; }
+      }
+      return;
+    }
+    if (plan.g < 0 || !inGame(r) || !r.kills) { planPrev = null; return; }
+    var k = r.kills, last = planPrev, n = heldCount(r, plan.g);
+    planPrev = k;
+    if (!last) {   // the first poll in a game (TargetWatch's first read)
+      if (n < plan.held || (n > plan.held && plan.got < 0)) { plan.held = n; plan.got = -1; planSave(); }
+      return;
+    }
+    var ids = {}, load = false, rise = 0, mine = 0;
+    targetEnemies(plan.g).forEach(function (e) { ids[e.id] = 1; });
+    for (var e = 0; e < 155 && !load; e++) {
+      var d = u16(k, e * 2) - u16(last, e * 2);
+      if (d < 0) load = true;
+      else { rise += d; if (ids[e]) mine += d; }
+    }
+    if (rise > 8) load = true;
+    if (!load) plan.kills += mine;
+    if (load) { if (!(plan.got >= 0 && n > plan.held)) { plan.held = n; plan.got = -1; } }
+    else if (n < plan.held) { plan.held = n; plan.got = -1; }
+    else if (n > plan.held && plan.got < 0) plan.got = plan.kills;
+    else if (n <= plan.held && plan.got >= 0) plan.got = -1;
+    planSave();
+  }
+  /** Plates side by side at y, h tall (TAB SIZE's, as the boss page's HINT): [label, name, act, share]. */
+  function plates(b, y, h, list) {
+    var gap = 4, x = b.x, room = b.w - gap * (list.length - 1), tot = 0;
+    list.forEach(function (p) { tot += p[3]; });
+    list.forEach(function (p, i) {
+      var w = i === list.length - 1 ? b.x + b.w - x : Math.floor(room * p[3] / tot);
+      if (state.art) ART.plate(cx, x, y, w, p[0], true, h);
+      else { cx.strokeStyle = css(C.silver); cx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); txt(p[0], x + w / 2, y + Math.floor((h - 8) / 2), C.white, 'center'); }
+      var hh = Math.max(h + 6, Math.ceil(48 * (window.devicePixelRatio || 1) / S));
+      hits.push({ x: x - (i ? gap / 2 : 2), y: y + Math.floor((h - hh) / 2), w: w + (i ? gap / 2 : 2) + (i === list.length - 1 ? 2 : gap / 2), h: hh, name: p[1], act: p[2] });
+      x += w + gap;
+    });
+  }
   // ---- BOSS's page (0.38): a card per boss (its bestiary picture, name, HP on a live bar, the ROM's weaknesses and
   // resistances), then the way to win; all one list that scrolls. After the fight the last cards stay until it goes.
   // 0.39: the way to win only after the HINT plate, pinned under the list, is tapped (again: hidden).
@@ -1251,6 +1588,7 @@
       var bandH = Math.min(fy + 14, Math.max(fy + 8, Math.ceil(48 * (window.devicePixelRatio || 1) / S)));
       hits.push({ x: x0, y: 0, w: x1 - x0, h: bandH, top: true, name: 'tab:' + t[0], act: (function (k) { return function () {
         if (k === 'end') { openEnd(true); return; }
+        if (k === 'drops' && state.tab === 'drops' && !state.shopView) state.enemyView = -1;   // 0.50: DROPS again: the cards
         state.tab = k; state.shopView = false; localStorage.setItem('pd.tab', k); if (k === 'drops') ensurePlaced();
         if (k === 'talk') talkPick = null;   // TALK tapped: another random pick
       }; })(t[0]) });
@@ -1343,7 +1681,9 @@
     if (signing) { signing = false; draw(); return; }
     var d = drag; drag = null;
     if (d && (d.moved || d.done)) return;
-    var h = find(at(ev), false);
+    // 0.50: what the finger went down on, as Android's own buttons do. Through 0.49 the point it lifted at, so a tap
+    // that wobbled (up to the slop, 8 dp) near a row's edge could pick the next quest (docs/touch-targets.md)
+    var h = find(d && d.p ? d.p : at(ev), false);
     if (h && h.act) { h.act(); draw(); }
   });
   // a touch the system takes back: nothing held (a drag left set would stop the page's redraws)
@@ -1450,9 +1790,21 @@
     },
     // every tip (keys: the enemy id in decimal, or a fight's name), for a test to see each is reached
     bossTips: function () { return BOSS_TIPS; },
+    // PLANNER (0.47, tests/planner/plantest.js): the target and its count as the page holds them, what's held of it,
+    // and its enemies' odds (the first the pin's line)
+    plan: function () {
+      return { g: plan.g, kills: plan.kills, held: plan.held, got: plan.got, native: planNative(),
+               tab: state.tab, help: help, heldNow: heldCount(state.ram, plan.g), dropSel: state.dropSel, enemyView: state.enemyView,
+               odds: plan.g >= 0 ? targetOdds(plan.g).map(function (x) { return { id: x.e.id, pct: x.pct, avg: x.avg, nine: x.nine, here: x.here }; }) : [] };
+    },
+    // 0.52: TRACK tapped on drop g (as a tap on its bar would; -1: STOP)
+    track: function (g) { if (g < 0) setTarget(-1); else track(g); draw(); return help; },
+    // 0.50: an enemy's page opened as a tap on its card would (-1: back to the cards)
+    enemyOpen: function (id) { state.tab = 'drops'; state.shopView = false; if (id < 0) state.enemyView = -1; else enemyOpen(id); draw(); return help; },
     state: function () {
       return { tab: state.tab, scroll: JSON.parse(JSON.stringify(state.scroll)), dropSel: state.dropSel, quest: state.quest,
                TH: TH, S: S, W: W, H: H, slop: slop(), lastKill: state.lastKill, help: help,
+               enemyView: state.enemyView,
                drops: dropsList.map(function (e) { return e.id; }) };
     },
     scroll: function (key, v) {

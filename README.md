@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.45
+# Portrait of Ruin Dual 0.52
 
 *Castlevania: Portrait of Ruin* (Nintendo DS, USA or Europe) companion application: A guide panel slides out over the screen with information taken from the running game's RAM addresses. It shows what the game keeps to itself or allows for easier access to the information:
 Sub-weapon mastery, what each of Wind's quests needs and where to find it, and every enemy's drops with your real chance of getting them, a dialogue log and some more improvements (Like widescreen support).
@@ -10,7 +10,7 @@ Sub-weapon mastery, what each of Wind's quests needs and where to find it, and e
 An unofficial fan project for Android. You need your own copy of the game: nothing from the game comes with the app.
 
 ## What it does
-- **Widescreen:** the game draws at the shape of your screen (16:9, 16:10, 5:3 or 3:2), with more of the room at each side instead of black bars. Enemies and items display properly in the expanded space. One-screen rooms, narrow rooms and menus get a changeable border.
+- **Widescreen:** the game draws at the shape of your screen (16:9, 16:10, 5:3 or 3:2), with more of the room at each side instead of black bars. Enemies and items display properly in the expanded space. The HP and MP box sits at the picture's left edge, as it does on the DS screen. One-screen rooms, narrow rooms and menus get a changeable border.
   <img width="540" height="605" alt="02 Widescreen 16x9 - Forest of Doom drawn out to the sides" src="https://github.com/user-attachments/assets/313f5c79-c243-40d5-964d-9d6e4f3a96f2" />
   <img width="2000" height="2240" alt="03 Borders - frames for rooms narrower than the screen" src="https://github.com/user-attachments/assets/93cfc072-c5ef-4a9d-86c4-913d774864a2" />
 - **Five screen layouts,** Original, Swapped, Wide Rendering, Wide Rendering Single screen and Dominus. Supports single screen handhelds.
@@ -29,9 +29,14 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 - **DROPS:** every kind of enemy in the area you're in, as a card like the game's own enemy page: picture, HP, EXP,
   SP, weaknesses, and both drops with the chance at your LCK. The cards turn over when you enter a new area and only display enemies in the current area.
   When you kill an enemy, its card is picked and scrolled into view (HIGHLIGHT LAST KILL), and drops you already have
-  are green (HELD DROPS IN GREEN).
+  are green (HELD DROPS IN GREEN). Tap a card for that enemy's own page: both drops in large bars with the kills each
+  takes on average, where it lives and its description.
   <img width="540" height="605" alt="09 Held drops - a Zombie drop picked up turns green" src="https://github.com/user-attachments/assets/04d4c08f-52a6-4e66-8ab5-c1e09c3b11f9" />
 <img width="540" height="605" alt="08 Last kill - DROPS goes to the enemy you just killed" src="https://github.com/user-attachments/assets/35e89df3-925b-4ffe-8fed-0b075f1aa1cd" />
+
+- **TRACK:** on an enemy's page, TRACK on a drop counts your kills of every enemy that drops it and shows the item and
+  the count in a small box over the game, until you get one (GOT ONE AFTER n KILLS). RESET starts the count again and
+  STOP ends it.
 
 - **TALK:** what the pause menu's TALK would say right now, line by line, with each speaker's portrait. Allows you to see the current room's dialogue without menuing.
   <img width="540" height="605" alt="13 Talk - the next talk before you hear it, in the Nation of Fools" src="https://github.com/user-attachments/assets/3ffffbaf-0b02-4edf-ad7b-8bdcef02ae11" />
@@ -73,7 +78,7 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 - **For RetroAchievements:** the Europe ROM, an internet connection and a RetroAchievements.org account.
 
 ## Install
-1. Download `Portrait.of.Ruin.Dual.0.45.apk` from the Assets of
+1. Download `Portrait.of.Ruin.Dual.0.52.apk` from the Assets of
    [the latest release](https://github.com/Nihilspire/Castlevania-PoR-Dual/releases/latest).
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
@@ -88,7 +93,7 @@ Save states can't be exported currently; only the in-game save is exported.
 
 ## Screens
 SETTINGS > SCREENS. WIDE is the default with two screens, WIDE SINGLE SCREEN with one. On one screen the panel is
-drawn as large as the screen's height allows (2x on a 960 x 640 screen, 3x on a 1080p one).
+drawn as large as the screen's height allows (2x on a 960 x 640 screen, 3x on a 1080p one, 4x on a 1440p one).
 
 | SCREENS | Main screen | Second screen |
 |---|---|---|
@@ -120,8 +125,10 @@ SETTINGS > CONTROLLER BUTTONS (see Settings).
 
 ## The panel
 Open it with L2 or the tab on the edge of the map screen. Close it with another tap, Back button or L2. Tap a tab on the top of the panel to
-switch: **MASTERY**, **QUESTS**, **DROPS**, **TALK** (described above). Tap an enemy card in DROPS for its
-description, and a quest in QUESTS for its details. After you've seen an ending, a **THE END** tab brings the card
+switch: **MASTERY**, **QUESTS**, **DROPS**, **TALK** (described above). Tap an enemy card in DROPS for its own
+page (its drops in large bars, where it lives, its description). **TRACK** on a drop there counts your kills of every
+enemy that drops it and shows the count over the game (GOT ONE AFTER n KILLS once you get one); RESET starts the count
+again and STOP ends it. Tap a quest in QUESTS for its details. After you've seen an ending, a **THE END** tab brings the card
 back. Signed cards are kept on the device (up to 30). In WIDE SINGLE SCREEN, SAVE shrinks the card to a small box at
 the screen's right edge, beside the tab: tap the box to bring the whole card back, or close the panel to close it.
 
@@ -212,7 +219,7 @@ SETTINGS > RETROACHIEVEMENTS: turn it ON, then LOG IN with your RetroAchievement
 
 ## Source and licence
 Portrait of Ruin Dual is free software under the GNU General Public License, version 3 or later (`LICENSE`). The
-source for this version is this repository, and `Portrait.of.Ruin.Dual.0.45.source.zip` beside the APK.
+source for this version is this repository, and `Portrait.of.Ruin.Dual.0.52.source.zip` beside the APK.
 `DEVELOPMENT.md` says how to build it.
 
 ## Credits

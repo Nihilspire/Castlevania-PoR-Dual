@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.45
+# Portrait of Ruin Dual 0.52
 
 *Castlevania: Portrait of Ruin* (DS, USA or Europe) as a Dual: the game you play and the DS's other screen (the
 map and status), each on its own display, with a **slide-out panel** over the map of things the game
@@ -125,7 +125,9 @@ font.
   (`((base + rings) × (100 + LCK × 1.92)) / (256 − rings × 4)`, capped at 50%). Each enemy is a card
   with everything the game's own enemy page shows: its bestiary picture (dimmed until you've killed
   one), number, name, kills, HP, EXP, SP, both drops with their chance, its weaknesses and
-  resistances. Tap a card for its description. When you move to a new area the cards turn over to
+  resistances. Tap a card for its page (0.50): the picture, KILLED, HP, EXP, SP, both drops as tall bars with their
+  chance, the kills that takes on average and how many you hold, WEAK and RESISTS in full, where it lives and the
+  game's description; BACK or the DROPS tab goes back to the cards. When you move to a new area the cards turn over to
   the new area's enemies.
   - **The last kill** (0.34, SETTINGS > HIGHLIGHT LAST KILL, on at first): the enemy you just killed is picked (gold
     border, its description below headed LAST KILL), and the list scrolls to show its whole card. You can still pick
@@ -133,6 +135,30 @@ font.
     change places. State loads, rewinds and bosses don't count (`tests/lastkill/README.md`).
   - **Drops you hold** (0.34, SETTINGS > HELD DROPS IN GREEN, on at first): a drop's name is green when it's in your
     bag or either character is wearing it, or (0.35) when it's a sub-weapon or spell you already have.
+  - **TRACK** (PLANNER, 0.47; Dawn of Sorrow Dual's and Order of Ecclesia Dual's, started from a drop rather than a
+    tab of its own, as the user asked; since 0.52 on the enemy's page itself, the user: "Let's make the TRACK auto pin
+    to game screen. Remove the lowest menu and add the buttons needed for tracking and reset to the large card of the
+    monster inside. This eliminates some menuing"):
+    - each drop on an enemy's page has a **TRACK** button (a button the bar's height at its right, or on narrow pages
+      a boxed word on its line; the whole bar takes the tap): tapped, that item is the **target** from 0 kills (another
+      target's count ends) and goes over the game at once (the pin, below);
+    - the tracked drop's bar has a gold edge and its count on a line of its own: TRACKING: KILLED n, counting kills
+      of every ordinary enemy that drops it, or GOT ONE AFTER n KILLS (green) once a copy comes; **RESET** (the count
+      from 0) and **STOP** (no target, the pin gone) stand beside **BACK** while it's on the page;
+    - on another enemy's page the text box names what's being counted ("TRACK to switch"); on the cards the target's
+      drop has a gold edge.
+
+    The app counts on the game's frames (`TargetWatch.java`), so the count goes on with the panel shut and is kept
+    across sessions; a state loaded, a rewind, another file or the title counts nothing. A boss fight takes the panel
+    over as before; the page comes back after. The Link (no app underneath) counts by the page's own polls, by the
+    same rules, and has no pin. 0.47-0.51 opened a view of the item from the drop (every enemy that drops it, best
+    chance first, nine kills in ten; TRACK THIS, PIN TO GAME / UNPIN): gone in 0.52.
+  - **The pin** (0.47; shown whenever there's a target since 0.52, PIN TO GAME before): the target's name, HELD n, the kills (GOT ONE AFTER n in green) and the best odds where they
+    fit, in a lilac-edged box in the boss bars' column (right of the partner's portrait). With no fight it's at the
+    top; in a fight it sits under the bars and slides down as a bar pops up and back up as a beaten boss's bar fades,
+    never over a bar shown whole; the fight's OSD goes under it (the user: "Check to see interaction when a boss HP
+    bar is also up"; `tests/planner`, `..\Renders\planner-0.47\pin-with-boss-bars.png`). In 4:3's 68 DS px column the
+    odds are left out.
 - **TALK** (0.18): what the pause menu's TALK command would say right now, as a script: each line with who says it
   and the game's own portrait of them as they say it, Charlotte's on the left (turned to face the text) and
   Jonathan's on the right. The panel picks the talk the way the game does:
@@ -223,7 +249,10 @@ SCREEN and 4:3 in WIDE (there the game shares the display with the map, a square
 
 **At a room's start and end the picture stops at the room's edge**, as a wide game's camera would: the
 view is drawn from where a wide camera would stand, every room layer moved by its own scroll speed so
-the far ones don't slide, pickups lying in the room moving with it, the HUD left where it is. **Rooms only one screen wide** (save and warp rooms,
+the far ones don't slide, pickups lying in the room moving with it. **The HUD** (the HP and MP box and the partner's
+portrait) **sits at the wide picture's left edge** (0.48, the user's "Also slide over HP bar on display to left aligned
+in wide rooms"), as it sits at the DS screen's; beside a room one screen wide it keeps to the room's left end, by the
+border; through 0.47 it stayed at its place on the DS screen, 43 px in at 16:9. **Rooms only one screen wide** (save and warp rooms,
 shafts) and **pages outside play** (title, file select, pause, shop and quest menus) get a border either
 side: SETTINGS > BORDERS, GILDED FRAME, STONE or ROOM MIRRORED. How it works and how it was checked:
 [docs/widescreen.md](docs/widescreen.md).
@@ -274,10 +303,17 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
 - `tests/tabtap/tabtap.sh` (0.26): the panel's tabs tapped with real pointer events in headless Chromium, at the Duo's
   densities, every layout's panel size and every TAB SIZE, from two saves, with DROPS scrolled to its end: a 5 x 5 grid
   over every tab's band, wobbling taps, drags from a tab and on the cards, a card picked with a 5 dp wobble, nothing
-  between the tabs and a list with a card or quest row half scrolled out. About 2 minutes. Run in place.
+  between the tabs and a list with a card or quest row half scrolled out. About 2 minutes. Run in place. 0.47: a
+  card picked on its picture, each drop's tap area opening its planner view, the planner's plates 48 dp or more.
+  0.50: a card opening its enemy page, each drop's bar 48 dp or more. 0.52: a drop tapped tracking it, BACK, RESET
+  and STOP 48 dp or more, STOP, a drag from a drop tracking nothing.
 - `tests/textcheck/textcheck.sh` runs at each TAB SIZE since 0.26 (`TABSIZES="0"` for NORMAL alone). Since 0.27 it
   takes another ROM and its dumps: `ROM=~/por-work/eu/eu.nds DUMPS=~/por-work/eu/dumps RAMS="eu_keep eu_newgame eu_play"`.
   Since 0.40 it also checks the Konkr's drawer (512 x 640 at 2x); `SIZES="spec;spec"` runs only the sizes given.
+- `tests/textenc/textenc.py [ROM] [RAM]` (0.46, Order of Ecclesia Dual 0.17's check): the panel's text and font against
+  a decode made from the ROM with DSVEdit's table: every text the same, the font in the text's order, `POR.font8`'s
+  glyph for each character the record at its place, and the characters past ASCII in what the panel shows. `PAGE=dir`
+  runs another copy of `app/assets/link`. A few seconds a ROM; run it on both.
 - `tests/region/region.sh` (0.27): the two releases (`Ds.region`) and each one's own save states (`Ds.swapStates`) on
   the plain JVM: slots moved aside and brought back exactly, the battery save untouched. A second. Run in place.
 - Europe (0.27): `../research/europe-support.md` has the tables, the overlays and the test states (`~/por-work/eu`).
@@ -308,6 +344,10 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
 - A core change against the build before (Dec 9): scan again at each width and compare to the pixel
   (`tests/roomscan/scancmp.py`, `endcmp.py`), and every frame of the walk with a desktop switch on and off
   (`tests/roomscan/stripscan.py`, `stripcmp.py`; the driver's `whash`). `tests/roomscan/README.md`.
+- The HUD's place (0.48): the scan's `checkshots.py` (`hud`) and `hudcheck.py` check the HUD at the picture's left
+  edge (`hudcheck.py --still` and `checkshots.py --hudstill` its DS place, for scans of 0.47 and before);
+  `tests/roomscan/hudcmp.py OLD NEW` passes a scan against one from before the HUD moved when every changed pixel lies
+  in the HUD's box.
 - `tests/savefile/savefile.sh` (0.37): `SaveFile.java` on the plain JVM (`SaveFileTest.java`): the formats taken
   (raw, padded, repeated, `.dsv`, short `.dsv`, Action Replay `.duc`) and refused, `dsv()` byte for byte the core's
   own `rom.dsv`, the slots with a game against SELECT DATA for five saves, and the store (nothing lost through imports
@@ -320,8 +360,315 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
   made-up time and through real fights, then the panel's boss page in headless Chromium fed the reader's own readings.
   About a minute. Run in place. `textcheck.sh` checks the boss page's text too (hint hidden and shown).
   `tests/boss/README.md`.
+- `tests/planner/planner.sh` (0.47): PLANNER. `TargetWatch.java` and the pin's place under the boss bars on the plain
+  JVM (`TargetWatchTest.java`: made-up memory, random fights, the real kill dumps), then `plantest.py`: TRACK, RESET
+  and STOP on the enemy page (0.52; the planner view 0.47-0.51) by real taps on the Link's page (its own count against
+  `TargetWatch` over the same dumps) and the Dual's (what it hands the app). About a minute. Run in place.
+  `pinrender.py` draws the pin with the bars (no game art); `textcheck.sh` checks every enemy page's text with a drop
+  tracked and not (`linktest.py --tabs=enemy`); `tabtap.sh` taps the drops. `tests/planner/README.md`.
 
 ## Changes
+
+### 0.52 (2026-12-18)
+**TRACK on the enemy's page, and the target always shown over the game.** The user: "Let's make the TRACK auto pin to
+game screen. Remove the lowest menu and add the buttons needed for tracking and reset to the large card of the monster
+inside. This eliminates some menuing". 0.47-0.51 went cards, then the enemy's page, then a planner view of the drop
+(its enemies best first, KILLED SINCE PICKED, RESET / STOP, TRACK THIS, PIN TO GAME). That third level is gone:
+
+- each drop's bar on the enemy's page has a **TRACK** button: the bar's height at its right where every drop's name
+  and chance still fit beside it, else a boxed TRACK on the bar's second line (DOMINUS, the Konkr); side by side on
+  the shortest pages, TRACK under the name. The whole bar takes the tap, as in 0.50. A tap makes that item the
+  target from 0 kills at once (any other target's count ends) and the page stays;
+- the tracked drop's bar gets a gold edge and a third line, TRACKING: KILLED n (shorter where it must be: KILLED n,
+  n KILLS) or GOT ONE AFTER n KILLS in green, the bar 36 page px or more for it;
+- **RESET** and **STOP** stand beside **BACK** while the page's enemy drops the target; on any other page the text
+  box says what's being tracked and that TRACK switches;
+- the app shows the pin whenever there's a target (`MainActivity.planPush`); PIN TO GAME / UNPIN and the `planPin`
+  preference are gone, so a target kept from 0.47-0.51 shows from the first start; STOP takes it away;
+- the planner view's list of every enemy that drops the item (chance, average and nine-in-ten kills, where) is gone
+  with it; the pin still shows the best odds, and each enemy's own page its chance and average.
+
+App only: `app.js` (`drawEnemy`'s `bar` / `barH` / `tallTrack`, the plates, `track`; `drawPlan`, `planPin`,
+`planOpen`, `smallButton`, `state.planView` removed), `MainActivity` (`planPinned` and `LinkBridge.planPin` removed).
+The library is 0.51's byte for byte. Touch targets: RESET and STOP were 17-45 dp tall in the planner view; now plates
+of TAB SIZE's height with 48 dp tap areas (`docs/touch-targets.md` fix 4).
+
+PC:
+- `tests/planner/planner.sh`: `TargetWatchTest` 67 checks; `plantest.py`, rewritten for this flow, on the Link's
+  and the Dual's page.
+- `tests/tabtap/tabtap.sh`: 8 layouts, 3 TAB SIZEs, 2 saves; 6,462 and 6,633 checks, 0 failed. Every drop's bar,
+  BACK, RESET and STOP are 48 dp or more.
+- The text check of DROPS and every ordinary enemy's page: 8 sizes, 3 TAB SIZEs, 3 dumps, 72 runs, each enemy with
+  a drop tracked or not and the count at 99999. 0 faults on the enemy pages. At the Konkr's DOMINUS (384 x 448) the
+  DROPS cards' clipped names touch KILLED, line for line as 0.51's page (run from its source zip) has them.
+- The other tabs at NORMAL: 24 runs; MASTERY's summary past the edge at that same size, which is older.
+- `killtest.py` and `boss.sh` pass.
+- The APKs against 0.51: manifest, signatures, `app.js` and dex differ; the library is the same.
+
+**Only a device
+shows:** TRACK by finger, the pin coming up at TRACK and going at STOP, a target kept from 0.48 or 0.51 shown at the
+first start, the narrow TRACK box on the Konkr.
+
+### 0.51 (2026-12-18)
+Two WIDE faults in Forest of Doom, and Dagon's tip. The user, with two Duo screenshots: "This two maps have issues. I
+believe its the forest of doom. First one with the Treant the background splits when it thumps, showing brown seams
+around the ruins.The second one has a darkness effect that runs out in wide rooms at near the end trantion screen. Also
+Dagon hint should specifiy water jet attack, not just jet". The core's `gpu3d/wide3d.c` only, and one tip in `app.js`;
+the DS screens are untouched (`docs/widescreen.md` "0.51").
+
+**The Treant's thump no longer splits the background at a room's end.** The thump shakes the screen, a pixel sideways in
+some frames, by moving the geometry, not the layers' data; at 7:0:5's left end the two far layers (the ruined wall, the
+sky) are mirrored into the side about their ends as the data gives them, so the layer moved and its mirror didn't, and
+a seam of the brown behind showed at each. The mirror now follows the layer's own tiles (`layer_jolt`).
+
+**The dark rooms stay dark to the picture's edge at their ends.** The darkness is a grid of quads 256 px either side of
+the player, enough for the DS screen; at a room's end the wide picture reaches further on the far side, and with the
+player near the end that part showed lit (7:0:7's right end: the left 58 columns at 16:9). At a room's end the sides
+and the middle now draw the grid once more beyond its edge (`dark_pass`). 7:0:7 and 7:2:10 are the wide dark rooms.
+
+**Dagon's tip says "its water jet attack"** (was "a jet").
+
+PC: the thump filmed frame by frame at 7:0:5's left end (the seams in three frames before, none after; everything else,
+DS screens included, byte for byte) and its right end (unchanged); 7:0:7 and 7:2:10 at both ends at 16:9 and 3:2 (dark
+to the edge, DS screens byte for byte); the room scan at all four widths against the last: 3,704 of 3,709 shots
+identical each, the four dark-room ends changed, and one column of 2:1:16's first shot (2-7 px: the first frame after the warp,
+where the far layer's tiles and its data disagree by a pixel; the mirror now meets the tiles); every frame of the
+scan's walk at 16:9, 0.50's way against 0.51's: 160 of 228,154 differ, all the dark-room ends, the thumps, or one
+outermost column in frames where a layer moved a pixel (`docs/roomscan.md` "0.51"); `tests/boss` and the boss page's
+text check (24 runs, 0 faults). **Only a device shows:** the thump at 7:0:5's left end and the dark rooms'
+ends on the Duo.
+
+### 0.50 (2026-12-18)
+**DROPS: a card opens its enemy's page; the drops are tapped there.** The user, after the touch review
+(`docs/touch-targets.md`): "For the DROPS, we can make it nested so tapping on the card opens it full panel, then you
+can tap the drop there to start tracking". 0.47-0.49 shared each card's right side between its two drops (27-42 dp
+tall on the Duo, 21-24 on the Pocket S) and left the card itself only its picture, name row and RESISTS. Now the whole
+card opens a page (`app.js` `drawEnemy`): the name and number, the picture with KILLED, HP, EXP and SP beside it, the
+drops as tall bars (48 dp or more on every layout: `max(30, ceil(48 * dpr / S))` page px, the two areas meeting) with
+the chance at your LCK, the kills that takes on average and how many you hold (TARGET on PLANNER's own, with its gold
+edge), WEAK and RESISTS wrapped whole, where it lives (HERE in gold) and the game's description, in one list that
+scrolls, BACK under it. On short pages (DOMINUS, ORIGINAL's top display) the drops come straight under the name, so
+they need no scroll, and where two stacked bars still wouldn't fit in view (DOMINUS at TAB SIZE LARGE and LARGER, the
+Konkr's DOMINUS at any) they stand side by side, their names wrapped, the two tap areas meeting at the gap's middle. A
+drop tapped opens PLANNER's view as before (`planOpen`), whose BACK now comes back to the
+enemy page; the DROPS tab, from either, goes back to the cards. A kill with the page open picks the kill's card for
+the cards (HIGHLIGHT LAST KILL) and leaves the page as it is.
+
+**QUESTS' rows 15 page px tall** (11 before; the user: "Quest LOG we can increase the sizing a little bit to help"):
+20-26 dp on the Duo, 20 on the Konkr and on the Pocket S at 4x (14-19 and 11 before). **A tap acts on what the finger
+went down on** (`pointerup`'s `find(d.p)`), not where it lifted: through 0.49 a tap that wobbled up to the slop (8 dp)
+near a row's edge could pick the next quest.
+
+**The panel scales up one more step on a tall screen** (the user: "Let the panel scale up one more step"):
+`MainActivity.panelScale()` clamps to 1-4 (1-3 since 0.40). Only displays 1280 rows or more change: the Pocket S's
+2560 x 1440 draws the drawer's page at 4x, 256 x 360 page px in its 1024 px (the Duo drawer's page), and DOMINUS 256 x
+264; everything on its panel a third bigger (tab bands 48 dp at TAB SIZE NORMAL, 42 before).
+
+**Stella's solo fight gets her own tip** (below, "After 0.49").
+
+PC: `tests/tabtap` with the Konkr's and Pocket S's layouts added (eight), `tests/planner`, `tests/lastkill`
+(`killtest.py`), the text check with the enemy page for all 129 ordinary enemies and three more sizes (Konkr DOMINUS,
+the Pocket S's drawer and DOMINUS at 4x), `tests/boss`, the guide and the end card. **Known, older than 0.50:** at
+the Konkr's DOMINUS (384 x 448 at 2x, a size the text check gained here) MASTERY's summary line runs past the edge and
+DROPS cards' clipped names meet KILLED; 0.49's panel does the same there. **Only a device shows:** the
+enemy page and its drops by finger, the quest rows, the Pocket S's panel at 4x (the WebView's own rounding of its
+size).
+
+### After 0.49 (2026-12-18; built as 0.50)
+**Stella's solo fight gets her own tip.** The user: "Stella is fought earlier in game before her dual fight with
+Loretta. Tip shows the dual fight. There's a story falg of talking to Wind and finding out his real name that happens
+after wards, or the flag of using the cog on the machine to open the door. Set it so her solo fight tip is shown if one
+of those flags isnt set yet". The boss page (`app.js` `stellaSolo`) now picks Stella's own tip (0x91) for a fight with
+Stella or Loretta while either story flag is clear, and the sisters' tip once both are set. Both flags were found in
+the ROM (`RAM-MAP.md` 0x02111BB0): bit 30 is set by Wind's scene as he tells his real name ("It's Eric. Eric
+Lecarde."), bit 10 as the cog goes into its machine in the Tower of Death ("Cog is inserted. We can get through
+now!"). Through 0.49 the page went by Stella's full HP (1875 alone in the Tower of Death, 2500 with her sister), and
+any fight with Loretta in it got the sisters' tip; the Boss Rush still goes by full HP. PC: `tests/boss/boss.sh`
+(bosspage's 15 new cases, the real Stella dump as a first playthrough has it), the boss page's text check (45 runs, 0
+faults); her solo fight played to its end in the
+driver with bits 9, 10 and 30 clear (`tests/boss/watch.py` with a scratch variant: GOD, her HP set to 1 at 15 s, the
+take run on through the scene after; `~/por-work/boss/watch50`, game art): only Stella is ever read as a boss, Loretta
+coming for her in the scene isn't (her object is no boss id), and bit 9 is set as that scene ends, bits 10 and 30 still
+clear. In that take 0.49's full-HP rule gave her own tip too (1875 in the Tower of Death), so what showed the
+sisters' tip in the user's game isn't known; the new rule doesn't go by her HP. **Only a device shows:** her solo fight
+in a real playthrough.
+
+### 0.49 (2026-12-17)
+**The partner's small portrait moves with the HUD whole.** Seen on the Duo in the user's game (their "take a screenshot
+of top screen", then "Fix and build 0.49"). With the partner called out (A), the game draws a small portrait of them
+beside the big one. In 0.48 the right half of its frame stayed at the HUD's old place, 43 px in at 16:9, and the moved
+portrait lost its edge. The frame's two right quads reach x 193, and 0.48's 3D HUD box ended at 192 exactly (16 px of
+slack on the left and top, none on the right). `gpu3d/wide3d.c` `hud_run` now allows 16 px past 192 on the right too.
+No PC check of 0.48 had called the partner out.
+
+**Legion's tip** opens with the user's own words ("Also add to legion's boss tip that attacking the mass leads to parts
+falling off. You need to get to the cetner before you can start damaging it"): "Attacking the mass makes parts fall off
+it, but you need to get to the center before you can start damaging it." It replaces the takes' "While the shell of
+bodies holds, hits do nothing" (`tests/boss/README.md` "The tips").
+
+**Checked on the PC** (pictures `..\Renders\hud-0.49`, game art, local only):
+- 0.48's driver against 0.49's with the partner called out (mid-room, Jonathan leading, a room's right end) and sent
+  away (the left end; the right end after A again): every DS screen identical; with the partner out the wide pictures
+  differ only at the small portrait (columns 181-235, rows 2-22), now drawn whole at the edge as the game draws it; with
+  it sent away, identical.
+- 0.48's walks without the partner (mid-room, both ends, after a hit, the pause menu, Master's Keep, low HP, Y / X /
+  L, Europe): every picture identical to 0.48's. `POR_WIDE_HUDSTILL=1`: still 0.47's pictures exactly.
+- The room scan at 16:9 and 3:2 against 0.48's: all 3,709 pictures identical at each, every flag the same (the scan
+  has one hero, so the partner's portrait never shows in it).
+- Legion's tip: `boss.sh` passes (every tip reached); the boss page's text check, 32 fights at five sizes, three TAB
+  SIZEs and three saves, hint hidden and shown: 45 runs, 0 faults.
+
+**The APKs:** `Portrait of Ruin Dual 0.49.apk` (SHA-256 `cbd2c059...`) and `0.49 DEV.apk`; against 0.48 only the
+manifest, the signature files, `app.js` (the version and Legion's tip), `classes.dex` and the library differ. No DEV
+code in the release, no ROM pieces. The patch against 0.48's: the box's line and its comment in `wide3d.c`.
+
+**Only a device shows:** the partner's portrait whole at the edge (the Duo, where 0.48 showed the fault), and Legion's
+tip on the boss page. **On the Konkr since Dec 17 22:57 with the Europe ROM picked (the user's "Install onKonkr with
+the EUR rom"; no game started there yet); not on the Duo, not published.**
+
+### 0.48 (2026-12-17)
+**The HUD at the wide picture's left edge** (the user's "Also slide over HP bar on display to left aligned in wide
+rooms"; Order of Ecclesia Dual 0.6's change, ported). In WIDE the HP and MP box and the partner's portrait sit at the
+picture's left edge, as they sit at the DS screen's. Through 0.47 they stayed at their place on the DS screen, 43 px
+in from the edge at 16:9 with the room showing beside them. Beside a room one screen wide (bordered both sides) the
+HUD keeps to the room's left end, by the border. Outside play (pages, menus) nothing moves. Core and app (`docs/widescreen.md` "0.48"):
+- **How far:** `clamp(out_l, 0, extra) - extra`, with the room's edges (`gpu3d/wide3d.c` `edge_read_frame`,
+  `por_edge_t.hud`), in play only.
+- **The box** (sprites, `gpu2d/obj.c` `hud_run`): the run from the HP bar's first tile to the frame's last piece.
+  Damage numbers come before it in the sprite list and stay where they are.
+- **The portrait** (3D, `gpu3d/wide3d.c` `hud_run`): the screen-fixed quads tagged 0 in the HUD's corner, drawn
+  moved from the third shadow; only the bands holding the HUD's rows are drawn for it (`raster/workers.c`,
+  `bands.c`), a quarter of a frame.
+- **The middle's HUD rows** (`gpu2d/line.c`): rows 0-33 composed again with the HUD moved.
+- **Touches** (`ScreenView`, `Native.frame`'s `info[2]`): a touch on the HUD's corner of the picture maps to the HUD's
+  place on the DS screen; through 0.47 the top 32 rows mapped to the HUD's old place.
+- Desktop only: `POR_WIDE_HUDSTILL=1` keeps 0.47's place.
+
+**Checked on the PC** (pictures `..\Renders\hud-0.48`, game art, local only):
+- **Old driver against new**, the same walks (mid-room, both room ends, walking after a hit, the pause menu, Master's
+  Keep, HP at 5, Charlotte leading, the Europe build): every DS screen identical; the wide pictures differ only in the
+  HUD's box (columns 4-222, rows 0-23 at 16:9), and not at all in Master's Keep and the pause menu.
+  `POR_WIDE_HUDSTILL=1` gives 0.47's pictures byte for byte. Through a door the game stays in play and the HUD follows
+  the room's edge.
+- **The room scan** at 16:9, 5:3, 16:10 and 3:2 (`tests/roomscan`, 3,709 shots each). At 16:9 and 3:2 against 0.43's
+  scans (the core's last change), shot by shot (`hudcmp.py`, new): 3,039 pictures changed, every changed pixel inside
+  the HUD's box, the other 670 (rooms one screen wide, frames outside play) unchanged, every game screen identical,
+  and every flag but `hud` the same. The HUD where it belongs: `checkshots.py`'s `hud` (retuned for this HUD) 0
+  flagged; `hudcheck.py` (the HUD's own colours) 2 flagged at each width, both false (the game drew the portrait a few
+  rows lower in those frames; the wide picture's portrait is the game's to the pixel). At 16:10 and 5:3, against
+  Dec 9's scans: every flag but `hud` the same.
+- The text checks, `tabtap.sh`, `killtest.py`, `boss.sh` and `planner.sh` aren't rerun: the panel is 0.47's.
+
+**The APKs:** `Portrait of Ruin Dual 0.48.apk` (SHA-256 `86676145...`) and `0.48 DEV.apk`, the source zip made after
+them. Against 0.47 only the manifest, the signature files, `app.js` (its version line), `classes.dex` and the library
+differ. The release library has no DEV code (`devGod`, `Native_dev`) and no desktop switch's name. `romcheck` finds no
+ROM pieces in either. The patch (`native/seedless-dual.patch`) against 0.47's: `wide.h`, `wide.c`, `obj.c`, `line.c`,
+`wide3d.c`, `workers.c` changed and `bands.c` new to it. Every changed file keeps 0.47's count of non-ASCII bytes.
+
+In the driver the HUD is at the edge from the first frame after a state load, and with REWIND held.
+
+**Only a device shows:** the HUD at the edge while playing (Duo 16:9, the Konkr's 3:2), its frame cost (a third pass
+for 34 rows and a quarter of a 3D frame each frame in play), touches on the HUD, and no flicker between the edge and
+the DS place in long play. **On the Duo since Dec 17 06:23** (over 0.45, saves kept; not started there yet), not
+published. It has 0.47's PLANNER.
+
+### 0.47 (2026-12-17)
+**PLANNER** (Dawn of Sorrow Dual's and Order of Ecclesia Dual 0.18's, the user's "Let's add the planner tab from Dawn of
+Sorrow and OoE to this game. Check to see interaction when a boss HP bar is also up", then "One change in planner, let
+it start by tapping on a drop listed in the DROP tab instead of its own tab"). No new tab: a drop tapped on a DROPS card
+opens its planner view (The panel, above).
+- **The count** (`TargetWatch.java`, new, plain Java): Ecclesia's, its counting written for this game's per-enemy kill
+  counts (0x02111D76, 155 u16). Every 4 frames in a game (state byte 0x020F6284: play, pause, a shop, the quest menu;
+  not the title), the target's enemies' kills since the last read are counted; any count going down, or more than 8
+  kills in all at once, is a load or a rewind and counts nothing. So are the 60 frames after a state load from the
+  pause menu or the launcher. Held = the bag's nibble, both players' gear (`WORN`), or a skill owned (drop ids from
+  0x150). A copy got while counting: GOT ONE AFTER n KILLS. Europe's addresses 0x3520 on. Kept in the prefs (`plan*`)
+  and handed to the page by `LinkBridge.plan()` / `planSet` / `planReset` / `planPin` / `planInfo`.
+- **The page** (`app.js` "PLANNER"): drop tap areas on every card (`clipHit`, name `drop:<card>:<i>`), the view
+  (`drawPlan`: held, the target's line with STOP and RESET, a preview with TRACK THIS, the enemies best first with
+  AVG and 9 IN 10 BY, HERE in gold), the gold edge on the target's drop bar. On the Link (no `Native.plan`) the page
+  counts by its own polls, by the same rules; no new `hex()` reads, so the Link's BLOCKS are unchanged.
+- **The pin** (`ScreenView.drawPin`, `BossBars.pinTop` / `pinLowest` / `osdTop(bars, pin)`): in the boss bars' column,
+  under the bars and sliding with them; the OSD under the pin.
+
+**A card's tap areas changed:** right of the picture, from the stats line down to the WEAK line, a tap now opens a
+drop's planner view (the first drop's area takes the stats line and its bar, the second's its bar and WEAK: 24 and 21
+page pixels tall, as tall as the card allows). The picture, the name
+row and the RESISTS line still pick the card for its description. `tests/lastkill/killtest.py` and
+`tests/tabtap/tabtap.py` now pick a card by its picture.
+
+**Checked on the PC:**
+- `tests/planner/planner.sh` (new): `TargetWatchTest.java` 67 of 67 (the real kills of enemies 71, 68 and 67 counted as
+  the game counts them, loads counting none, the pin never over a bar shown whole in 36,000 frames of random fights);
+  `plantest.py` all passed on the Link's page (its own count equal to `TargetWatch`'s over 38 polls of real dumps) and
+  the Dual's (e.g. drop 100 on card 71 at LCK 86: 10.36%, AVG 10, 9 IN 10 BY 22; LCK +40 hands "13.36%  AVG 7" to the
+  app once).
+- The pin with the bars: `pinrender.py`'s sheet at 4:3, 3:2 and 16:9 (`..\Renders\planner-0.47\pin-with-boss-bars.png`,
+  no game art). While a bar pops up (200 ms) or fades (500 ms) the pin slides with it and may cross its half-drawn
+  part; it never covers a bar shown whole. In 4:3's 68 DS px column the odds are left out and a long name is cut.
+- The text check (`linktest.py --tabs=plan`: every drop of the cards in view, the item most enemies drop, the longest
+  name; as the target at 99,999 kills, pinned, as a preview, and on the Link) at every size and TAB SIZE with the
+  other tabs: USA 45 runs (3 saves, 5 sizes, 3 TAB SIZEs), Europe's DROPS and PLANNER 45 runs, 0 faults. DOMINUS on
+  the Konkr (384 x 448 at 2x, not one of the standing sizes) has 2-4 faults a save: a card's clipped name ("R..")
+  meeting its KILLED count. 0.46's page has the same four on the same save, so they're older than PLANNER;
+  `tabtap.sh` (3,104 and 3,169 checks: the drop areas, a 5 dp wobble, the plates 48 dp or more);
+  `killtest.py`, `boss.sh`, `tests/talk/textcheck.sh`, `guidetest.py`, `endtest.py` good and bad (from a copy) and
+  the Link's BLOCKS pass.
+- **The APK** against 0.46: only the manifest, the signature files, `app.js` and `classes.dex` differ; the library is
+  0.46's byte for byte (and 0.45's, 0.43's), no DEV code. The dex has `TargetWatch`. No ROM pieces.
+- **The encoding:** every source keeps 0.46's count of non-ASCII bytes; the new files are ASCII; the porting log's
+  pattern finds nothing in `app`.
+
+**Only a device shows:** the pin as Android draws it and its slide with real bars, the count with the panel shut
+(and its cost: four small reads every 4 frames), the prefs across a restart, a state loaded from the pause menu while
+counting, and the drop taps by finger (the areas are 27-42 dp tall on the Duo, under 48 because the card is 68 page
+pixels for both drops). App only. **Not on a device, not published**; 0.48 has it.
+
+### 0.46 (2026-12-16)
+**The panel's font keyed by the text's own codes** (Order of Ecclesia Dual 0.17 found the fault in its copy of the
+same code). The game's 8 px font (`/font/LD_font_u8.DAT`) keeps its first 192 glyphs in the text's byte order: ASCII
+from 0x20, then the 96 characters of the game's text table (`por.js` `SPECIAL`: the accented capitals and small
+letters, the ligatures, curly quotes, the ellipsis, the euro and the rest). `POR.font8()` keyed them by id + 0x20, as
+if they were Latin-1. So past ASCII a character drew with another one's glyph (97 of them: an E with an acute drew as
+an oe) or with none, a 4 px gap (52 of the text's own characters, every small accented letter among them). Now each
+glyph is keyed by the character it draws, and the panel has a glyph for all 191 of the text's characters.
+`POR.SPECIAL` and `POR.BUTTONS` are exported for the check.
+
+**Nothing on the panel looks different.**
+- The English text it shows, USA and Europe alike, has no character past ASCII but the four arrows. The font has
+  never had those, so they stay 4 px gaps (0.45's notes).
+- Of the ROM's 1,865 texts only two use the table (0x624 and 0x626, 8 and 7 characters, most likely the options
+  menu's language names), and the panel shows neither.
+- Its own strings past ASCII are the same arrows, and no text from the save or the outside reaches it (THE END's
+  signature is a drawing).
+
+So the fix is for text the panel doesn't draw yet. The Guide (`guideapp`, built from the same `por.js` and `art.js`)
+can show it: its NOTHING MATCHES line repeats what was typed in SEARCH in the game's font. An accented letter typed
+there draws right from the Guide's next build. Guide 0.3 and Link 0.1 have the old keying.
+
+**Checked on the PC:**
+- **The check:** `tests/textenc/textenc.py` (new; Ecclesia's, ported), on USA and Europe.
+  - Every text is the same as a decode made from the ROM with DSVEdit's table, 1,865 of 1,865, and the page's table
+    equals DSVEdit's.
+  - The font is in the text's order: the 26 small accented letters hold their base letter's glyph (17 fully, all at
+    least 0.67).
+  - The page's glyph for each of the 191 characters is the record at its place.
+  - 0.45's page fails it: 97 characters with another's glyph, 52 left out.
+- **The pictures:** every tab and the boss page (hint hidden and shown, the trio) at the five sizes, on the three USA
+  dumps and the three Europe ones, TAB SIZE NORMAL. 0.46's panel and 0.45's each drew 210 pictures, and all 210 are
+  the same to the pixel; the comparison does see a difference between two saves (35 of 35). The text check found 0
+  faults in all 30 runs, on both.
+- **The other panel tests:** `tabtap.sh` (2,884 checks), `boss.sh`, `killtest.py`, `tests/talk/textcheck.sh` (0
+  faults) and `guidetest.py` (ALL OK) pass. `endtest.py` passes, the good ending (81) and the bad (11). It ran from a
+  copy under `~/por-work/textenc/mirror`, so its pictures went there and not into `..\Renders`. `cardsmall.py` wasn't
+  run, since it always writes into `..\Renders`; the card draws only ASCII, whose glyphs are the same in both keyings.
+- **The APKs:** against 0.45 (release and DEV) only the manifest, `app.js`, `por.js` and `classes.dex` differ. The
+  library is 0.45's (and 0.43's) byte for byte, the certificate is the same, and the release has no DEV code. The dex
+  differs in 26 bytes (the version). The APK's `por.js`, `app.js`, `art.js` and `index.html` equal the tree's.
+- **The encoding:** the porting log's pattern finds nothing in `app`, and every file keeps 0.45's count of non-ASCII
+  bytes. The two new test files are ASCII.
+
+App only. **Not on a device, not published.**
 
 ### 0.45 (2026-12-16)
 **0.44's mangled text put right** (found while forking 0.44 into Dawn of Sorrow Dual). During 0.44's work
@@ -353,7 +700,7 @@ other character with a 4 px gap), so those hints' arrows are gaps on the panel, 
   the three picture checks need the credits frames).
 
 `cardsmall.py` always writes its page pictures to `..\Renders\endcard-small-0.44`, so 11 of them now carry Dec 16's
-date (the README there says which). **Not on a device.**
+date (the README there says which). Published on GitHub as v0.45 (the user: "Yes, publish it"). **Not on a device.**
 
 ### 0.44 (2026-12-15)
 **THE END card shrinks after it's signed, on one screen** (the user: "\"Single screen: the end card shrinks after

@@ -2,8 +2,9 @@
 """checkshots.py LOG OUT.json [--png DIR] [--keep-ppm]: checks every shot of a room-scan log (mkscan.py).
 
 Per shot (the wide picture W x 192, sides e = (W-256)/2, and the game's own screen of the same frame):
-  middle    at shift 0 the wide middle must equal the game's screen exactly (px differing)
-  black     a side much blacker than the middle's 43 columns next to it (a backdrop or room that
+  middle    at shift 0 the wide middle must equal the game's screen exactly (px differing), but for the HUD's
+            corner (rows 0-33, DS columns 0-191) when the HUD has moved out of it (0.48, below)
+  black    a side much blacker than the middle's 43 columns next to it (a backdrop or room that
             stops short: past a room's end, or a side pass not drawn); `blackcols`: side columns
             pure black over rows 32-191 while that edge of the middle is not
   wrap      a side that repeats the far edge of the DS screen (a layer wrapping round)
@@ -13,7 +14,12 @@ Per shot (the wide picture W x 192, sides e = (W-256)/2, and the game's own scre
             0 there means the wide view didn't stop and shows what's past the room's edge
   border    rooms one screen wide: both sides must be the border (not black, not the room)
   sprites   each room sprite (OAM priority 1-3) found where the room puts it (x + e - shift)
-  hud       (hudcheck.py) the HUD at its DS place whatever the shift
+  hud       (0.48, Order of Ecclesia Dual 0.6's check) the HP and MP box (the run of sprites from the HP bar's first
+            tile to the frame's last piece, as gpu2d/obj.c takes them) at the picture's left edge, or beside a
+            border at a narrow room's left end: column `out` (the log's `oam: shift S out L/R`, the columns past
+            the room's left end) whatever the shift. Through 0.47 the HUD stayed at its DS place (column e);
+            --hudstill checks that (a scan of an older build, or POR_WIDE_HUDSTILL=1). hudcheck.py checks the
+            same from the pixels alone, portrait included
 Writes OUT.json (one entry per shot; `sheet` marks each room's left end, middle and right end for the
 contact sheets); with --png, every shot's wide picture and game screen as PNG (game art: scratch only,
 for sidetruth.py and the sheets); the PPMs are deleted unless --keep-ppm."""
@@ -28,6 +34,7 @@ from PIL import Image
 log, out = sys.argv[1], sys.argv[2]
 pngdir = None
 keep = '--keep-ppm' in sys.argv
+hudstill = '--hudstill' in sys.argv
 for i, a in enumerate(sys.argv):
     if a == '--png':
         pngdir = sys.argv[i + 1]
@@ -62,11 +69,14 @@ for ln in open(log, errors='replace'):
         continue
     if ln.startswith('oam: shift'):
         oam = cur['oam'] if cur else None
+        m = re.match(r'oam: shift -?\d+ out (\d+)/(\d+)', ln)
+        if m and cur:
+            cur['out'] = (int(m.group(1)), int(m.group(2)))
         continue
     m = re.match(r'oam +(\d+) y +(\d+) x +(-?\d+) sh (\d) sz (\d) rs (\d) mode (\d) tile +(\d+) prio (\d) pal +(\d+)', ln)
     if m and oam is not None:
         i, y, x, sh, sz, rs, mode, tile, prio, pal = (int(g) for g in m.groups())
-        oam.append((x, y, sh, sz, rs, mode, prio))
+        oam.append((x, y, sh, sz, rs, mode, prio, i))
         continue
     m = re.match(r'room \S+ state (\w+):(.*)', ln)
     if m and cur:
@@ -90,6 +100,35 @@ def jump(a, b):
     return np.abs(a - b).sum(axis=-1)
 
 
+HUD_ROWS, HUD_COLS = 34, 192   # gpu2d/wide.h POR_HUD_ROWS / POR_HUD_COLS
+
+
+def hud_run(oam):
+    """the HUD's sprites as gpu2d/obj.c hud_run takes them: from the HP bar's first tile (8x8 at 36, 2) to the
+    frame's last piece (32x8 at 68, 16), all priority 0 inside the corner, at least 16; boxes (x, y, w, h).
+    The log lists entries parked at y 192 too (hidden ones look the same): those are skipped, as obj.c skips
+    hidden ones"""
+    run = []
+    for (x, y, shp, sz, rs, mode, prio, i) in oam:
+        if y >= 192 and not rs:
+            continue
+        ok = not rs and (shp, sz) in OBJ and prio == 0
+        if ok:
+            w, h = OBJ[(shp, sz)]
+            ok = x >= 0 and x + w <= HUD_COLS and y + h <= HUD_ROWS
+        if not ok:
+            run = []
+            continue
+        if not run and not ((shp, sz) == (0, 0) and x == 36 and y == 2):
+            continue
+        run.append((x, y, w, h))
+        if (shp, sz) == (1, 1) and x == 68 and y == 16:
+            if len(run) >= 16:
+                return run
+            run = []
+    return []
+
+
 results = []
 full = {os.path.basename(sh['base']): sh['base'] for sh in shots}
 for sh in shots:
@@ -111,11 +150,42 @@ for sh in shots:
     blk = lambda a: (a.sum(axis=-1) == 0)
     res['dark'] = float(blk(game).mean())
     res['lum'] = float(game.mean())
+    inplay = sh.get('state') == '02'
+    # the HUD (0.48): its sprites' boxes, and the column it belongs at (e: its DS place, through 0.47)
+    hud = hud_run(sh['oam']) if inplay else []
+    res['out'] = list(sh.get('out', (0, 0)))
+    hx = e if hudstill else min(max(res['out'][0], 0), e)
+    moved = bool(hud) and hx != e
     # middle
     if s == 0:
-        res['middle_diff'] = int((np.abs(mid - game).sum(axis=-1) > 0).sum())
+        same = np.abs(mid - game).sum(axis=-1) == 0
+        if moved:
+            same[:HUD_ROWS, :HUD_COLS] = True
+        res['middle_diff'] = int((~same).sum())
         if res['middle_diff']:
             flags.append('middle')
+    # the HUD where it belongs (from Order of Ecclesia Dual 0.6's check): its sprites' boxes from the game's screen,
+    # against the wide picture at column hx and at every column 0..e. The boxes hold see-through pixels, where the
+    # room behind matches at whatever column lines it up. Portrait of Ruin's frame pieces are more than half
+    # see-through, so a HUD in its place scores 0.40-1.00 at hx (Ecclesia's rule, 0.45 and within 0.05 of the best
+    # column, flagged 599 good shots of 3,709 at 16:9), and a HUD left at its DS place scores 0.85 or more there
+    # when the room behind lines up too. So: the score at hx at least 0.35 and no other column at 0.85 or more. Tried
+    # on 400 shots of each 16:9 scan: 0.48's all pass; 0.43's (the HUD at its DS place) checked for the edge fail
+    # 285, and the rest are rooms one screen wide (the same place) or a room's end, where the room behind lines up at
+    # hx itself: hudcheck.py (the HUD's own pixels) catches those
+    if hud:
+        mask = np.zeros((HUD_ROWS, HUD_COLS), bool)
+        for (x, y, w, h) in hud:
+            mask[y:y + h, x:x + w] = True
+        g = game[:HUD_ROWS, :HUD_COLS]
+        def hscore(X):
+            return float((np.abs(wide[:HUD_ROWS, X:X + HUD_COLS] - g).sum(axis=-1) == 0)[mask].mean())
+        scores = [hscore(X) for X in range(0, e + 1)]
+        best = int(np.argmax(scores))
+        res['hud'] = [hx, best, round(scores[hx], 2), round(scores[best], 2)]
+        other = max([v for X, v in enumerate(scores) if X != hx] or [0.0])
+        if scores[hx] < 0.35 or other >= 0.85:
+            flags.append('hud')
     # sides: black share against the middle's 43 columns next to them
     rows = slice(32, 192)
     lb, rb = blk(wide[rows, :e]).mean(), blk(wide[rows, e + 256:]).mean()
@@ -127,7 +197,6 @@ for sh in shots:
     mr_full = bool(blk(mid[rows, 252:]).all())
     res['blackcols'] = [lcols, rcols]
     narrow = sh['W'] <= 256
-    inplay = sh.get('state') == '02'
     if inplay and not narrow:
         if lb > mlb + 0.25 and lb > 0.3:
             flags.append('black-left')
@@ -181,7 +250,7 @@ for sh in shots:
             flags.append('border-wrap')
     # room sprites (OAM priority 1-3): where the room puts them
     sp = []
-    for (x, y, shp, sz, rs, mode, prio) in sh['oam']:
+    for (x, y, shp, sz, rs, mode, prio, i) in sh['oam']:
         if prio == 0 or y >= 192 or rs or (shp, sz) not in OBJ:
             continue
         w, h = OBJ[(shp, sz)]

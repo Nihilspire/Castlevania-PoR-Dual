@@ -211,9 +211,12 @@ JNIEXPORT jint JNICALL J(frame)(JNIEnv *env, jclass c, jintArray game, jintArray
     }
     (*env)->SetIntArrayRegion(env, other, 0, 256 * 192, (const jint *)top_px);
     /* info[1]: at a room's end the wide picture is drawn from a moved view;
-     * picture column x is DS screen column x - extra + info[1] */
-    jint iv[2] = { w, w > 256 ? por_wide_frame_shift() : 0 };
-    (*env)->SetIntArrayRegion(env, info, 0, (*env)->GetArrayLength(env, info) >= 2 ? 2 : 1, iv);
+     * picture column x is DS screen column x - extra + info[1].
+     * info[2] (0.48): the HUD's move; in its corner (gpu2d/wide.h POR_HUD_ROWS x POR_HUD_COLS) picture column x is
+     * DS screen column x - extra - info[2] */
+    jint iv[3] = { w, w > 256 ? por_wide_frame_shift() : 0, w > 256 ? por_wide_frame_hud() : 0 };
+    jsize n = (*env)->GetArrayLength(env, info);
+    (*env)->SetIntArrayRegion(env, info, 0, n >= 3 ? 3 : n >= 2 ? 2 : 1, iv);
     nds_frame_info_t fi;
     nds_frame_info(N, &fi);
     return (jint)fi.frame_counter;

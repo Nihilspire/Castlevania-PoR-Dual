@@ -10,7 +10,7 @@ lines over the fight dumps in DUMPDIR (boss.sh makes them), "name json" each. Th
 each step is one poll (__test.poll), with the RAM the server then serves and window.__boss as Native.boss's answer.
 Native.panel records each open and close and calls onPanel afterwards, as the app does.
 Fails on any page error."""
-import base64, http.server, json, os, sys, threading, urllib.parse
+import base64, http.server, json, os, struct, sys, threading, urllib.parse
 from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -28,6 +28,20 @@ def check(name, ok, info=''):
     print('%s %s%s' % ('PASS' if ok else 'FAIL', name, '  (%s)' % (info,) if info != '' else ''), flush=True)
     if not ok:
         fails.append(name)
+
+
+STORY, AREA = 0x111BB0, 0x111785
+WIND_NAMED, COG_IN = 1 << 30, 1 << 10   # story bits (app.js stellaSolo, 0.50)
+
+
+def with_story(b, clear=0, area=None):
+    """a copy of dump b with story bits clear cleared at 0x02111BB0, and the area byte set if given"""
+    b = bytearray(b)
+    s = struct.unpack_from('<I', b, STORY)[0] & ~clear
+    struct.pack_into('<I', b, STORY, s)
+    if area is not None:
+        b[AREA] = area
+    return bytes(b)
 
 
 def with_sanctuary(b, on):
@@ -256,23 +270,41 @@ with sync_playwright() as p:
     pg.evaluate('window.__minScale = 0; window.__tabSize = 0; relayout()')
     over(); calls()
 
-    # 10. which tip: every boss alone, the fights of several, Stella and Death by their full HP, two Creatures
+    # 10. which tip: every boss alone, the fights of several, Stella by the story (0.50) or her full HP, Death by his
+    # full HP, two Creatures
     for i in range(0x81, 0x9B):
         s = step([b(i, 1000, 1000)])
         check('0x%x alone: a tip' % i, bool(s['tip']), s['tip'][:30])
         if str(i) in TIPS and s['tip'] == TIPS[str(i)]:
             used.add(str(i))
-    for name, fight, want in (
-            ('trio', [b(0x87, 3800, 3800), b(0x88, 3500, 3500), b(0x89, 3200, 3200)], 'trio'),
-            ('Grant left', [b(0x88, 900, 3500)], 'trio'),
-            ('Stella alone (1875)', [b(0x91, 1875, 1875)], str(0x91)),
-            ('Stella in the sisters\' fight', [b(0x91, 2500, 2500)], 'sisters'),
-            ('the sisters', [b(0x91, 2500, 2500), b(0x92, 2500, 2500)], 'sisters'),
-            ('Death in his tower (3333)', [b(0x90, 3333, 3333)], str(0x90)),
-            ('Death in the last fight (4444)', [b(0x90, 4444, 4444)], 'dracula')):
-        s = step(fight)
+    stella, sisters = [b(0x91, 1875, 1875)], [b(0x91, 2500, 2500), b(0x92, 2500, 2500)]
+    neither, cog, named = (with_story(BASE, WIND_NAMED | COG_IN), with_story(BASE, WIND_NAMED),
+                           with_story(BASE, COG_IN))
+    for name, fight, ram, want in (
+            ('trio', [b(0x87, 3800, 3800), b(0x88, 3500, 3500), b(0x89, 3200, 3200)], BASE, 'trio'),
+            ('Grant left', [b(0x88, 900, 3500)], BASE, 'trio'),
+            # the user's rule (0.50): her solo fight's tip until Wind has told his name and the cog is in
+            ('Stella, neither flag', stella, neither, str(0x91)),
+            ('Stella, the cog in, Wind not named', stella, cog, str(0x91)),
+            ('Stella, Wind named, no cog', stella, named, str(0x91)),
+            ('Stella at 2500, neither flag', [b(0x91, 2500, 2500)], neither, str(0x91)),
+            ('Loretta alone, neither flag (after the solo fight)', [b(0x92, 2500, 2500)], neither, str(0x91)),
+            ('the sisters, neither flag', sisters, neither, str(0x91)),
+            ('Stella at 1875, both flags', stella, BASE, 'sisters'),
+            ('Stella at 2500, both flags', [b(0x91, 2500, 2500)], BASE, 'sisters'),
+            ('the sisters, both flags', sisters, BASE, 'sisters'),
+            ('Loretta alone, both flags', [b(0x92, 2500, 2500)], BASE, 'sisters'),
+            # the Boss Rush (area 10): by her full HP, as 0.38-0.49 did everywhere
+            ('Boss Rush: Stella at 1875', stella, with_story(neither, area=10), str(0x91)),
+            ('Boss Rush: Stella at 2500', [b(0x91, 2500, 2500)], with_story(neither, area=10), 'sisters'),
+            ('Boss Rush: the sisters', sisters, with_story(neither, area=10), 'sisters'),
+            ('Death in his tower (3333)', [b(0x90, 3333, 3333)], BASE, str(0x90)),
+            ('Death in the last fight (4444)', [b(0x90, 4444, 4444)], BASE, 'dracula')):
+        s = step(fight, ram=ram)
         check('tip for %s' % name, s['tip'] == TIPS[want], s['tip'][:40])
         used.add(want)
+    RAM['cur'] = BASE
+    over(); calls()
     s = step([b(0x94, 4000, 4000), b(0x94, 4000, 4000, 1)])
     check('two Creatures: the note', s['tip'] == tip(0x94) and s['note'] == 'Two of them: each has its own bar.', s['note'])
     s = step([b(0x94, 4000, 4000)])
@@ -316,7 +348,12 @@ with sync_playwright() as p:
             continue   # Europe: the reader's own test; the page here has the USA ROM
         over(); calls()
         want = json.loads(js)
-        s = step(js, ram=open(os.path.join(DUMPS, name + '.bin'), 'rb').read())
+        ram = open(os.path.join(DUMPS, name + '.bin'), 'rb').read()
+        if name.startswith('stella'):
+            # made from the 1000% save, where Wind has told his name and the cog is in; at her solo fight in a
+            # playthrough neither has happened yet (0.50)
+            ram = with_story(ram, WIND_NAMED | COG_IN)
+        s = step(js, ram=ram)
         if not want:
             check('%s: no boss, no page' % name, not s['on'], s['on'])
             empty += 1

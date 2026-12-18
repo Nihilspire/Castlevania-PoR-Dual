@@ -145,19 +145,23 @@ with sync_playwright() as p:
     def scroll(v):
         return pg.evaluate('__test.scroll("drops", %d)' % v)
 
-    def tap_card(eid):
-        """the player picks card eid with a real tap (scrolling to it first if need be; a tap on the picked card
-        would unpick it)"""
+    def tap_card(eid, back=True):
+        """the player picks card eid with a real tap (scrolling to it first if need be). Since 0.50 the tap opens its
+        enemy page; with back, its BACK then taps back to the cards, the card picked"""
         st = pg.evaluate('__test.state()')
-        if st['dropSel'] == eid:
+        if back and st['dropSel'] == eid and st['enemyView'] < 0:
             return
         for v in (None, st['drops'].index(eid) * 74):   # one column here: card i's top at 74 i
             if v is not None:
                 scroll(v)
-            h = [x for x in hits() if x['card'] == eid]
+            h = [x for x in hits() if x['card'] == eid and not x['name']]
             if h:
                 r = h[0]['r']
                 pg.mouse.click(r[0] + r[2] / 2, r[1] + r[3] / 2)
+                if pg.evaluate('__test.state().enemyView') != eid:
+                    raise SystemExit('card %d tapped: no enemy page' % eid)
+                if back:
+                    pg.evaluate('__test.tap("enemy:back")')
                 return
         raise SystemExit('card %d never in view' % eid)
 
@@ -204,10 +208,16 @@ with sync_playwright() as p:
     check('their pick and scroll kept with no new kill (k06-k13)', kept, (s['dropSel'], s['scroll']['drops']))
     check('the text box without LAST KILL on another card', not s['help'].startswith('LAST KILL'), s['help'][:40])
 
-    # 4. the next real kill (68) picks again
+    # 4. the next real kill (68) picks again; (0.50) with another card's enemy page open, the page stays and the
+    # cards after its BACK show 68 picked and in view
     scroll(0 if mx // 2 != 0 else mx)
+    tap_card(other, back=False)
     s = poll(K[14])
     check('kill 68 picks its card', s['dropSel'] == 68 and s['lastKill'] == 68, (s['dropSel'], s['lastKill']))
+    check('kill 68 with %d\'s enemy page open: the page kept' % other, s['enemyView'] == other, s['enemyView'])
+    pg.evaluate('__test.tap("enemy:back")')
+    s = pg.evaluate('__test.state()')
+    check('its BACK: the cards, 68 picked', s['enemyView'] == -1 and s['dropSel'] == 68, (s['enemyView'], s['dropSel']))
     check('68 in view', in_view(68), s['scroll']['drops'])
 
     # 5. a rewind (counts go down), a far-off state and back: nothing picked

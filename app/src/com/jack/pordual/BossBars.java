@@ -112,5 +112,29 @@ final class BossBars {
     /** Each bar's box: 17 DS px tall, 2 apart, from 4 down. */
     static final float TOP = 4f, ROW = 17f, GAP = 2f;
     /** Below the bars: where the OSD's box may start (36 DS px with none or one, under two or three). */
-    static float osdTop(int bars) { return Math.max(36f, TOP + (ROW + GAP) * bars + 4f); }
+    static float osdTop(int bars) { return osdTop(bars, false); }
+
+    /** PLANNER's pin (0.47, ScreenView.drawPin; Order of Ecclesia Dual 0.18's): a box PIN tall in the bars' column, its
+     *  top TOP with no fight. */
+    static final float PIN = 21f;
+    /** The pin's top under `bars` bars all shown: the most it goes down. (Not an overload of pinTop(long): an int
+     *  time would pick it.) */
+    static float pinLowest(int bars) { return TOP + (ROW + GAP) * bars; }
+    /** The pin's top now (0.47; the user: "Check to see interaction when a boss HP bar is also up"): under the lowest bar
+     *  shown, each bar holding its row by its alpha, so the pin slides down as a bar pops up (POP_MS) and back up as the
+     *  bottom one fades (FADE_MS, or FADE_DEAD_MS after DEFEATED) instead of jumping a row when a bar is dropped
+     *  (Ecclesia's 0.18 counts the bars). A bar shown whole is never under it: bar i holds TOP + (ROW + GAP) * i to
+     *  ROW below that, and the pin starts GAP under its foot. A bar fading out above one still shown keeps its row (the
+     *  bars below don't move up until it's dropped), so the pin doesn't either. */
+    float pinTop(long now) {
+        float top = TOP;
+        for (int i = 0; i < bars.size(); i++) {
+            float a = Math.max(0f, Math.min(1f, bars.get(i).alpha(now)));
+            top = Math.max(top, TOP + (ROW + GAP) * (i + a));
+        }
+        return top;
+    }
+    /** Where the OSD's box may start with the pin up too: under the pin at its lowest (36 DS px or more). The OSD is
+     *  centred and wide enough to reach the bars' column at every width (BOSS HINT IN THE LINK PANEL is ~170 DS px). */
+    static float osdTop(int bars, boolean pin) { return Math.max(36f, pinLowest(bars) + (pin ? PIN + GAP : 0f) + 4f); }
 }

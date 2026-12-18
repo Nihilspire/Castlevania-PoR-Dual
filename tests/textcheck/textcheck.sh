@@ -9,6 +9,11 @@
 # 0.40: and the Konkr's WIDE SINGLE SCREEN drawer (960 x 640: MainActivity.panelScale 2, the drawer PANEL_COLS
 # columns, 512 x 640 at 2x; Order of Ecclesia Dual 0.9's). SIZES="512x640 --minscale=2;..." (specs split by ;)
 # runs only those.
+# 0.47: and PLANNER's view of drops (linktest.py's "plan": the target, pinned, a preview, the Link's without PIN).
+# 0.50: and DROPS' enemy page for every ordinary enemy ("enemy"); and three more sizes: DOMINUS on the Konkr
+# (384 x 448 at 2x), the Pocket S's drawer and DOMINUS at 4x (1024 x 1440, 1024 x 1056: panelScale's cap 4).
+# 0.52: no planner view ("plan" left out); "enemy" has TRACK on each drop, half the enemies with one of their own
+# drops tracked (its count on its bar at 99999, RESET and STOP beside BACK).
 P=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$P"
 D=${DUMPS:-~/por-work/dumps}
@@ -18,14 +23,15 @@ mkdir -p ~/por-work/textcheck
 fail=0
 for ts in ${TABSIZES:-0 1 2}; do
 for ram in ${RAMS:-partial newgame_entrance save35480_keep}; do
-  SPECS=("1100x960" "1651x1080" "768x696 --minscale=3 --fixed=1" "768x1080 --minscale=3" "512x640 --minscale=2")
+  SPECS=("1100x960" "1651x1080" "768x696 --minscale=3 --fixed=1" "768x1080 --minscale=3" "512x640 --minscale=2"
+         "384x448 --minscale=2 --fixed=1" "1024x1440 --minscale=4" "1024x1056 --minscale=4 --fixed=1")
   [ -n "$SIZES" ] && IFS=';' read -ra SPECS <<< "$SIZES"
   for spec in "${SPECS[@]}"; do
     set -- $spec
     sz=$1; shift
     echo "== tab size $ts, $ram $sz $*"
     python3 tests/linktest.py "$ROM" $D/$ram.bin ~/por-work/textcheck/${ram}_${sz}_t$ts --size=$sz "$@" --tabsize=$ts --textcheck=1 \
-      --tabs=${TABS:-mastery,quests,drops,talk,boss} 2>&1 \
+      --tabs=${TABS:-mastery,quests,drops,talk,boss,enemy} 2>&1 \
       | grep -E '^(text |   |TEXT|PAGE|  )' | head -30
     [ ${PIPESTATUS[0]} -ne 0 ] && fail=$((fail+1))
   done

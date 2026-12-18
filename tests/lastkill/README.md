@@ -40,7 +40,10 @@ toggable option".
   are `window.__follow`, `__mark` and `__playing`. The page's own polls are stopped, so each step is one poll on the
   RAM the test serves. Checks:
   - the kill picked, in view, and its help line;
-  - a card the player picks, and their scroll, kept until the next kill;
+  - a card the player picks, and their scroll, kept until the next kill (since 0.50 a card tapped opens its enemy
+    page; the test taps its BACK to come back to the cards);
+  - (0.50) a kill with another card's enemy page open: the page kept, the kill's card picked and in view on the cards
+    after its BACK;
   - a rewind, a far-off state, the menu and another tab: no new mark;
   - four kinds at once, nine kills of one, and a boss: passed over; two of one enemy counted;
   - the added card for an enemy from elsewhere, gone when the place changes;

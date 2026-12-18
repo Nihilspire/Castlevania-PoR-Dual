@@ -27,6 +27,10 @@ final class ScreenView extends View {
     /** At a room's end the picture is drawn from a view moved this far right:
      *  picture column x is DS screen column x - extra + shift. */
     int shift;
+    /** 0.48: how far the HUD moved in the picture (0 or less), to sit at its left edge: in the HUD's corner (DS rows
+     *  0-33, columns 0-191) picture column x is DS screen column x - extra - hud. */
+    int hud;
+    static final int HUD_ROWS = 34, HUD_COLS = 192;   // the core's gpu2d/wide.h POR_HUD_ROWS / POR_HUD_COLS
     boolean smooth;
     /** A short message over the top of the picture for 1.5 s (0.23: the combos, quick save and load, fast forward). */
     private volatile String osd = "";
@@ -57,8 +61,8 @@ final class ScreenView extends View {
         float px = dst.height() / 192f;            // one DS pixel
         osdText.setTextSize(11 * px);
         float tw = osdText.measureText(t), pad = 6 * px;
-        // below the boss bars when there are two or three (0.38)
-        float cx = (dst.left + dst.right) / 2f, top = dst.top + BossBars.osdTop(bossBars.size()) * px;
+        // below the boss bars when there are two or three (0.38), and below PLANNER's pin (0.47)
+        float cx = (dst.left + dst.right) / 2f, top = dst.top + BossBars.osdTop(bossBars.size(), pin != null) * px;
         c.drawRect(cx - tw / 2f - pad, top, cx + tw / 2f + pad, top + 19 * px, osdBox);
         c.drawText(t, cx - tw / 2f, top + 14 * px, osdText);
     }
@@ -231,6 +235,73 @@ final class ScreenView extends View {
         }
     }
 
+    // PLANNER's pin (0.47; Order of Ecclesia Dual 0.18's, the user there: "with a way to pin it to the game screen once
+    // selected"): the target picked from a drop on DROPS, over the game in the boss bars' column at the top right (right
+    // of the partner's portrait), lilac-edged where a bar is gold; two lines: its name and how many you hold, then the
+    // kills since it was picked and the odds (or GOT ONE AFTER n KILLS in green). In a fight it sits under the bars and
+    // slides with them as they pop up and fade (BossBars.pinTop). MainActivity hands the lines over as they change
+    // (TargetWatch); null: no target (0.47-0.51 also when not pinned; since 0.52 every target is shown).
+    private volatile String[] pin;
+    private volatile boolean pinHeld, pinGot;
+    private final Paint pinName = new Paint(Paint.ANTI_ALIAS_FLAG), pinText = new Paint(Paint.ANTI_ALIAS_FLAG),
+            pinRight = new Paint(Paint.ANTI_ALIAS_FLAG), pinEdge = new Paint();
+    {
+        pinName.setColor(0xFFE8C15A);             // the launcher's gold
+        pinName.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        pinName.setLetterSpacing(0.04f);
+        pinRight.setTextAlign(Paint.Align.RIGHT);
+        pinEdge.setColor(0xFFB4A6FF);             // the launcher's lilac: not a boss bar's gold
+        pinEdge.setStyle(Paint.Style.STROKE);
+    }
+
+    /** {name, held, kills line, odds} or null; held: any held (green); got: a copy came since it was picked. UI thread. */
+    void setPin(String[] lines, boolean held, boolean got) {
+        pin = lines;
+        pinHeld = held;
+        pinGot = got;
+        invalidate();
+    }
+
+    private final Paint pinBox = new Paint();
+    { pinBox.setColor(0xC00A0920); }              // the launcher's night blue, as the bars' boxes
+
+    private void drawPin(Canvas c) {
+        String[] p = pin;
+        if (p == null) return;
+        float px = dst.height() / 192f;                // one DS pixel
+        if (px <= 0) return;
+        float[] lr = BossBars.across(dst.width() / px);
+        float left = dst.left + lr[0] * px, right = dst.left + lr[1] * px, pad = 3 * px;
+        float top = dst.top + bossBars.pinTop(android.os.SystemClock.uptimeMillis()) * px, bottom = top + BossBars.PIN * px;
+        c.drawRect(left, top, right, bottom, pinBox);
+        pinEdge.setStrokeWidth(Math.max(1f, px * 0.75f));
+        c.drawRect(left, top, right, bottom, pinEdge);
+        pinName.setTextSize(7 * px);
+        pinText.setTextSize(7 * px);
+        pinRight.setTextSize(7 * px);
+        float inner = right - left - 2 * pad;
+        // line 1: the name, how many you hold at the right
+        pinRight.setColor(pinHeld ? 0xFF78D888 : 0xFF7880A0);
+        float hw = pinRight.measureText(p[1]);
+        c.drawText(fit(pinName, p[0], inner - hw - 4 * px), left + pad, top + 8 * px, pinName);
+        c.drawText(p[1], right - pad, top + 8 * px, pinRight);
+        // line 2: the kills (GOT ONE AFTER n KILLS in green), the odds at the right where they fit (not in 4:3's
+        // 68-px column)
+        pinText.setColor(pinGot ? 0xFF78D888 : 0xFFF2F0FF);
+        pinRight.setColor(0xFFB8C4E0);
+        float kw = pinText.measureText(p[2]), ow = pinRight.measureText(p[3]);
+        boolean both = !pinGot && p[3].length() > 0 && kw + 6 * px + ow <= inner;
+        c.drawText(fit(pinText, p[2], inner), left + pad, top + 17 * px, pinText);
+        if (both) c.drawText(p[3], right - pad, top + 17 * px, pinRight);
+    }
+
+    /** s cut to w with "..", for a narrow corner. */
+    private static String fit(Paint p, String s, float w) {
+        if (p.measureText(s) <= w) return s;
+        while (s.length() > 1 && p.measureText(s + "..") > w) s = s.substring(0, s.length() - 1);
+        return s + "..";
+    }
+
     /** Copies w*192 RGBA pixels (0xAABBGGRR) in. UI thread. */
     void set(int[] px, int w) {
         if (bmp == null || srcW != w) {
@@ -257,6 +328,7 @@ final class ScreenView extends View {
         paint.setFilterBitmap(smooth);
         c.drawBitmap(bmp, src, dst, paint);
         drawBosses(c);
+        drawPin(c);
         drawOsd(c);
         drawCard(c);
     }
@@ -265,8 +337,14 @@ final class ScreenView extends View {
         if (touch == null || srcW == 0) return false;
         place();
         float sy = (e.getY() - dst.top) / dst.height() * srcH;
-        // the room moves at a room's end, the HUD (its top rows) doesn't
-        float sx = (e.getX() - dst.left) / dst.width() * srcW - extra + (sy < 32 ? 0 : shift);
+        float px = (e.getX() - dst.left) / dst.width() * srcW;
+        // the room moves at a room's end, the HUD (its top rows) doesn't; since 0.48 the HUD moves by `hud` to the
+        // picture's left edge (0.47 and before: sy < 32 ? 0 : shift)
+        float sx = px - extra + (sy < 32 ? 0 : shift);
+        if (hud != 0 && sy < HUD_ROWS) {
+            float hx = px - extra - hud;
+            sx = hx < HUD_COLS ? hx : px - extra + shift;
+        }
         int a = e.getActionMasked();
         boolean inside = sx >= 0 && sx < 256 && sy >= 0 && sy < 192;
         if (a == MotionEvent.ACTION_DOWN && !inside) return false;

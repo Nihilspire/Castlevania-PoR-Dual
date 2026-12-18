@@ -20,7 +20,7 @@ python3 ~/pd/tests/roomscan/roomlist.py ~/por-work/rom.nds ~/por-work/scan/rooms
 cd ~/pd/tests/roomscan
 python3 scan.py --jobs 10 --tag run3            # all rooms (about 5 min); --areas 3,4 or --rooms 3:0:5,4:0:2
 python3 sidetruth.py ~/por-work/scan/run3       # the sides against the room's other screens
-python3 hudcheck.py ~/por-work/scan/run3        # the HUD at its DS place
+python3 hudcheck.py ~/por-work/scan/run3        # the HUD where it belongs (0.48: the picture's edge; --still: its DS place, 0.47 and before)
 python3 summary.py ~/por-work/scan/run3 ~/por-work/scan/rooms.json      # per room, the flags
 python3 classify.py ~/por-work/scan/run3 --truth                        # which layer runs out where
 python3 sheets.py ~/por-work/scan/run3 ~/por-work/scan/rooms.json "<Renders>/roomscan-0.14"

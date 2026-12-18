@@ -2,6 +2,132 @@
 
 Measured on the desktop driver (2026-11-30). Pictures: `..\Renders\dev\wide*.png` (game art, local only).
 
+## 0.51 (Dec 18): the Treant's thump and the dark rooms at a room's end (Forest of Doom)
+
+The user, with two Duo screenshots: "This two maps have issues. I believe its the forest of doom. First one with the
+Treant the background splits when it thumps, showing brown seams around the ruins.The second one has a darkness effect
+that runs out in wide rooms at near the end trantion screen". Both are in `gpu3d/wide3d.c`; the DS screens are never
+touched. Pictures `..\Renders\shake-0.51` (game art, local only).
+
+**The thump.** The Treant (enemy 0x45, Forest of Doom 7:0:5 and 7:1:3) shakes the screen about every 76 frames when it
+stamps: for six or seven frames every vertex moves 4 px up or down and, in some frames, 1 px sideways. The shake is in
+the geometry only; the room's layer structs (x at +0x08) don't move. Away from a room's end nothing is mirrored and the
+whole wide picture shakes alike. At 7:0:5's left end (shift 43) the two far layers (L2, rate 0.625, the ruined wall;
+L3, 0.125, the sky) run out in the left side and are mirrored about their ends (`mirror_pass`, 0.15), where
+`layer_axis` puts them from the layer data: without the shake's pixel. So in the frames with a sideways pixel the layer
+moved and its mirror image didn't, and 1-2 px of the brown colour behind showed at each axis (wide x 16 and 37). Fix:
+`layer_jolt` measures, per mirrored layer, how far the batch's own tile quads stand off the layer's 16 px grid (each
+quad's left edge, game x, against the layer's whole-pixel x; all must agree, 4 px at most, screen-fixed quads on whole
+pixels only), and `mirror_pass` moves that layer's axis by it. Off the shake it is 0. `POR_WIDE_JOLT=1` logs each
+correction, `POR_WIDE_NOJOLT=1` is 0.50's way (desktop only). Checked: 7:0:5's left end filmed frame by frame through a
+thump (the Treant poked near, `seams.py`: one-to-two-column seams at wide x 16 and 37 in frames 9, 10 and 12 before,
+none after; the other 27 frames and all 30 DS screen pairs byte-identical with and without), its right end through a
+thump (no seams either way, identical: the capped right end already takes the layer's own quads, 0.20).
+
+**The darkness.** Forest of Doom's dark rooms (special object type 2, sub 0x19: 7:0:7 three screens wide, 7:2:10
+three, 7:0:10, 7:2:7 and 7:2:18 one each) draw their dark as a grid of 8 x 7 see-through quads, 64 px each, polygon ID
+11, tag 1 (world), alpha 28, every quad the same 64-texel block of one texture, centred on the light around the player
+(x -28..484 with the player at DS x 228; the light's own glow is 4 quads each of alpha 20 and 12). That reaches 256 px
+either side of the player: the DS screen wherever the player stands, but not the wide picture at a room's end, which
+runs 2 x extra past the screen on the far side. With the player near the end the grid stopped short and the room showed
+lit there (7:0:7's right end at 16:9: the picture's left 58 columns). Only the two wide dark rooms are affected; the
+one-screen rooms have the border at the sides. Fix: at a room's end (shift not 0) each side and the room-end middle
+draw the grid's quads once more, 512 px (the grid's width) toward the far side, after the batch (`dark_pass`: the
+batch copied with `side_copy`, every other vertex pushed past the clip edge). A quad is the grid's (`dark_quad`) if it
+is tag 1, polygon ID 11, translucent, w 4096, 64 px across, 60-68 rows down and 64 x 64 texels. Wherever the player stands
+on the DS screen, the glow's copies land 192 px or more past its edge, out of sight (the wide picture reaches 86 px
+past it at most), and the copied grid, 256-768 px from the player, meets the grid and covers the rest of the far side.
+`POR_WIDE_NODARK=1` is 0.50's way (desktop only). Checked: 7:0:7 and 7:2:10 at both ends at 16:9 and 3:2 (`darkall.sh` in the session's scratch: the far
+side's columns averaged 15-21 brightness before at 16:9 (4-15 at 3:2, narrower lit strips) and 0.7-1.7 after, the near side unchanged, both DS screens
+byte-identical in all eight).
+
+`POR_WIDE_POLYTEX=1` (desktop, with `POR_WIDE_POLY`) also prints each quad's texture coordinates and vertex colours.
+
+## 0.48 (Dec 17): the HUD at the picture's left edge (from Order of Ecclesia Dual 0.6)
+
+The user: "Also slide over HP bar on display to left aligned in wide rooms". Through 0.47 the HUD stayed at its place
+on the DS screen, so in WIDE it sat `extra` columns in from the picture's left edge (43 at 16:9) with the room showing
+beside it. Order of Ecclesia Dual 0.6 moved its HUD for the same words ("HP bar should be left aligned like in 4:3
+mode"); this is that change, with Portrait of Ruin's HUD.
+
+**What the HUD is here** (Forest of Doom 7:0:9, the 1000% save, the driver's `oam` and 3D logs):
+- **Sprites:** one run of 27 OAM entries, all priority 0, all inside the screen's top-left 116 x 24: the HP bar (8x8
+  tiles at y 2 from x 36), the MP bar (y 10), the HP digits (y 5, x 11-26), then the frame (32x16 at x 4, 36, 68 and a
+  16x16 at 100, y 0; 32x8 at x 4, 36, 68, y 16). Entries 0-26 when nothing else is drawn; **damage numbers come first**
+  (two 8x8 digits at y 136 while walking after a hit, 1000 to 934 HP), so the run doesn't always start at entry 0.
+- **3D:** the partner's portrait and its frame, nine quads tagged 0 (attribute 0x001f80c0), every vertex screen-fixed
+  (w 4096), at x 154-182, y -3 to 28. City of Haze's houses are tagged 0 too, but in perspective (w 10624-10952), and
+  further down.
+
+So the HUD's corner is **192 x 34** (`POR_HUD_COLS`, `POR_HUD_ROWS` in `gpu2d/wide.h`).
+
+**How far:** `hud = clamp(out_l, 0, extra) - extra`, worked out with the room's edges in `edge_read_frame`
+(`gpu3d/wide3d.c`, `por_edge_t.hud`), in play only (game state 2): `-extra` in a room wider than the picture (the
+middle of a room and both its ends alike), 0 beside a room one screen wide, where the HUD keeps to the room's left end
+by the border. Not in play (pages, menus, the title) nothing moves.
+
+**How it's drawn:**
+- **Sprites** (`gpu2d/obj.c` `hud_run`, `gpu2d_obj_scan_hud`): the first run that starts at the HP bar's first tile
+  (8x8 at 36, 2) and ends at the frame's last piece (32x8 at 68, 16), every entry between them priority 0 and inside the
+  corner (hidden ones skipped), at least 16, moves by `hud`. A first try took any run of 16 or more priority-0 sprites
+  in the corner from entry 0: it missed the HUD whenever a damage number came first (the walk after a hit), and a
+  damage number in the corner just before the HUD would have moved with it. Message boxes, damage numbers and
+  everything else stay where they were.
+- **3D** (`gpu3d/wide3d.c` `hud_run`): a run tagged 0 whose every vertex is at w 4096 inside the corner (a 16 px margin;
+  0.48 had it left and top only, 0.49 right too, see below) moves by `hud` in the side copies and the middle. While the HUD is moved the third shadow (the middle) is fed every
+  batch, not only at a room's end, and `edge.hud3d` marks a frame that drew such a run.
+- **The middle rows** (`gpu2d/line.c`): with no room-end middle, rows 0-33 get a middle pass of their own: the game's
+  line composed again with the HUD's sprites moved, its 3D from the third shadow when the frame has HUD quads (the
+  portrait), else the game's own 3D line. `raster/workers.c` draws that shadow only for the polygons reaching rows 0-33
+  and only its first three 16-row bands (`bands.c` `por_wide3d_band_stop`), a quarter of a frame; `wide3d_middle` 2
+  marks it, and `wide3d_line` gives it for those rows only. At a room's end the middle is drawn whole as before, with
+  the HUD moved in it.
+- **Touches** (`ScreenView.onTouchEvent`): the frame's `hud` goes to the app with the shift (`por_wide_frame_hud`,
+  `Native.frame`'s `info[2]`); a touch in the HUD's corner of the picture maps to the HUD's own place on the DS screen,
+  elsewhere as before.
+- **Desktop only:** `POR_WIDE_HUDSTILL=1` keeps 0.47's place.
+
+**Checked on the PC** (the driver; pictures `..\Renders\hud-0.48`, game art, local only):
+- 0.47's driver against 0.48's over the same walks: mid-room, both room ends, walking after a hit, the pause menu,
+  Master's Keep (a room one screen wide), HP at 5, Charlotte leading, and the Europe build. **Every DS screen
+  identical**; the wide pictures differ only inside the HUD's box (picture columns 4-222, rows 0-23), and not at all in
+  Master's Keep or the pause menu.
+- `POR_WIDE_HUDSTILL=1` on 0.48's driver gives 0.47's pictures exactly, wide and DS, in every one of those frames.
+- Through a door into a room one screen wide: the game stays in state 2, and the HUD goes from the picture's edge to
+  the room's left end with the room.
+- A state load and REWIND held (the forest, mid-room): the HUD is at the edge from the first frame after the load and
+  on every held and let-go frame (its frame's gold pixels at column 0, none at the DS place).
+- The driver with the touch change built in gives the same pictures as the one scanned, every frame of those walks.
+- **The room scan** (`tests/roomscan`, 3,709 shots a width, 16:9, 5:3, 16:10, 3:2):
+  - 16:9 and 3:2 against 0.43's scans (the core's last change before this), shot by shot: 670 pictures the same
+    (rooms one screen wide, frames outside play) and 3,039 changed, every changed pixel inside the HUD's box (rows
+    0-23; columns 4-222 at 16:9, 4-199 at 3:2) (`hudcmp.py`, new, and `scancmp.py`); every game screen identical;
+    every checker flag but `hud` the same. 16:10 and 5:3 against Dec 9's scans: every flag but `hud` the same.
+  - The HUD found in 3,689 shots a width: 3,039 at the picture's edge, 650 beside a border.
+  - `checkshots.py`'s `hud`: Order of Ecclesia's rule flagged 599 good shots at 16:9, as this HUD's frame pieces are
+    more than half see-through (a HUD in place scores 0.40-1.00). Retuned to "the score at the HUD's column at least
+    0.35 and no other column 0.85 or more", tried on 400 shots each of 0.43's and 0.48's 16:9 scans first (0.48's all
+    pass; 0.43's, checked for the edge, fail 285, the rest rooms one screen wide or a room's end where the room
+    behind lines up at the new column too). On all four 0.48 scans: 0 flagged.
+  - `hudcheck.py` (the HUD's own colours, the precise check): 2 flagged at each width, the same two shots (0:10:6 k4,
+    2:1:16 k0), both false: in those frames the game draws the partner's portrait 2-4 rows lower than usual, so the
+    check's mask rows 0-3 show the room there; the wide picture's portrait is the game's to the pixel. Its power: 0.43's
+    scan checked for the edge flags 3,669 shots, 0.48's checked for the DS place 3,033.
+
+**Only a device shows:** the HUD at the edge in play (the Duo at 16:9, the Konkr at 3:2), the cost (rows 0-33
+composed a third time and a quarter of a 3D frame each frame in play), touches on the HUD's corner.
+
+**0.49 (Dec 17): the partner's small portrait.** On the Duo (the user's screenshot) the HUD sat at the edge, but with
+the partner called out (A) the right half of the small partner portrait's frame stayed at the old place. The game
+draws that small portrait beside the big one only while the partner is out: four more quads, the frame's right two at
+x 181-193, y 2-24 (`POR_WIDE_POLY`). 0.48's box ended at x 192 exactly, so those two failed `hud_run`. 0.49 allows 16 px
+past `POR_HUD_COLS` on the right (x up to 208), as on the left and top; the bottom stays at `POR_HUD_ROWS`. The 2D rule
+(`obj.c`) and the middle pass's rows are unchanged. Checked: 0.48's driver against 0.49's with the partner out
+(mid-room, Jonathan leading, a room's right end): the DS screens identical, the wide pictures only at the small
+portrait (columns 181-235, rows 2-22), now drawn whole as the game draws it (`..\Renders\hud-0.49`); with the partner
+sent away, and in all of 0.48's walks, identical. The room scan at 16:9 and 3:2 against 0.48's: 3,709 of 3,709
+pictures identical at each (the scan has one hero, so no partner portrait).
+
 ## Dec 10 (after 0.42, in 0.43): objects drawn by the generic draws in WIDE's sides
 
 The user, on 0.42 on the Duo: "on 0.42 in the meat room the meat hanging still pops in". That is City of Haze's
@@ -416,7 +542,8 @@ camera to [0, room width - 256]; a wide view would clamp `extra` pixels sooner. 
 wide picture is drawn from the view a wide game would have (`wcam = clamp(cam, extra, width - 256 -
 extra)`, shift = wcam - cam, up to `extra` either way). Every room layer moves by its own amount, so
 the far layers stand still with the room instead of sliding back; the player, enemies and effects move
-with the room; the HUD stays put. Nothing past a room's end shows any more.
+with the room; the HUD stays put (since 0.48 at the picture's left edge: "0.48" above). Nothing past a room's end
+shows any more.
 
 - **Where it comes from:** the room's layer structs in RAM (`0x02112458`, 0x70 each, `RAM-MAP.md`):
   each layer's x (20.12, minus its scroll), scroll rate, width and the polygon ID `DrawTiles` gives its

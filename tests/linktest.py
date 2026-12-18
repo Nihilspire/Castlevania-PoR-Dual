@@ -11,7 +11,10 @@ as the app's Native.rom answers), and a RAM dump from the desktop driver.
                             fail; on QUESTS every quest's page)
                             [--tabsize=0|1|2]   (0.26: SETTINGS > TAB SIZE, the app's Native.tabSize)
                             (0.38: --tabs=...,boss: the boss page through every fight in BOSS_FIGHTS;
-                            0.39: hint hidden and shown, outprefix_boss_hint.png)
+                            0.39: hint hidden and shown, outprefix_boss_hint.png;
+                            0.47-0.51: --tabs=...,plan: DROPS' planner view; gone in 0.52 with the view;
+                            0.50: --tabs=...,enemy: every ordinary enemy's page, outprefix_enemy.png; 0.52 with a
+                            target elsewhere or one of its drops tracked, outprefix_enemy_tracked.png)
 
 Writes outprefix_<tab>.png; with --card, outprefix_card.png (DROPS with that enemy's card picked);
 with --flip, outprefix_flip.png (DROPS mid-turn to another place's cards) and outprefix_flipped.png.
@@ -78,7 +81,14 @@ mock = """
     minScale: function(){ return %d; }, fixed: function(){ return %s; }, tabSize: function(){ return %d; },
     // 0.38: BOSS, the fight as the app's BossWatch gives it (window.__boss, a JSON string)
     boss: function(){ return window.__boss || '[]'; }, bossOpens: function(){ return true; },
-    panelOpen: function(){ return !!window.__panel; }
+    panelOpen: function(){ return !!window.__panel; },
+    // 0.47: PLANNER, the target and count as the app's TargetWatch gives them (window.__nplan; none: 'null'), the
+    // page's calls noted in window.__ncalls (0.52: no planPin, the app shows every target)
+    plan: function(){ return window.__nplan ? JSON.stringify(window.__nplan) : 'null'; },
+    planSet: function(j){ (window.__ncalls = window.__ncalls || []).push(['set', j]); var o = JSON.parse(j);
+      window.__nplan = {g: o.g, kills: 0, held: 0, got: -1, heldNow: -1}; },
+    planReset: function(){ (window.__ncalls = window.__ncalls || []).push(['reset']); if (window.__nplan) { window.__nplan.kills = 0; window.__nplan.got = -1; } },
+    planInfo: function(n, o){ (window.__ncalls = window.__ncalls || []).push(['info', n, o]); }
   };
 })();
 """ % (port, int(opts.get('minscale', '0')), 'true' if opts.get('fixed') == '1' else 'false', int(opts.get('tabsize', '0')))
@@ -211,6 +221,61 @@ with sync_playwright() as p:
             if 'textcheck' in opts:
                 print('text boss: %d fights' % len(BOSS_FIGHTS))
             continue
+        if t == 'plan':
+            # 0.47-0.51: PLANNER's view of a drop; 0.52 took the view out (the enemy page has TRACK, RESET, STOP)
+            print('plan: no planner view since 0.52 (the enemy page: --tabs=...,enemy)')
+            continue
+        if t == 'enemy':
+            # 0.50: DROPS' enemy page (a card tapped) for every ordinary enemy in the game, at the top and scrolled to
+            # its end. 0.52: even ids with the longest-named drop of all tracked elsewhere (TRACK on each bar, the help
+            # naming it), odd ids with one of their own drops tracked (its count on its bar: TRACKING: KILLED 99999 or
+            # GOT ONE AFTER 99999 KILLS; RESET and STOP beside BACK), drop 1 and drop 2 in turn
+            pg.evaluate("localStorage.setItem('pd.tab', 'drops')")
+            pg.reload()
+            pg.wait_for_timeout(3500)
+            pg.evaluate("window.__stopPoll = true")
+            ids = pg.evaluate("POR.enemies.filter(function (e) { return e && !e.boss; }).map(function (e) { return e.id; })")
+            longest = pg.evaluate("""(function(){ var best = -1; POR.enemies.forEach(function (e) { if (e && !e.boss)
+              [e.drop1, e.drop2].forEach(function (g) { if (g >= 0 && POR.itemName(g) && (best < 0 || POR.itemName(g).length > POR.itemName(best).length)) best = g; }); });
+              return best; })()""")
+            shots = 0
+            for eid in ids:
+                ds = pg.evaluate("[POR.enemies[%d].drop1, POR.enemies[%d].drop2].map(function (g) { return g >= 0 && POR.itemName(g) ? g : -1; })" % (eid, eid))
+                own = [g for g in ds if g >= 0]
+                nd = len(own)
+                mine = eid % 2 and own
+                if mine:
+                    tg = own[(eid // 2) % len(own)]
+                    got = (eid // 4) % 2 == 1
+                    st = {'kills': 99999, 'held': -1 if got else 0, 'got': 99999 if got else -1, 'g': tg, 'heldNow': -1}
+                else:
+                    tg = longest if longest not in own else -1
+                    st = {'kills': 0, 'held': 0, 'got': -1, 'g': tg, 'heldNow': -1}
+                pg.evaluate("window.__nplan = %s; __test.poll(); __test.enemyOpen(%d)" % (json.dumps(st), eid))
+                s = pg.evaluate("__test.state()")
+                nm = pg.evaluate("__test.names()")
+                ctl = {'plan:reset', 'plan:stop'} & set(nm)
+                if (s['enemyView'] != eid or 'enemy:back' not in nm or len([x for x in nm if x.startswith('drop:')]) > nd
+                        or (ctl == {'plan:reset', 'plan:stop'}) != bool(mine) or (ctl and not mine)):
+                    faults.append('enemy %d: page %s, names %s' % (eid, s['enemyView'], nm))
+                    print('   enemy %d: page %s, names %s' % (eid, s['enemyView'], nm))
+                if shots < 1 and nd == 2 and not mine:
+                    pg.screenshot(path='%s_enemy.png' % out)
+                    shots += 1
+                if shots == 1 and nd == 2 and mine:
+                    pg.screenshot(path='%s_enemy_tracked.png' % out)
+                    shots += 1
+                if 'textcheck' in opts:
+                    for end in (0, 99999):
+                        pg.evaluate("__test.scroll('enemy', %d)" % end)
+                        r = pg.evaluate(TEXTCHECK)
+                        for f in r['bad']:
+                            print('   enemy %d%s (%s): %s' % (eid, ' tracked' if mine else '', 'scrolled' if end else 'top', f))
+                            faults.append('enemy %d: %s' % (eid, f))
+            pg.evaluate("__test.enemyOpen(-1)")
+            if 'textcheck' in opts:
+                print('text enemy: %d enemies' % len(ids))
+            continue
         pg.evaluate("localStorage.setItem('pd.tab', '%s')" % t)
         pg.reload()
         pg.wait_for_timeout(3500 if t == 'drops' else 1500)
@@ -256,4 +321,4 @@ if errors:
 if faults:
     print('TEXT FAULTS: %d' % len(faults))
     sys.exit(2)
-print('ok', ', '.join('%s_%s.png' % (out, t) for t in tabs))
+print('ok', ', '.join('%s_%s.png' % (out, t) for t in tabs if t != 'plan'))

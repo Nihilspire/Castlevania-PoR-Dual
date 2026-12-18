@@ -23,6 +23,14 @@ cp -a "$T/por-dual/." "$OUT/"; rm -rf "$T"
 cd "$OUT"
 rm -rf linkapp guideapp tests/link tests/guide tools/icon/link-lab out
 rm -f tools/build_link_apk.sh tools/build_guide_apk.sh tools/guide_page.sh RELEASE-discord.txt CLAUDE.md
+# No CLAUDE.md on GitHub, ever (the user, Dec 16: "There should be no claude.md in github ever"): Claude's notes at
+# any depth and in any case (CLAUDE.md, CLAUDE.local.md, any claude*.md, a .claude folder) are left out, and the zip
+# is checked for them again at the end.
+cl=$(find . \( -iname 'claude*.md' -o -iname '.claude' \) -print)
+if [ -n "$cl" ]; then
+  printf '%s\n' "$cl" | sed 's/^/left out: /'
+  printf '%s\n' "$cl" | while IFS= read -r f; do rm -rf -- "$f"; done
+fi
 mv README.md DEVELOPMENT.md
 cp "$HERE/RELEASE.md" README.md
 rm -f RELEASE.md
@@ -38,4 +46,6 @@ left=$(find . -path ./tools/icon -prune -o -path ./app/res -prune -o -type f -in
 P=$(mktemp -d); ln -s "$OUT" "$P/por-dual"
 (cd "$P" && zip -qr -X "$OUT.zip" por-dual/ -x 'por-dual/.git/*')
 rm -rf "$P"
+z=$(unzip -Z1 "$OUT.zip" | grep -iE '(^|/)(claude[^/]*\.md|\.claude)(/|$)' || true)
+[ -z "$z" ] || { echo "refusing, Claude's notes in the zip:"; echo "$z"; rm -f "$OUT.zip"; exit 1; }
 echo "$OUT: $(find . -type f | wc -l) files; $OUT.zip $(( $(stat -c %s "$OUT.zip") / 1024 )) KB"
