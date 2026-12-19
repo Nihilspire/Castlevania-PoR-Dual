@@ -1252,10 +1252,10 @@ index cf8fc86..dfb141f 100644
      }
  
 diff --git a/src/gpu/gpu2d/line.c b/src/gpu/gpu2d/line.c
-index 34e6e50..f8e9bdb 100644
+index 34e6e50..6ce8c58 100644
 --- a/src/gpu/gpu2d/line.c
 +++ b/src/gpu/gpu2d/line.c
-@@ -632,6 +632,456 @@ static __attribute__((noinline)) void output_vram_row_rgba4(uint8_t *dst,
+@@ -632,6 +632,492 @@ static __attribute__((noinline)) void output_vram_row_rgba4(uint8_t *dst,
  }
  #endif
  
@@ -1506,7 +1506,7 @@ index 34e6e50..f8e9bdb 100644
 +     * room-end middle: the game's line with the HUD moved, its 3D from the third shadow when the frame drew HUD
 +     * quads (gpu3d/raster/workers.c), else the game's own. Desktop: POR_WIDE_HUDSTILL=1 is 0.47's place. */
 +    int hud = (e->dispcnt & 0x108u) == 0x108u ? ed.hud : 0;
-+    int hud_mid = hud && !has_middle && line < POR_HUD_ROWS;
++    int hud_mid = hud && !has_middle && line < POR_HUD_ROWS_OF(ed.hud3d);
 +    if (line < POR_HUD_ROWS) por_wide_note_hud(hud);   /* for touches on the HUD */
 +    int scan_wide = extra;
 +
@@ -1694,7 +1694,11 @@ index 34e6e50..f8e9bdb 100644
 +}
 +
 +/* Lines not drawn from layers (display off, a VRAM or memory picture, the
-+ * hi-res path): the line in the middle, its edge colours carried out. */
++ * hi-res path): the line in the middle, its edge colours carried out.
++ * 0.54: outside play the border beside it, as beside any other page (the
++ * user, of the opening movie, a picture shown straight from VRAM: "shows bad
++ * data on side of teh 4:3 picture"). It stays through the film's own black
++ * moments (por_wide_film), so it doesn't blink at a cut. */
 +static void por_wide_plain(uint8_t *ctx, const uint8_t *dst, uint32_t line, uint32_t bpp)
 +{
 +    gpu2d_engine_t *e = (gpu2d_engine_t *)ctx;
@@ -1702,7 +1706,39 @@ index 34e6e50..f8e9bdb 100644
 +    uint32_t *row = por_wide_row(e->index, line);
 +    int extra = por_wide_extra_frame();
 +    if (!row || extra <= 0) return;
-+    for (int x = 0; x < 256; x++) row[extra + x] = wide_rgba(dst + (size_t)x * bpp, bpp);
++    int lit = 0;
++    for (int x = 0; x < 256; x++) {
++        row[extra + x] = wide_rgba(dst + (size_t)x * bpp, bpp);
++        lit |= (row[extra + x] & 0xffffffu) != 0;
++    }
++    int page = por_main_ram && por_main_ram[POR_RAM(0x020F6284u) & 0x3fffffu] != 2;
++#ifdef POR_HOST
++    { static int pl = -1; static uint32_t was = ~0u; if (pl < 0) pl = getenv("POR_WIDE_PLAIN") != NULL;
++      static unsigned n; uint32_t now = (uint32_t)(por_main_ram ? por_main_ram[POR_RAM(0x020F6284u) & 0x3fffffu] : 0xff) << 8
++                                        | ((e->dispcnt >> 16) & 3u);
++      if (pl && line == 100) {
++          n++;
++          if (now != was) fprintf(stderr, "plain: state %02x display mode %u lit %d master %04x (after %u)\n", now >> 8, now & 3u, lit,
++                                  e->master_bright, n);
++          was = now;
++      } }
++    { static int op = -1; if (op < 0) op = getenv("POR_WIDE_OLDPLAIN") != NULL; if (op) page = 0; }
++#endif
++    if (page && por_wide_edges()) {
++        if (lit) por_wide_note_lit();
++        por_wide_note_film();
++        int style = por_wide_border();
++        if (style == 4) style = 1;               /* no room to mirror */
++        if (!por_wide_lit_before() && !por_wide_film()) style = 0;
++        uint32_t mb = e->master_bright;
++        for (int x = 0; x < extra; x++) {
++            uint32_t l = wide_border(style, x, extra, line, row[extra]);
++            uint32_t r = wide_border(style, x, extra, line, row[255 + extra]);
++            row[extra - 1 - x] = style == 2 ? l : wide_bright(l, mb);
++            row[256 + extra + x] = style == 2 ? r : wide_bright(r, mb);
++        }
++        return;
++    }
 +    for (int x = 0; x < extra; x++) {
 +        row[x] = row[extra];
 +        row[256 + extra + x] = row[255 + extra];
@@ -1712,7 +1748,7 @@ index 34e6e50..f8e9bdb 100644
  void gpu2d_line_finish_work(uint8_t *shadow, recon_b2_job *t)
  {
      memcpy(shadow, t->obj0, sizeof t->obj0);
-@@ -922,6 +1372,10 @@ void gpu2d_line_render_full(uint8_t *ctx, uint8_t *dst, uint32_t line, gpu_outpu
+@@ -922,6 +1408,10 @@ void gpu2d_line_render_full(uint8_t *ctx, uint8_t *dst, uint32_t line, gpu_outpu
          ((fn_chk)fortify_memcpy)(cop, dst, (uint64_t)pix * bpp, cop_size);
  
      output_row(ctx, dst, pl, g, wr, ef, bpp, doubled, half_of_row(ctx, bpp, wr));
@@ -1843,10 +1879,10 @@ index acbffd6..7b1dd0c 100644
                  ox -= (int32_t)hw * pa;
 diff --git a/src/gpu/gpu2d/wide.c b/src/gpu/gpu2d/wide.c
 new file mode 100644
-index 0000000..aa1389b
+index 0000000..386ac7b
 --- /dev/null
 +++ b/src/gpu/gpu2d/wide.c
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,109 @@
 +/* Portrait of Ruin Dual: buffers and setting for the wide picture.
 + * The drawing is in line.c (por_wide_bands) and obj.c (the moved scan). */
 +#include <stdint.h>
@@ -1894,6 +1930,11 @@ index 0000000..aa1389b
 +static volatile int lit_now, lit_before;
 +void por_wide_note_lit(void) { lit_now = 1; }
 +int por_wide_lit_before(void) { return lit_before; }
++/* 0.54: a film (frames not drawn from layers, outside play) that has shown anything: its border stays until the
++ * frames come from layers again, through the film's black moments too */
++static volatile int film_now, film_on;
++void por_wide_note_film(void) { film_now = 1; }
++int por_wide_film(void) { return film_on; }
 +void por_wide_set_border(int style) { border_style = style; }
 +int por_wide_border(void) { return border_style; }
 +
@@ -1936,6 +1977,8 @@ index 0000000..aa1389b
 +    extra_now = extra_set;
 +    shift_now = 0;
 +    hud_now = 0;
++    film_on = film_now && (film_on || lit_now);
++    film_now = 0;
 +    lit_before = lit_now;
 +    lit_now = 0;
 +}
@@ -1951,10 +1994,10 @@ index 0000000..aa1389b
 +}
 diff --git a/src/gpu/gpu2d/wide.h b/src/gpu/gpu2d/wide.h
 new file mode 100644
-index 0000000..e3462d8
+index 0000000..86ab763
 --- /dev/null
 +++ b/src/gpu/gpu2d/wide.h
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,100 @@
 +/* Portrait of Ruin Dual: the wide picture of one 2D engine.
 + *
 + * The core draws its two 256x192 screens exactly as before. With wide on,
@@ -2001,7 +2044,7 @@ index 0000000..e3462d8
 +    int shift;          /* the wide view's camera minus the game's, pixels */
 +    int out_l, out_r;   /* picture columns past the room's left / right end */
 +    int hud;            /* 0.48: how far the HUD moves in the picture (0 or less; below) */
-+    int hud3d;          /* 0.48: the frame drew HUD quads in 3D (the partner's portrait) */
++    int hud3d;          /* 0.48: the frame drew HUD quads in 3D (the partner's portrait); 2 (0.55): and the box below */
 +} por_edge_t;
 +/* 0.48 (Order of Ecclesia Dual 0.6's; the user: "Also slide over HP bar on display to left aligned in wide rooms"):
 + * in play the HUD, the HP and MP box (sprites, gpu2d/obj.c gpu2d_obj_scan_hud) and the partner's portrait (3D
@@ -2009,6 +2052,12 @@ index 0000000..e3462d8
 + * from it; beside a room narrower than the picture, at the room's left end. Its corner of the DS screen: */
 +#define POR_HUD_ROWS 34
 +#define POR_HUD_COLS 192
++/* 0.55 (the user: "The box around the SUBWEAPON in ritcher mode breaks in WIDE rooms"): Richter, Maria and Old Axe Armor
++ * have a box for the sub-weapon under the HP bar (3D quads, x 4-26, y 18-38), lower than the HUD's rows: through 0.54 its
++ * two top corners moved with the HUD and the rest stayed. A frame with it has the HUD's middle drawn to row 44. */
++#define POR_HUD_BOX_COLS 40
++#define POR_HUD_BOX_ROWS 44
++#define POR_HUD_ROWS_OF(hud3d) ((hud3d) == 2 ? POR_HUD_BOX_ROWS : POR_HUD_ROWS)
 +void por_wide_set_edges(int on);
 +int por_wide_edges(void);
 +/* Main RAM (4 MiB at 0x02000000), set each frame by the frontend. */
@@ -2031,6 +2080,8 @@ index 0000000..e3462d8
 + * line); whether the previous frame did. */
 +void por_wide_note_lit(void);
 +int por_wide_lit_before(void);
++void por_wide_note_film(void);   /* 0.54 */
++int por_wide_film(void);
 +/* Border style for columns past a narrow room's ends (0 black). */
 +void por_wide_set_border(int style);
 +int por_wide_border(void);
@@ -2154,7 +2205,7 @@ index ba8c171..7fc9176 100644
                             buf_current, arg_size, palette,
                             channel, narrow_off, format, color0);
 diff --git a/src/gpu/gpu3d/raster/workers.c b/src/gpu/gpu3d/raster/workers.c
-index d16a40b..2f14c09 100644
+index d16a40b..9e5521d 100644
 --- a/src/gpu/gpu3d/raster/workers.c
 +++ b/src/gpu/gpu3d/raster/workers.c
 @@ -17,6 +17,187 @@ uint32_t raster_reciprocal_30[RASTER_RECIPROCAL_TABLE_WORDS];
@@ -2267,13 +2318,13 @@ index d16a40b..2f14c09 100644
 +        /* left pass: its band is columns [0, e); right pass: [256-e, 256);
 +         * the middle (a moved view) all of it */
 +        int x0 = side == 1 ? 256 - e : 0, x1 = side == 0 ? e : 256;
-+        wide3d_load_bank(g3, por_wide3d_shadow[side], which, x0, x1, side == 2 && hudmid ? POR_HUD_ROWS : 192);
++        wide3d_load_bank(g3, por_wide3d_shadow[side], which, x0, x1, side == 2 && hudmid ? POR_HUD_ROWS_OF(ed.hud3d) : 192);
 +        gpu->raster.frame_front = wide3d_buf[slot][side];
 +        gpu3d_raster_band_bucket_classify_by_depth(g3, gpu->bucket[0], &g3->opaque[which], g3->vertex_bank[which].vertex, 0);
 +        gpu3d_raster_band_bucket_classify(g3, gpu->bucket[1], &g3->translucent[which], g3->vertex_bank[which].vertex, 1);
 +        boss_hdr->threads = 1;
 +        /* 0.48: the HUD's middle needs only its rows: the bands holding rows 0-33 (16 rows a band) */
-+        por_wide3d_band_stop = side == 2 && hudmid ? (POR_HUD_ROWS + 15) / 16 : 0;
++        por_wide3d_band_stop = side == 2 && hudmid ? (POR_HUD_ROWS_OF(ed.hud3d) + 15) / 16 : 0;
 +        gpu3d_raster_band_draw_dispatch(C0);
 +        por_wide3d_band_stop = 0;
 +        uint32_t end = gpu->raster.disp3dcnt;
@@ -2317,7 +2368,7 @@ index d16a40b..2f14c09 100644
 +    int s = wide3d_slot(table, 0);
 +    if (s < 0 || !wide3d_valid[s] || line < 0 || line >= 192 || side < 0 || side > 2) return NULL;
 +    if (side == 2 && !wide3d_middle[s]) return NULL;
-+    if (side == 2 && wide3d_middle[s] == 2 && line >= POR_HUD_ROWS) return NULL;   /* 0.48: only the HUD's rows */
++    if (side == 2 && wide3d_middle[s] == 2 && line >= POR_HUD_ROWS_OF(wide3d_edge[s].hud3d)) return NULL;   /* 0.48: only the HUD's rows */
 +    return wide3d_buf[s][side] + (size_t)line * 256 * 4;
 +}
 +
@@ -2375,10 +2426,10 @@ index d16a40b..2f14c09 100644
          uint32_t idx = p2 << 8;
 diff --git a/src/gpu/gpu3d/wide3d.c b/src/gpu/gpu3d/wide3d.c
 new file mode 100644
-index 0000000..2eef4e5
+index 0000000..1aebb5a
 --- /dev/null
 +++ b/src/gpu/gpu3d/wide3d.c
-@@ -0,0 +1,892 @@
+@@ -0,0 +1,1170 @@
 +/* Portrait of Ruin Dual: the 3D layer for the wide picture.
 + *
 + * The DS clips 3D to its 256-pixel screen and the rasterizer keeps x in 16
@@ -2472,7 +2523,13 @@ index 0000000..2eef4e5
 + * there. A sector is the rooms sharing a graphics list (the word at +0xC of the room's metadata); every
 + * Dark Academy room has K 245.27. Not an area: Forest of Doom's 7:0 rooms differ from its 7:1 rooms
 + * (83 and 211 against 245). And not a sector whose rooms have disagreed: 7:0:5 draws scenery that moves
-+ * at several rates (211, 100, 83 and 0), so what it learns drifts as the camera pans. */
++ * at several rates (211, 100, 83 and 0), so what it learns drifts as the camera pans.
++ * 0.53: K is known beforehand in every room that has such scenery (k_objects, from the game's own code). Learning
++ * needs the camera to move 8 pixels, and a room is entered at its end, so in a run's first such room the walls
++ * slid along with the camera until K came, then jumped up to 43 pixels into place in one frame (Dark Academy,
++ * 8:0:3: 17 pixels at frame 58; the user, Dec 18: "slam against the edge when near a doorway"). Things standing
++ * in the room (persp_near) are no scenery and no longer part of it. Learning is left for what the survey of
++ * all 806 rooms didn't see, and what it learns is taken up only where the view isn't moved. */
 +#define PB_MAX 64
 +static int pb_n, pb_prev_n;
 +static int32_t pb_x[PB_MAX], pb_w[PB_MAX], pb_prev_x[PB_MAX], pb_prev_w[PB_MAX];
@@ -2493,6 +2550,61 @@ index 0000000..2eef4e5
 +#ifdef POR_HOST
 +static const char *persp_how = "";   /* debug: where persp_k came from */
 +#endif
++
++static uint32_t ram32(uint32_t a)
++{
++    uint32_t v;
++    memcpy(&v, por_main_ram + (a & 0x3ffffcu), 4);
++    return v;
++}
++
++/* 0.53: the special objects (entity type 2) that draw scenery in perspective moving with the camera, found by a scan of
++ * all 806 rooms (Dec 18 2026). Each sets its model's x every frame to a start minus the camera times a rate, a constant
++ * in the object's code: `units` (20.12 world units) over `px` pixels of camera. K is that times the projection's x
++ * scale, `proj`; what was learnt in each room matches (the last column). The object is looked up in the room's own
++ * entity list (its metadata +0x14: 12 bytes an entity, x s16, y, ?, type, subtype, ..., an x of 0x7FFF ends it), so a
++ * room is known however it was entered (the sector and room bytes at 0x02111A32 are a warp's and don't follow doors).
++ * Europe numbers these objects 0x20 higher, its lists otherwise the same. Sandy Grave's and Forgotten City's pyramids
++ * (0x62, 0x8B) turn with the camera but stay in place: K 0, not listed. */
++static const struct { uint8_t sub; int32_t units, px, proj; } k_objects[] = {
++    { 0x61, 0x2DEC,  512, 11466 },    /* City of Haze's houses (1:0:1)                        64.28 */
++    { 0x63, 0x1E800, 768, 5321 },     /* Forest of Doom's trees (7:0:5)                      211.32 */
++    { 0x64, 0xBCCD,  256, 5321 },     /* Forest of Doom's halls (7:1:4-9, 18, 19)            245.27 */
++    { 0x65, 0xBCCD,  256, 5321 },     /* Dark Academy's (18 rooms of 8:2)                    245.27 */
++    { 0x67, 0x2000,  256, 5321 },     /* the Master's Keep's bridge (0:9:3)                   41.57 */
++    { 0x94, 0xBCCD,  256, 5321 },     /* Dark Academy's (8:0:3, 5, 6, 7)                     245.27 */
++};
++static int k_fixed;                  /* persp_k is an object's: nothing to learn */
++
++static int64_t k_object(uint32_t meta)
++{
++#ifdef POR_HOST
++    static int off = -1;
++    if (off < 0) off = getenv("POR_WIDE_NOKTABLE") != NULL;
++    if (off) return 0;
++#endif
++    if (meta < 0x02000000u || meta >= 0x023fffe0u) return 0;
++    uint32_t e = ram32(meta + 0x14u);
++    unsigned eu = por_ram_shift ? 0x20u : 0u;
++    for (int k = 0; k < 128; k++, e += 12) {
++        if (e < 0x02000000u || e > 0x023ffff0u || (e & 1u)) return 0;
++        const uint8_t *b = por_main_ram + (e & 0x3fffffu);
++        if ((b[0] | b[1] << 8) == 0x7FFF) return 0;
++        if (b[5] != 2) continue;
++        for (size_t i = 0; i < sizeof k_objects / sizeof *k_objects; i++)
++            if (k_objects[i].sub + eu == b[6])
++                return (int64_t)k_objects[i].units * k_objects[i].proj / k_objects[i].px;
++    }
++    return 0;
++}
++
++/* 0.53: a vertex of a 3D thing standing in the room, not scenery behind it: in perspective, at the depth the game
++ * gives the room itself (w 6827 to 11400 in the scan: the giant sword of the Nest of Evil's knights, Forest of
++ * Doom's 7:0:5 and 7:0:9, City of Haze's 1:2:16; the nearest scenery is Forgotten City's pyramid, 15816). It moves
++ * with the room as sprites do, whatever its tag: most are tagged 0, so before K was learnt they stayed put at a
++ * room's end while the enemy holding them moved. */
++#define PERSP_NEAR 12800
++static int persp_near(int32_t w) { return w > 0 && w != 4096 && w < PERSP_NEAR; }
 +
 +/* move entry i of a most-recent-first list to the front (a new one goes in at n, the last dropped) */
 +#define MRU_FRONT(i, n, MAX, ...) do { \
@@ -2546,13 +2658,6 @@ index 0000000..2eef4e5
 +#endif
 +}
 +
-+static uint32_t ram32(uint32_t a)
-+{
-+    uint32_t v;
-+    memcpy(&v, por_main_ram + (a & 0x3ffffcu), 4);
-+    return v;
-+}
-+
 +/* 0.48: desktop only, POR_WIDE_HUDSTILL=1 keeps the HUD at its DS place in the picture, as through 0.47 */
 +static int hud_still(void)
 +{
@@ -2570,7 +2675,8 @@ index 0000000..2eef4e5
 + * partner's portrait and its frame (nine quads at x 154-182, y -3 to 28 in the Forest of Doom); City of Haze's
 + * houses (tag 0 too) are in perspective. 0.49: with the partner called out a small portrait of them sits beside
 + * it, its frame's right quads reaching x 193; 0.48 took the right edge at 192 exactly, so those two stayed at
-+ * the DS place (seen on the Duo). */
++ * the DS place (seen on the Duo). 0.55: 2 for a run of the sub-weapon box (gpu2d/wide.h POR_HUD_BOX_ROWS), in the HUD's
++ * first columns and reaching below its rows. */
 +static int hud_run(const gpu3d_t *ctx, uint32_t r, uint32_t nreg, uint32_t n)
 +{
 +    if (ctx->primitive_run[r].polygon_attr & 3u) return 0;
@@ -2578,13 +2684,153 @@ index 0000000..2eef4e5
 +    uint32_t b = r + 1 < nreg ? ctx->primitive_run[r + 1].first_vertex : n;
 +    if (b > n) b = n;
 +    if (a >= b) return 0;
++    int box = 1, low = 0;
 +    for (uint32_t k = a; k < b; k++) {
 +        const gpu3d_vertex_t *v = &ctx->vertex[k];
 +        if (v->w != 4096) return 0;
 +        int32_t sx = 128 + v->x / 32, sy = 96 - v->y * 3 / 128;
-+        if (sx < -16 || sx > POR_HUD_COLS + 16 || sy < -16 || sy > POR_HUD_ROWS) return 0;
++        if (sx < -16 || sx > POR_HUD_COLS + 16 || sy < -16 || sy > POR_HUD_BOX_ROWS) return 0;
++        if (sy > POR_HUD_ROWS) low = 1;
++        if (sx < 0 || sx > POR_HUD_BOX_COLS || sy < 12) box = 0;
 +    }
-+    return 1;
++#ifdef POR_HOST
++    { static int hl = -1; if (hl < 0) hl = getenv("POR_WIDE_HUDLOG") != NULL;
++      if (hl) {
++          int32_t x0 = 999, x1 = -999, y0 = 999, y1 = -999;
++          for (uint32_t k = a; k < b; k++) {
++              int32_t sx = 128 + ctx->vertex[k].x / 32, sy = 96 - ctx->vertex[k].y * 3 / 128;
++              if (sx < x0) x0 = sx;
++              if (sx > x1) x1 = sx;
++              if (sy < y0) y0 = sy;
++              if (sy > y1) y1 = sy;
++          }
++          fprintf(stderr, "hudrun x %d..%d y %d..%d %s\n", x0, x1, y0, y1, low ? (box ? "box" : "no") : "hud");
++      } }
++#endif
++    return low ? (box ? 2 : 0) : 1;
++}
++
++/* 0.53: the painting rooms' backdrop (special object 0x5F: the Master's Keep's 0:11:0, the rooms past the sealed
++ * paintings 2:2:22, 4:1:7, 6:0:6, 8:0:8; the Whip's Memory fight puts the same one in 0:11:1). Four kinds of piece,
++ * none at the room's rate, all tagged 1 or 0 and in no layer, so through 0.52 each slid with the room at its ends,
++ * and the sides showed black past the curtain (the user, Dec 18: "messed up and slides"). From the game's code (USA
++ * 0x02069534), each in whole pixels:
++ *   the curtain and the branches (0x020694CC): centre 128 + d / 2 - camera * d / 256, d 0x20 and 0x60, 288 and 384
++ *     px wide, so the curtain (and at a room's ends the branches) stops short of a wide side: carried on there
++ *     mirrored at its end (pr_mirror), the curtain's a little farther back, behind the branches;
++ *   the floor (0x0206846C): five rows of 40 see-through quads between six lines, line i moving at i / 5 of the
++ *     room's rate (a floor in perspective drawn flat);
++ *   the black behind it all (0x020693A0), the DS screen's size and fixed to it: without it in the sides the floor
++ *     had nothing to blend with there; drawn in them as a backdrop.
++ * The mist on the floor moves with the room. The pieces are entities the object makes (slots 0x81-0xEF, 0x160 bytes
++ * each from 0x020FC500), known by their update routine (+4); the game clears a slot as it is freed. */
++#define PR_LAYER  (por_ram_shift ? 0x0206A2B8u : 0x020694CCu)
++#define PR_FLOOR  (por_ram_shift ? 0x02069258u : 0x0206846Cu)
++#define PR_BLACK  (por_ram_shift ? 0x0206A18Cu : 0x020693A0u)
++static int pr_on;                    /* the backdrop is there this frame */
++static int pr_d[2];                  /* its two pictures' rates, in 256ths, in drawing order */
++static int pr_c[2];                  /* each one's centre as the game has it this frame, DS pixels */
++static int pr_move[2];               /* its own move at a room's end, whole pixels */
++static int pr_line[6];               /* the floor's lines' */
++static int pr_floor_id, pr_black_id; /* polygon IDs, -1 none */
++static int pr_k;                     /* while the frame's batches come in: the picture being drawn, -1 before the first */
++static int32_t pr_z;                 /* the last of its quads' z */
++static int pr_jolt[2];               /* how far it stands off pr_c (a screen shake), or PR_NOT: not it after all */
++#define PR_NOT 99
++static int pr_half(int k) { return pr_d[k] == 0x20 ? 144 : 192; }
++static int pr_first(int k) { return pr_d[k] == 0x20 ? -144 : 80; }   /* its first quad's left edge, from the centre */
++
++/* the game's own sums, for a camera `c` and the camera it draws against, `v`: the same in whole pixels, plus a screen
++ * shake (0x021119FC and 0x02111A08, 20.12; both needed, or the pictures wavered a pixel at a room's end) */
++static int pr_centre(int d, int64_t c, int64_t v)
++{
++    return (int)((c - v + ((int64_t)(d / 2 + 128) << 12) - ((c * d) >> 8)) >> 12);
++}
++static int pr_line_x(int i, int64_t c)
++{
++    int px = (int)(c >> 12);
++    return 256 - px + (px - 128) * (100 - 20 * i) / 100;
++}
++
++static void pr_read(int64_t cam, int64_t wcam)
++{
++    int n = 0;
++    int64_t view = (int32_t)ram32(POR_RAM(0x02111A08u)), wview = view + (wcam & ~4095LL) - (cam & ~4095LL);
++    pr_on = 0;
++    pr_floor_id = pr_black_id = pr_k = -1;
++    pr_jolt[0] = pr_jolt[1] = PR_NOT;
++#ifdef POR_HOST
++    static int off = -1;
++    if (off < 0) off = getenv("POR_WIDE_OLDPR") != NULL;
++    if (off) return;
++#endif
++    for (uint32_t i = 0x81; i <= 0xEF; i++) {
++        uint32_t o = POR_RAM(0x020FC500u) + 0x160u * i, f = ram32(o + 4);
++        if (f == PR_LAYER && n < 2) {
++            int d = (int)ram32(o + 0xD0);
++            if (d != 0x20 && d != 0x60) return;
++            pr_d[n] = d;
++            pr_c[n] = pr_centre(d, cam, view);
++            pr_move[n] = pr_centre(d, wcam, wview) - pr_c[n];
++            n++;
++        } else if (f == PR_FLOOR) {
++            pr_floor_id = por_main_ram[(o + 0x20) & 0x3fffffu] & 63;
++        } else if (f == PR_BLACK) {
++            pr_black_id = por_main_ram[(o + 0x20) & 0x3fffffu] & 63;
++        }
++    }
++    if (n != 2) return;
++    pr_on = 1;
++    for (int i = 0; i < 6; i++) pr_line[i] = pr_line_x(i, wcam) - pr_line_x(i, cam);
++}
++
++/* Which piece a run is: 1 or 2 a picture (pr_d[0], pr_d[1]), 3 the floor, 4 the black, 0 neither. The pictures'
++ * quads have polygon ID 0 like many sprites, but lie behind the floor (z 1985 to 2041; nothing else of ID 0 is past
++ * 1500) and come one picture after the other, z a step or two up from quad to quad and a jump between the two. The
++ * first one's place is checked against the game's sum. */
++static int pr_piece(const gpu3d_t *c, uint32_t r, uint32_t nreg, uint32_t n)
++{
++    const gpu3d_primitive_run_t *pr = &c->primitive_run[r];
++    uint32_t a = pr->first_vertex, b = r + 1 < nreg ? c->primitive_run[r + 1].first_vertex : n;
++    if (b > n) b = n;
++    if (a >= b || pr->type != 1 || c->vertex[a].w != 4096) return 0;
++    uint32_t tag = pr->polygon_attr & 3u;
++    int id = (int)((pr->polygon_attr >> 24) & 63u), alpha = (int)((pr->polygon_attr >> 16) & 31u);
++    if (tag == 0) return id == pr_black_id && alpha == 31 && b - a == 4 ? 4 : 0;
++    if (tag != 1) return 0;
++    if (id == pr_floor_id) return alpha >= 6 && alpha <= 30 && alpha % 6 == 0 ? 3 : 0;
++    int32_t z = c->vertex[a].z;
++    if (id != 0 || b - a != 4 || z < 1800 || z > 2400) return 0;
++    if (pr_k < 0 || z < pr_z - 8 || z > pr_z + 8) {
++        pr_k++;
++        if (pr_k < 2) {
++            int32_t x0 = c->vertex[a].x;
++            for (uint32_t k = a; k < b; k++) if (c->vertex[k].x < x0) x0 = c->vertex[k].x;
++            int j = (x0 >> 5) + 128 - (pr_c[pr_k] + pr_first(pr_k));
++            pr_jolt[pr_k] = j < -8 || j > 8 ? PR_NOT : j;
++#ifdef POR_HOST
++            { static int say = -1; if (say < 0) say = getenv("POR_WIDE_PR") != NULL;
++              if (say) fprintf(stderr, "pr frame %ld picture %d at %d (by the sum %d, off %d) x0 %d cam %lld ram %d %d\n", dbg_swaps, pr_k,
++                               (x0 >> 5) + 128 - pr_first(pr_k), pr_c[pr_k], j, x0, (long long)cam_fp, (int)ram32(POR_RAM(0x021119FCu)),
++                               (int)ram32(POR_RAM(0x02111A08u))); }
++#endif
++        }
++    }
++    pr_z = z;
++    return pr_k < 2 && pr_jolt[pr_k] != PR_NOT ? pr_k + 1 : 0;
++}
++
++/* the move of a floor vertex: row = alpha / 6 - 1 runs from line `row` (its quads' upper edge) to the next */
++static int pr_floor_move(const gpu3d_t *c, uint32_t at, uint32_t a, uint32_t k, uint32_t n)
++{
++    uint32_t q = a + ((k - a) & ~3u);
++    int32_t lo = c->vertex[q].y, hi = lo;
++    for (uint32_t j = q; j < q + 4 && j < n; j++) {
++        if (c->vertex[j].y < lo) lo = c->vertex[j].y;
++        if (c->vertex[j].y > hi) hi = c->vertex[j].y;
++    }
++    int row = (int)((at >> 16) & 31u) / 6 - 1;
++    return pr_line[row + (2 * (int64_t)c->vertex[k].y < (int64_t)lo + hi)];
 +}
 +
 +static void edge_read_frame(int extra)
@@ -2597,6 +2843,7 @@ index 0000000..2eef4e5
 +    memset(layer_bd, 0, sizeof layer_bd);
 +    memset(layer_short, 0, sizeof layer_short);
 +    memset(layer_capped, 0, sizeof layer_capped);
++    pr_on = 0;
 +    if (!por_main_ram || extra <= 0) return;
 +    if (por_main_ram[POR_RAM(POR_GAME_STATE) & 0x3fffffu] != 2) return;
 +    edge_now.hud = hud_still() ? 0 : -extra;   /* 0.48: in play the HUD at the picture's edge (no room read) */
@@ -2631,7 +2878,18 @@ index 0000000..2eef4e5
 +        persp_k = k_recall(room_key, sector_now);
 +        cam_ok_prev = 0;
 +        room_key_prev = room_key;
++        k_fixed = 0;
 +    }
++    int64_t kt = k_object(meta);         /* each frame: the new room's overlay may come in after its metadata */
++    if (kt) {
++        persp_k = kt;
++#ifdef POR_HOST
++        persp_how = "object";
++#endif
++    } else if (k_fixed) {
++        persp_k = k_recall(room_key, sector_now);
++    }
++    k_fixed = kt != 0;
 +    int wcam;
 +    if (room_w >= 256 + 2 * extra) {
 +        wcam = cam;
@@ -2643,6 +2901,7 @@ index 0000000..2eef4e5
 +    edge_now.valid = 1;
 +    edge_now.shift = wcam - cam;
 +    world_move = -edge_now.shift;
++    pr_read(-(int64_t)x0, edge_now.shift ? (int64_t)wcam * 4096 : -(int64_t)x0);
 +    /* Each layer where the game would draw it with the camera at wcam: its x
 +     * (20.12) moved by the camera's change times its rate, rounded as
 +     * DrawTiles rounds; the move is the change in whole pixels, so a far
@@ -2720,8 +2979,8 @@ index 0000000..2eef4e5
 + * drawn in front (z under a third of w). Returns 0, or BD_IS with BD_LEFT / BD_RIGHT when its left /
 + * right edge is on the screen's (to a quarter pixel).
 + * 0.15: a quad over the DS screen's whole width (both edges on the screen's) at any depth, as Forgotten
-+ * City draws its sky (z 2984 of 4096, tagged 1, with the moon and stars as small quads of the same
-+ * texture just in front: sky_piece). Only a picture fixed to the screen lines up with both edges. */
++ * City draws its sky (z 2960 of 4096 on entering, tagged 1, with the moon and stars as small quads of the
++ * same texture in front: see por_wide3d_commit). Only a picture fixed to the screen lines up with both edges. */
 +static int quad_box(const gpu3d_t *c, uint32_t r, uint32_t nreg, uint32_t n, int32_t *bx)
 +{
 +    const gpu3d_primitive_run_t *pr = &c->primitive_run[r];
@@ -3012,6 +3271,48 @@ index 0000000..2eef4e5
 +    in_shadow = 0;
 +}
 +
++/* The curtain and the branches carried on in a side they stop short of: their quads once more, mirrored at the
++ * picture's own end, the rest moved off the screen (as mirror_pass does for the room's layers). */
++static void pr_mirror(const gpu3d_t *ctx, gpu3d_t *s, int side, int extra, const uint8_t *pc, uint32_t nreg, uint32_t n)
++{
++    int on[2], ax[2], any = 0;
++    for (int k = 0; k < 2; k++) {
++        ax[k] = pr_c[k] + pr_move[k] + (pr_jolt[k] == PR_NOT ? 0 : pr_jolt[k]) + (side == 0 ? -pr_half(k) : pr_half(k));
++        on[k] = side == 0 ? ax[k] > -extra : ax[k] < 256 + extra;
++    }
++    for (uint32_t r = 0; r < nreg && !any; r++) any = (pc[r] == 1 || pc[r] == 2) && on[pc[r] - 1];
++    if (!any) return;
++    side_copy(s, ctx, nreg);
++    int64_t base = side == 0 ? extra : -extra;
++    for (uint32_t r = 0; r < nreg; r++) {
++        uint32_t a = s->primitive_run[r].first_vertex;
++        uint32_t b = r + 1 < nreg ? s->primitive_run[r + 1].first_vertex : n;
++        if (b > n) b = n;
++        int k = pc[r] == 1 || pc[r] == 2 ? pc[r] - 1 : -1;
++        if (k >= 0 && !on[k]) k = -1;
++        for (uint32_t j = a; j < b; j++) {
++            gpu3d_vertex_t *v = &s->vertex[j];
++            int64_t w = v->w;
++            uint8_t code = (uint8_t)(s->clip_code[j] & ~3u);
++            if (k >= 0) {
++                int64_t x = 2 * (w * (ax[k] + base - 128) / 128) - ((int64_t)v->x + w * (base + pr_move[k]) / 128);
++                v->x = (int32_t)x;
++                if (pr_d[k] == 0x20) v->z += 64;      /* behind every branch, in front of the black */
++                if (x > w) code |= 1u;
++                if (x < -w) code |= 2u;
++            } else {
++                v->x = (int32_t)(w > 0 ? 4 * w : -4 * w);
++                code |= w > 0 ? 1u : 2u;
++            }
++            s->clip_code[j] = code;
++        }
++        for (; k >= 0 && a + 3 < b; a += 4) flip_quad(s, a);
++    }
++    in_shadow = 1;
++    gpu3d_poly_commit_pending_batch(s);
++    in_shadow = 0;
++}
++
 +void por_wide3d_commit(gpu3d_t *ctx)
 +{
 +    if (in_shadow) return;
@@ -3073,15 +3374,16 @@ index 0000000..2eef4e5
 +    /* this batch for learning K: each run's first vertex, if in perspective (0.20; was the batch's) */
 +    for (uint32_t r = 0; cam_ok && r < nreg && pb_n < PB_MAX; r++) {
 +        uint32_t a = ctx->primitive_run[r].first_vertex;
-+        if (a >= n || ctx->vertex[a].w <= 0 || ctx->vertex[a].w == 4096) continue;
++        if (a >= n || ctx->vertex[a].w <= 0 || ctx->vertex[a].w == 4096 || persp_near(ctx->vertex[a].w)) continue;
 +        pb_x[pb_n] = ctx->vertex[a].x;
 +        pb_w[pb_n] = ctx->vertex[a].w;
 +        pb_n++;
 +    }
 +    /* per run: backdrops (screen-fixed skies) don't move with the room, and
 +     * each side shows the one on its screen edge mirrored at it; scenery in
-+     * perspective moves as the camera would (x - K * shift, clip units) */
-+    static uint8_t bd[GPU3D_PRIMITIVE_RUNS], pv[GPU3D_PRIMITIVE_RUNS];
++     * perspective moves as the camera would (x - K * shift, clip units);
++     * 3D things standing in the room move with it (nr, persp_near) */
++    static uint8_t bd[GPU3D_PRIMITIVE_RUNS], pv[GPU3D_PRIMITIVE_RUNS], nr[GPU3D_PRIMITIVE_RUNS];
 +    int any_bd = 0, any_pv = 0;
 +    int use_k = shift != 0 && persp_k != 0;
 +#ifdef POR_HOST
@@ -3089,32 +3391,49 @@ index 0000000..2eef4e5
 +#endif
 +    int32_t sky[6];
 +    int any_sky = 0;
-+    uint32_t sky_tex = 0;
++    uint32_t sky_tex = 0, sky_attr = 0;
 +    for (uint32_t r = 0; r < nreg; r++) {
 +        uint32_t a = ctx->primitive_run[r].first_vertex;
 +        bd[r] = (uint8_t)backdrop_run(ctx, r, nreg, n);
 +        if (bd[r] == (BD_IS | BD_LEFT | BD_RIGHT) && !any_sky && quad_box(ctx, r, nreg, n, sky)) {
 +            any_sky = 1;
 +            sky_tex = run_texture(ctx, a);
++            sky_attr = ctx->primitive_run[r].polygon_attr;
 +        }
 +        if (!bd[r] && rate_n && ctx->primitive_run[r].type == 1) {
 +            int li = layer_of(ctx->primitive_run[r].polygon_attr);
 +            if (li >= 0) bd[r] = layer_bd[li];
 +        }
 +        any_bd |= bd[r];
-+        pv[r] = (uint8_t)(use_k && a < n && ctx->vertex[a].w != 4096);
++        nr[r] = (uint8_t)(shift != 0 && a < n && persp_near(ctx->vertex[a].w));
++        pv[r] = (uint8_t)(use_k && a < n && ctx->vertex[a].w != 4096 && !nr[r]);
 +        any_pv |= pv[r];
 +    }
-+    /* a full-width backdrop's pieces: single quads of its texture at its w just in front of it (within
-+     * w/32; Forgotten City's moon and stars), fixed to the screen with it, so mirrored as it is */
++    /* a full-width backdrop's pieces: single quads of its texture, drawn with its attributes at its w (Forgotten
++     * City's moon and stars), fixed to the screen with it, so mirrored as it is. 0.53: at any depth; through 0.52
++     * within w/32 in front of it, but that sky sinks back as you stay in the room (z 2960 on entering, 3083 after
++     * 5 seconds, 3850 after 150) while its moon stays at 2946: after 4 or 5 seconds the stars, then the moon, no
++     * longer counted and moved with the room at its ends (the user, Dec 18: "the moon shifts strangely"). */
 +    for (uint32_t r = 0; any_sky && r < nreg; r++) {
 +        int32_t q[6];
 +        if (bd[r] || (ctx->primitive_run[r].polygon_attr & 3u) == 2u) continue;
 +        if (!quad_box(ctx, r, nreg, n, q) || q[5] != sky[5]) continue;
-+        if (q[4] > sky[4] || q[4] < sky[4] - sky[5] / 32) continue;
++#ifdef POR_HOST
++        { static int old = -1; if (old < 0) old = getenv("POR_WIDE_OLDSKY") != NULL;
++          if (old && (q[4] > sky[4] || q[4] < sky[4] - sky[5] / 32)) continue; }
++#endif
++        if (ctx->primitive_run[r].polygon_attr != sky_attr) continue;
 +        if (run_texture(ctx, ctx->primitive_run[r].first_vertex) != sky_tex) continue;
 +        bd[r] = BD_IS | BD_LEFT | BD_RIGHT;
 +        pv[r] = 0;
++    }
++    /* 0.53: the painting rooms' backdrop, piece by piece (pr_read) */
++    static uint8_t pc[GPU3D_PRIMITIVE_RUNS];
++    int any_pr = 0;
++    for (uint32_t r = 0; pr_on && r < nreg; r++) {
++        pc[r] = (uint8_t)pr_piece(ctx, r, nreg, n);
++        if (pc[r] == 4) { bd[r] = BD_IS | BD_LEFT | BD_RIGHT; any_bd = 1; }
++        any_pr |= pc[r];
 +    }
 +#ifdef POR_HOST
 +    { static int nb = -1; if (nb < 0) nb = getenv("POR_WIDE_NOBACKDROP") != NULL; if (nb) any_bd = 0; }
@@ -3129,7 +3448,8 @@ index 0000000..2eef4e5
 +        hd[r] = (uint8_t)hud_run(ctx, r, nreg, n);
 +        any_hud |= hd[r];
 +    }
-+    if (any_hud) edge_now.hud3d = 1;
++    if (any_hud & 2) edge_now.hud3d = 2;
++    else if (any_hud && !edge_now.hud3d) edge_now.hud3d = 1;
 +    int any_dark = shift != 0 && dark_any(ctx, nreg, n);
 +#ifdef POR_HOST
 +    { static int nd = -1; if (nd < 0) nd = getenv("POR_WIDE_NODARK") != NULL; if (nd) any_dark = 0; }
@@ -3149,14 +3469,17 @@ index 0000000..2eef4e5
 +        int edge = side == 0 ? BD_LEFT : side == 1 ? BD_RIGHT : 0;
 +        int per_run = shift || any_bd || any_hud;
 +        uint32_t r = 0;
-+        int mirror = 0;
++        int mirror = 0, floor_ = 0;
 +        int64_t px = base, cx = 0;
 +#define RUN_MOVE(R) do { \
 +            int br_ = any_bd ? bd[R] : 0; \
-+            mirror = (br_ & edge) != 0; cx = 0; \
++            mirror = (br_ & edge) != 0; cx = 0; floor_ = 0; \
 +            if (any_hud && hd[R]) { mirror = 0; px = base + hud; } \
 +            else if (br_) px = base; \
++            else if (any_pr && shift && pc[R] == 3) floor_ = 1; \
++            else if (any_pr && pc[R]) px = base + (shift ? pr_move[pc[R] - 1] : 0); \
 +            else if (any_pv && pv[R]) { px = base; cx = cam_dx; } \
++            else if (shift && nr[R]) px = base + world_move; \
 +            else px = base + (shift ? move_for(s->primitive_run[R].polygon_attr) : 0); \
 +        } while (0)
 +        if (nreg && per_run) RUN_MOVE(0);
@@ -3168,6 +3491,7 @@ index 0000000..2eef4e5
 +            gpu3d_vertex_t *v = &s->vertex[k];
 +            int64_t w = v->w;
 +            int64_t x0 = v->x;
++            if (floor_) px = base + pr_floor_move(ctx, s->primitive_run[r].polygon_attr, s->primitive_run[r].first_vertex, k, n);
 +            /* the backdrop on this side's screen edge, mirrored at the edge: the
 +             * side sees past the edge what the screen shows just inside it */
 +            if (mirror) x0 = side == 0 ? -2 * w - x0 : 2 * w - x0;
@@ -3192,6 +3516,7 @@ index 0000000..2eef4e5
 +        gpu3d_poly_commit_pending_batch(s);
 +        in_shadow = 0;
 +        if (side < 2) mirror_pass(ctx, s, side, extra, shift, nreg, n);
++        if (side < 2 && any_pr) pr_mirror(ctx, s, side, extra, pc, nreg, n);
 +        /* 0.51: at a room's end the darkness grid carried on toward the far side (dark_pass) */
 +        if (any_dark) dark_pass(ctx, s, base + world_move, shift < 0 ? -1 : 1, nreg, n);
 +    }
@@ -3206,7 +3531,7 @@ index 0000000..2eef4e5
 + * frame becomes the anchor. A new room is taken at edge_read_frame. */
 +static void persp_learn(void)
 +{
-+    if (!cam_ok) return;
++    if (!cam_ok || k_fixed) return;
 +    int anchor = !cam_ok_prev;
 +    int64_t dc = cam_fp - cam_fp_prev;
 +    if (!anchor && (dc >= 8 * 4096 || dc <= -8 * 4096)) {
@@ -3225,7 +3550,11 @@ index 0000000..2eef4e5
 +            int64_t med = s[ns / 2];
 +            int agree = 0;
 +            for (int j = 0; j < ns; j++) if (llabs(s[j] - med) * 50 <= llabs(med)) agree++;
-+            if (med != 0 && agree * 4 >= ns * 3) { persp_k = med; ok = 1; k_store(room_key, sector_now, med); }
++            if (med != 0 && agree * 4 >= ns * 3) {
++                ok = 1;
++                k_store(room_key, sector_now, med);
++                if (edge_now.shift == 0) persp_k = med;   /* 0.53: never while the view is moved, where it would jump */
++            }
 +        }
 +        if (!ok) anchor = 1;
 +    }

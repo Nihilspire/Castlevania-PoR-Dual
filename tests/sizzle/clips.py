@@ -50,10 +50,11 @@ Panel page geometry at 1100 x 960 (3 screen pixels a page pixel, page 366 x 320)
 y 14, x 63 / 182 / 301; DROPS cards at page x 183, y 90 + 74 i; the quest list's rows at page
 y 47 + 11 i - scroll; the back button from art.js (panel.py finds it).
 
-Seven sets: CLIPS (the 2026-12-03 reel, 0.19), MORE (the second takes, 0.20), NEW (0.31's GIFs, 2026-12-04), V34
+Eight sets: CLIPS (the 2026-12-03 reel, 0.19), MORE (the second takes, 0.20), NEW (0.31's GIFs, 2026-12-04), V34
 (0.33's and 0.34's GIFs, 2026-12-06), V39 (0.38's and 0.39's boss help, 2026-12-10), ALL (every feature of 0.42,
-2026-12-10) and ONE (one 960 x 640 screen, 0.43, 2026-12-11): SIZZLE_SET=more, new, v34, v39, all or one in the
-environment makes that set the CLIPS every script reads (film.sh, reel.py)."""
+2026-12-10), ONE (one 960 x 640 screen, 0.43, 2026-12-11) and V59 (0.56's extra modes and 0.57's signing pad, 0.59,
+2026-12-19): SIZZLE_SET=more, new, v34, v39, all, one or v59 in the environment makes that set the CLIPS every script
+reads (film.sh, reel.py)."""
 import os
 
 N = 300          # film frames: 10 s at 30 fps (the user's ask; 12 s until 2026-12-02's second cut)
@@ -698,6 +699,121 @@ ONE = [
          still=0.5),
 ]
 
+# The 0.59 GIFs (2026-12-19; the user: "generates some sizzle gifs of Extra mod link page, Sisters mode on controller, more
+# room to sign. Aim for 10 second clips; gifs only"): 0.56's other modes (the panel's RUN, ENEMIES and MAP; the Sisters by
+# pad) and 0.57's signing pad over the whole display. GIFs only, numbered on from 26. SIZZLE_SET=v59 (VERSION 0.59), frames
+# in ~/por-work/reel-59, the states tests/altmode's (~/por-work/alt/root) and THE END's. New keys:
+#   kept     what the app had kept before the clip, as RunWatch.save writes it: "B|1h|total|boss bit=time,..." the best run
+#            of a mode, "R|1:3|-1|...|" the run so far (mode:slot); times in the game's frames, all made up (kept_runs).
+#            runfilm.py gives them to the app's own RunWatch over the take's RAM, whose answers are the page's Native.run()
+#   aim, rkey, leads   the Sisters by pad: the right stick, R and who leads (sister.py); the touches are SisterCursor's,
+#            the ring over the game as ScreenView.drawCursor has it, and the reel's own cue for the stick and R
+#   maps     each map's share in percent (the game's order: the castle, City of Haze, 13th Street, Sandy Grave, Forgotten
+#            City, Nation of Fools, Burnt Paradise, Forest of Doom, Dark Academy, Nest of Evil), made up: game.py clears
+#            the rest of the state's explored tiles, eight at a time, before the warp
+#   keep     colours (RRGGBB) the GIF's 224 must have: the palette is made from what moves, so a still page's green or red
+#            can be lost to a busy scene (27's "ahead" times came out olive); duo_reel.py's gif only
+#   full     True: the page has the app's 0.54-0.57 calls for THE END (saveCards, signedCards, goneCards, panelFull): no
+#            CARDS button, and the pad takes the whole display the panel is on
+#   dpr      the page's devicePixelRatio (1 when not given, as every set before): the pad's plates are 48 dp tall and its
+#            pen about 4 dp, so 29 has the Duo's upper display's 2.31 (endtest.py PADS; 768 / 332 keeps whole pixels)
+#   page     ('field', f): a tap on THE END card's signature field
+V59_TITLES = {
+    '27': 'A Run Clock with Boss Splits in the Extra Modes',
+    '28': "Play the Sisters' Mode on a Controller",
+    '29': 'Sign Your Card on the Whole Screen',
+}
+
+
+def hms(t):
+    """'1:03:41' in the game's clock (60 a second)"""
+    v = 0
+    for p in t.split(':'):
+        v = v * 60 + int(p)
+    return v * 60
+
+
+def kept_runs(mode, diff, slot, run, best, total):
+    """RunWatch.save's lines for a made-up run so far and a made-up best, by boss bit"""
+    line = lambda d: ','.join('%d=%d' % (b, hms(t)) for b, t in d.items())
+    return 'B|%d%s|%d|%s\nR|%d:%d|-1|%s|\n' % (mode, diff, hms(total), line(best), mode, slot, line(run))
+
+
+def curve(pts, n=7):
+    """a pen's line through the points (Catmull-Rom), n steps between two"""
+    out = []
+    for i in range(len(pts) - 1):
+        a, b, c, d = pts[max(0, i - 1)], pts[i], pts[i + 1], pts[min(len(pts) - 1, i + 2)]
+        for k in range(n):
+            t = k / n
+            out.append(tuple(0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t
+                                    + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3) for j in (0, 1)))
+    return out + [pts[-1]]
+
+
+# a made-up signature for the whole screen: "Morris" (the game's hero, not anyone's own), written in one go, the dot, a flourish
+SIGNATURE3 = [
+    curve([(0.14, 0.66), (0.165, 0.44), (0.195, 0.20), (0.215, 0.36), (0.235, 0.58), (0.265, 0.36), (0.292, 0.20), (0.305, 0.42),
+           (0.318, 0.62), (0.338, 0.64), (0.362, 0.50), (0.388, 0.42), (0.405, 0.50), (0.398, 0.62), (0.376, 0.65), (0.362, 0.55),
+           (0.385, 0.45), (0.425, 0.47), (0.448, 0.40), (0.462, 0.45), (0.478, 0.47), (0.476, 0.60), (0.492, 0.65), (0.516, 0.52),
+           (0.532, 0.40), (0.546, 0.45), (0.562, 0.47), (0.560, 0.60), (0.578, 0.65), (0.604, 0.53), (0.618, 0.43), (0.614, 0.58),
+           (0.632, 0.65), (0.660, 0.52), (0.682, 0.40), (0.690, 0.50), (0.704, 0.60), (0.684, 0.66), (0.664, 0.62), (0.700, 0.64),
+           (0.750, 0.56)]),
+    [(0.622, 0.31), (0.626, 0.315)],
+    curve([(0.78, 0.74), (0.60, 0.79), (0.40, 0.82), (0.22, 0.82), (0.17, 0.78), (0.30, 0.76), (0.52, 0.80), (0.84, 0.84)]),
+]
+
+V59 = [
+    # The extra modes' LINK pages: Richter and Maria's mode (hard), 13th Street's Werewolf (2:2:20, V39's 24) with the panel
+    # open on RUN: the game's clock running, the bosses beaten so far with their times, ahead of the best in green or behind
+    # it in red. BOSS HELP at HP BAR ONLY (under HP BAR AND HINTS the fight has the panel). Richter's whip finishes the
+    # Werewolf, his split comes in; a finger taps ENEMIES, then MAP. Made up before the warp: the clock (the state's own
+    # isn't shown), the bosses beaten (bits 1-7, 16 and 13, so his and the later ones are still to come), the maps
+    # explored (the state has every map full) and his HP, cut so he falls about 3 s in
+    dict(k='27', name="Extra modes - Richter's run on the clock, a boss split, ENEMIES and MAP", who=None, room=(2, 2, 20),
+         at=(64, 150), src='~/por-work/alt/root', load=3, pokes=False, tab='mastery', open=True, boss=True, bosshelp=[(0, 1)],
+         setup=['poke 0x021119DC 0x000120FE 4', 'poke 0x021119E0 0x%X 4' % hms('1:02:38')],
+         pre=['run 90 R', 'run 150', 'poke 0x02100C48 0x19A 2'],
+         maps=(78, 92, 55, 88, 0, 84, 0, 81, 0, 0),
+         kept=kept_runs(1, 'h', 3,
+                        {1: '4:12', 2: '8:47', 4: '15:20', 3: '19:05', 7: '25:33', 5: '33:10', 6: '40:26', 16: '47:58',
+                         13: '53:12'},
+                        {1: '4:31', 2: '8:58', 4: '14:52', 3: '18:49', 7: '25:46', 5: '33:52', 6: '41:30', 16: '47:41',
+                         13: '53:50', 8: '1:03:41', 9: '1:11:08', 10: '1:17:20', 11: '1:24:45', 14: '1:32:10',
+                         15: '1:38:26', 17: '1:47:55', 18: '1:52:37'}, '1:52:37'),
+         hold=[(0, 16, 'R')], press=[(f, 'Y') for f in range(18, 140, 10)], layout=[(0, 'wide')],
+         page=[('tabn', 172, 'foes'), ('tabn', 236, 'map')], keep=('78D088', '62A873', '4A785A', 'E06058', 'A84A4C'), still=0.5),
+    # The Sisters by pad, in Dark Academy (8:0:3): Stella's gold ring goes where the right stick pushes it; R with the stick
+    # still is a stroke across the Ghouls, R held and the stick over a long cut; X swaps the two, and Loretta's blue ring
+    # holds her ice on the Vapula until it falls. The app's own OSD as it starts; the panel open on RUN, whose foot says the
+    # same; the stick and R at the upper left are the reel's. X before filming: the state has Loretta in the lead. Made up:
+    # the clock, the bosses beaten, the maps, and the Vapula's HP (600 for its 420, so it lasts through Loretta's part)
+    dict(k='28', name='The Sisters on a controller - the right stick aims, R touches', who=None, room=(8, 0, 3), at=(170, 110),
+         src='~/por-work/alt/root', load=2, pokes=False, tab='mastery', open=True,
+         setup=['poke 0x021119DC 0x000103FE 4', 'poke 0x021119E0 0x%X 4' % hms('1:08:24')],
+         pre=['tap X 4', 'poke 0x02100AE8 0x258 2', 'run 90'],
+         maps=(80, 90, 86, 89, 0, 82, 0, 77, 61, 0),
+         kept=kept_runs(2, 'h', 2,
+                        {1: '3:50', 2: '8:21', 4: '14:37', 3: '18:30', 7: '26:02', 5: '34:40', 6: '41:15', 16: '49:07',
+                         8: '58:20', 9: '1:06:31'},
+                        {1: '4:05', 2: '8:14', 4: '14:59', 3: '18:42', 7: '25:30', 5: '34:58', 6: '42:20', 16: '49:40',
+                         8: '58:02', 9: '1:06:55', 10: '1:13:33', 11: '1:20:10', 17: '1:31:48', 18: '1:36:05'}, '1:36:05'),
+         osd=[(4, 'RIGHT STICK AIMS, R TOUCHES')], leads=[(0, 2), (121, 3)],
+         aim=[(3, 66, 64), (15, 128, 154), (20, 136, 154), (23, None, None), (36, 119, 154), (40, None, None),
+              (54, 233, 143), (66, 160, 154), (74, None, None), (84, 226, 140), (97, None, None),
+              (134, 214, 138), (172, 226, 118), (196, 204, 146)],
+         rkey=[(26, 29), (43, 46), (54, 65), (77, 80), (84, 95), (106, 109), (150, 161), (176, 187), (202, 213)],
+         hold=[], press=[(120, 'X')], layout=[(0, 'wide')], page=[], still=0.2),
+    # THE END's card signed on the whole screen, in DOMINUS, where the field grows most (4.2 times; 2.5 in WIDE SINGLE
+    # SCREEN, 1.2 in WIDE, whose lower display the panel nearly fills): the card in its column beside the epilogue, TAP TO
+    # SIGN, the pad over the whole upper display, a made-up signature, SAVE, and the card with it. MORE's 13 is the same
+    # card signed as before 0.54, in the small field
+    dict(k='29', name='The End card - the signing field fills the whole screen', who=None, room=None, tab='mastery', open=False,
+         src='~/por-work/end/dumps/root', load=6, pre=ending_pre() + ['run 88'], pokes=False, full=True, dpr=768 / 332,
+         hold=[], press=[(150, 'A'), (262, 'A')], layout=[(0, 'dominus')],
+         page=[('field', 48), ('sig', 68, 170, SIGNATURE3), ('btn', 192, 'save')], still=0.6),
+]
+
 MAIN = CLIPS
 if os.environ.get('SIZZLE_SET') == 'more':
     CLIPS, VERSION = MORE, '0.20'
@@ -711,6 +827,8 @@ elif os.environ.get('SIZZLE_SET') == 'all':
     CLIPS, VERSION, TITLES = ALL, '0.42', ALL_TITLES
 elif os.environ.get('SIZZLE_SET') == 'one':
     CLIPS, VERSION, TITLES = ONE, '0.43', ONE_TITLES
+elif os.environ.get('SIZZLE_SET') == 'v59':
+    CLIPS, VERSION, TITLES = V59, '0.59', V59_TITLES
 OVERVIEW = 'png' if os.environ.get('SIZZLE_SET') == 'all' else 'jpg'   # the all-features reel: PNG and GIF only
 
 

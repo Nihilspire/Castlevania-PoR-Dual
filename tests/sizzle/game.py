@@ -5,7 +5,10 @@ draws it), both DS screens a frame later (s%04d_top.ppm = the map, _bot.ppm = th
 screen); every 4th film frame the RAM the panel reads (d%04d.bin, 0x020F0000-0x0212FFFF).
 WORK defaults to ~/por-work/reel; frames go to WORK/K/raw (game art: they stay in WSL).
 0.31's clips (SIZZLE_SET=new): REWIND held (rwhold) where the clip says, fast forward as four game frames a film
-frame, the Europe ROM and its own root (rom 'eu')."""
+frame, the Europe ROM and its own root (rom 'eu').
+0.59's 28 (`aim`): the Sisters' touches, from the app's SisterCursor (sister.py), given with the driver's `stylus`; the
+cursor a game frame is kept in WORK/K/sister.json for compose.py."""
+import json
 import os
 import subprocess
 import sys
@@ -46,6 +49,14 @@ for s, sp in clips.SP.items():
 
 if c.get('pokes') is False:
     pokes = []
+if c.get('maps'):   # 0.59's: made-up map shares, over a state with every map full (2 bits a tile, 8 tiles a halfword)
+    arm9 = open(os.path.expanduser('~/por-work/rom.nds'), 'rb').read(0x200000)
+    for a, (base_a, share) in enumerate(zip((0x02111794, 0x021118AC, 0x021118D6, 0x021118F8, 0x02111922, 0x02111812, 0x02111844,
+                                             0x0211186C, 0x02111890, 0x0211194E), c['maps'])):
+        o = 0x4000 + 0xBF914 + 2 * a   # the map's number of tiles (tests/endcard/endtest.py)
+        words = -(-(arm9[o] | arm9[o + 1] << 8) // 8)
+        for j in range(round(words * share / 100), words):
+            pokes.append('poke 0x%08X 0 2' % (base_a + 2 * j))
 G = clips.gcount(c)        # game frames filmed (fewer than the clip's film frames where a menu covers the game)
 # game frames run per filmed frame: two, four under fast forward (the app's x2 shows every other frame)
 STEPS = [4 if clips.in_ff(c, clips.film_of(c, g)) else 2 for g in range(G)]
@@ -93,6 +104,11 @@ rw = {}
 for f0, f1 in c.get('rewind', []):
     rw[clips.gframe(c, f0)] = 'rwhold 1'
     rw[clips.gframe(c, f1)] = 'rwhold 0'
+SIS = None
+if c.get('aim'):
+    import sister
+    SIS = sister.schedule(c, G, os.path.join(W, k, 'javac'))
+    json.dump(SIS, open(os.path.join(W, k, 'sister.json'), 'w'))
 for f in range(G):
     if f in borders:
         L.append('border %d' % borders[f])
@@ -103,7 +119,11 @@ for f in range(G):
     n = STEPS[f]
     for i in range(n):
         ks = keys_at(f, i)
-        L.append('run 1 %s' % ks if ks else 'run 1')
+        s = SIS[START[f] + i] if SIS else None
+        if s and s['down']:   # the touch there for this frame; the keys held stay as the last `run` had them
+            L.append('stylus %d %d 1' % (s['tx'], s['ty']))
+        else:
+            L.append('run 1 %s' % ks if ks else 'run 1')
         if i == n - 2:
             L.append('wshot %s/w%04d.ppm' % (raw, f))
         elif i == n - 1:
@@ -143,6 +163,11 @@ for name in sorted(os.listdir(raw)):
         full = open(os.path.join(raw, name), 'rb').read()
         open(os.path.join(raw, 'd' + name[4:]), 'wb').write(full[RAM_LO - 0x02000000:RAM_HI - 0x02000000])
         os.remove(os.path.join(raw, name))
+if SIS:   # who leads, by the take's RAM, against the clip's `leads`
+    for g in range(0, G, 4):
+        who = open(os.path.join(raw, 'd%04d.bin' % g), 'rb').read()[0x02111F56 - RAM_LO]
+        if who != SIS[min(len(SIS) - 1, START[g] + 2)]['lead']:   # the dump is the frame's end: the next one's lead
+            print('%s: after film frame %d the RAM has %d in the lead, the clip %d' % (k, g, who, SIS[START[g] + 2]['lead']))
 n = len([f for f in os.listdir(raw) if f.startswith('w')])
 print('%s: %d game frames filmed, exit %d' % (k, n, pr.returncode))
 sys.exit(0 if n == G else 1)

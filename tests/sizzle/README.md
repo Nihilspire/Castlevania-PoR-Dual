@@ -60,7 +60,8 @@ the lower screen as the Dual draws it.
   panel (the reels before 0.32 have the old 2D colours). Each clip a GIF and a still PNG (`reel.py gifstill`), the
   reel one MP4 and `00 Overview.png` (`reel.py reel`; `clips.OVERVIEW`). `SIZZLE_SET=all` (`VERSION` 0.42), work
   folder `~/por-work/reel-42`. What 0.42 changes in the old takes (the comment above `ALL`):
-  - the launcher's SAVE FILE row (0.37) and SETTINGS > LINK PANEL (0.38): the menu paths of 01, 14 and 20 redone;
+  - the launcher's SAVE FILE row (0.37) and SETTINGS > LINK PANEL (0.38): the menu paths of 01, 14 and 20 redone (**0.58 moves them
+    again:** six rows on the launcher, SETTINGS in pages; a set filmed with 0.58 or later needs its presses changed);
   - TALK is MORE's Nation of Fools take: in Astarte's fight the panel is the boss page since 0.39 (no tabs);
   - HIGHLIGHT LAST KILL and HELD DROPS IN GREEN on (the app's defaults), HIGHLIGHT LAST KILL off in 07 and 14, where a
     finger scrolls DROPS while enemies die;
@@ -80,6 +81,21 @@ the lower screen as the Dual draws it.
   i-th DROPS card on show, from `__test.hits()`), `compose.py` writing only `g%04d.png` at 960 x 640 and `meta.json`'s
   `one`, and `duo_reel.py`'s one-screen frame (config `one`: the screen doubled, the band under it). Filmed on the PC,
   not on the Konkr. Check sheet `..\Renders\sizzle-0.43-one`.
+- **2026-12-19 0.59 GIFs, `V59` in `clips.py`:** the user's "generates some sizzle gifs of Extra mod link page, Sisters
+  mode on controller, more room to sign. Aim for 10 second clips; gifs only": 27 Richter's RUN page with a boss split
+  coming in, then ENEMIES and MAP; 28 the Sisters by right stick and R; 29 the signing field on the whole screen, in
+  DOMINUS (the most growth, 4.2 times). GIFs only, 10 s each, the titles approved Dec 19 (`V59_TITLES`). `SIZZLE_SET=v59`
+  (`VERSION` 0.59), work folder `~/por-work/reel-59`. The states are `tests/altmode`'s (`~/por-work/alt/root`, slots 3
+  Richter and 2 the Sisters) and THE END's. New keys (the comment above `V59`):
+  - `kept` (what `RunWatch` had kept: the best run and this one so far, by `kept_runs`; a best is found by mode and
+    difficulty, `1h`, so it must match the state's), read by `runfilm.py`;
+  - `maps` (each map's share, over a state with every map full);
+  - `aim`, `rkey`, `leads` (28: where the ring should go, when R is held, who leads from when), turned into stick and
+    touches by `sister.py` with the app's `SisterCursor`; `compose.py` draws the ring as `ScreenView.drawCursor` and
+    the reel's own plate with the stick and R;
+  - `full` and the page event `('field', f)` (29: `Native.panelFull` resizes the page to the display from the next
+    frame), `dpr` (the Duo's 2.31 for that page, or the pad's pen and plates are drawn small);
+  - `keep` (colours the GIF's palette must hold, below).
 - **2026-12-03 untitled cut:** the same with `TITLES = {}` (a blank band) and 02, 07, 11 in their earlier rooms
   (Sandy Grave's sunset, the Entrance, Dark Academy), described in that folder's README.
 - **2026-12-02 reel (0.15):** nine 10 s clips with the user's band titles. Its `clips.py` is gone; its titles
@@ -100,7 +116,9 @@ the project folder's `Sizzle reel renders <date>\` and `Renders\`, never in chat
 | `menu.py K` | The launcher / pause menu (`app/assets/menu`, the night castle included) at 1920 x 1080 on the stepped clock, keys as `MainActivity` sends them (`pad`), a stand-in `Host` (0.19, the clip's save slots and their pictures from other clips' game screens, a SAVE taking the paused game's screen). Checks the launcher's CONTINUE / the RESUME falls on the frame the clip expects. `K/menu/m%04d.png`, `calls.json` |
 | `compose.py K` | The two displays as `MainActivity` lays them out for each SCREENS mode (and R2's swap), the panel sliding as `setPanel` does, the tab (`tests/tabpreview.html`), fingers; the menu over the top display, the lower one black before CONTINUE, the game held still under the pause menu. `frames/K/g%04d.png` (1920 x 1080), `l%04d.png` (1280 x 960), `meta.json` |
 | `bossfilm.py K` (0.39 GIFs) | For a clip with `boss`: compiles the app's own `BossWatch.java` and `BossBars.java` with `BossFilm.java` and runs them on WSL's JVM over the take's RAM (every dump while the game runs, every film frame under a pause menu), with BOSS HELP from `bosshelp`. `K/boss.json`: per film frame what `Native.boss()` gives the panel and the bars as `ScreenView` draws them (name, label, HP and pale shares, alpha). `panel.py` feeds the page from it (stand-in `Native.boss/bossOpens/panelOpen/panel`); `compose.py` draws the bars (`with_bosses`, a copy of `drawBosses` in Roboto) |
-| `film.sh STEP [K...]` | `game`, `boss` (`bossfilm.py`), `panel`, `menu`, `compose` or `all`, seven clips at a time (all 13: about 6 min) |
+| `runfilm.py K` (0.59 GIFs) | For a clip with `kept`: the app's own `RunWatch.java` with `RunFilm.java` on WSL's JVM over the take's RAM. `K/run.json`: per film frame what `Native.run()` gives the RUN page |
+| `sister.py` (0.59 GIFs) | For a clip with `aim`: the app's own `SisterCursor.java` with `SisterFilm.java`, live: the stick that takes the ring there, and the touches `game.py` gives the driver (`stylus`). `K/sister.json`, a game frame each, which `compose.py` draws the ring from |
+| `film.sh STEP [K...]` | `game`, `boss` (`bossfilm.py`), `run` (`runfilm.py`), `panel`, `menu`, `compose` or `all`, seven clips at a time (all 13: about 6 min) |
 | `font.py` | The game's 8 px font from the ROM (the panel's own `por.js`) as a sheet for the band titles |
 | `reel.py STEP OUT [K...] [--work DIR]` | Writes `config.json` and runs `duo_reel.py`: `sheet` (contact sheets), `make` (MP4, GIF, still per clip; two at a time, since four x264 encodes of this frame ran WSL out of memory), `gif` (the GIF alone per clip, four at a time), `gifstill` (the GIF and the still PNG, no MP4; the all-features reel), `reel` (title card, cross-fades, overview), `all` |
 | `still.py PPM W H OUT` (Dec 13) | One picture of WIDE SINGLE SCREEN on a single W x H display from a take's wide frame, laid out as `MainActivity` does there with the drawer shut: `wideFit`'s width (it refuses a take of another width), the picture as large as fits with no smoothing, the shut tab at `TabBox`'s size. Made `..\Renders\wide-single-1440p` (2560 x 1440, from 02 filmed again with 0.43's driver in `~/por-work/still-1440`) |
@@ -141,6 +159,11 @@ SIZZLE_SET=all python3 tests/sizzle/reel.py reel "<project>/Sizzle reel renders 
 SIZZLE_SET=one WORK=~/por-work/reel-one bash tests/sizzle/film.sh all 26
 SIZZLE_SET=one python3 tests/sizzle/reel.py sheet "<project>/Renders/sizzle-0.43-one" 26 --work ~/por-work/reel-one
 SIZZLE_SET=one python3 tests/sizzle/reel.py gif "<project>/Sizzle reel renders 2026-12-11 0.43 one-screen GIF" 26 --work ~/por-work/reel-one
+
+# 0.59 GIFs (needs WORK/font and WORK/fonts as 0.39's, ~/por-work/alt/root, ~/por-work/end/dumps/root, javac and java)
+SIZZLE_SET=v59 WORK=~/por-work/reel-59 bash tests/sizzle/film.sh all
+SIZZLE_SET=v59 python3 tests/sizzle/reel.py sheet "<project>/Renders/sizzle-0.59" --work ~/por-work/reel-59
+SIZZLE_SET=v59 python3 tests/sizzle/reel.py gif "<project>/Sizzle reel renders 2026-12-19 0.59 GIFs" --work ~/por-work/reel-59
 ```
 
 0.31's set needs, in `~/por-work/reel-new`:
@@ -170,7 +193,20 @@ made up; slot 3 is saved in the clip.
 are made up; slot 1 is saved over in the clip. 23's bag holds no Rotten Meat and no Hobo's Clothes (`items`), so
 their names start white; its pre-wait (7 game frames) picks the take in which a Zombie drops both.
 
+0.59's set: the clocks, the bosses beaten and their times, the best runs, the maps' shares and the signature are made up;
+the Werewolf's HP is cut to 410 and the Vapula's raised from 420 to 600 so each falls when the clip needs it. 27 has BOSS
+HELP at HP BAR ONLY, or the boss page would hide RUN.
+
 ## What bit us
+
+- **A still page's colours can fall out of the GIF.** The palette is made from what moves (`stats_mode=diff`), so beside
+  a fiery fight the RUN page's green times came out olive. `keep` in a clip gives the palette those colours.
+- **SAVE does nothing if the finger never lifted.** A signature's frames round up past the `sig` event's end, and the last
+  finger-up was cut off. A `full` clip's event runs on for it; in the others leave a gap and check the log's `saved`.
+- **Two runs of one page differ by a few frames:** the 250 ms poll falls differently each time. To compare scripts, film
+  both at once, or look at what differs before calling it a fault.
+- **Never link a check's work folder to a real one.** `panel.py` empties `K/panel` before it writes: a check run through
+  links redrew two of reel-42's (Dec 19). Copy what it needs.
 
 - The driver's `where` room numbers don't change on a door; the meta pointer does.
 - A shop warning longer than three lines is cut by the text box: the first dummy data (quest items for

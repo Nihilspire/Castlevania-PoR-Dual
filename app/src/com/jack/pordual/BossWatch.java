@@ -20,7 +20,8 @@ package com.jack.pordual;
  *    0x2 once the fight is on, still there after the boss falls while you stay), 0x4 once it's beaten. Without 0x2
  *    nothing is read.
  *  - Full HP is the ROM's (the bestiary's) but for four bosses the game sets apart as they start: Death in the
- *    Tower of Death 3333 (4444), Stella there 1875 (2500), the Nest of Evil's Doppelganger 4000 (2000) and Fake
+ *    Tower of Death 3333 (4444), Stella there 1875 (2500), the Nest of Evil's Doppelganger 2000 and twice the player's
+ *    max HP (0.56: 4000 only at the 1000 of a finished Jonathan file; through 0.55 always taken as that) and Fake
  *    Grant 3500 (3800). A state loaded mid-fight still gets the right full bar. Where a boss is seen above that (a
  *    fight not seen in the tests, as the Boss Rush), the highest HP seen this fight is full. */
 final class BossWatch {
@@ -28,7 +29,7 @@ final class BossWatch {
     interface Ram { byte[] read(int addr, int len); }
 
     static final int FLAGS = 0x0211174C, FIGHT = 0x2;
-    static final int AREA = 0x02111785, SECTOR = 0x02111A32;
+    static final int AREA = 0x02111785, SECTOR = 0x02111A32, PLAYER_MAX = 0x0211216E;   // u16, the pair's max HP
     static final int ENTS = 0x020FC500, SIZE = 0x160, FIRST_SLOT = 0x31, SLOTS = 0x50;   // slots 0x31-0x80
     static final int FIRST = 0x81, LAST = 0x9A, MAX_BARS = 3;
     /** Where the Europe game keeps what USA has at these addresses (RAM-MAP.md: 0x020F61B0 to past 0x02122C00). */
@@ -45,10 +46,10 @@ final class BossWatch {
         4000, 4500, 3500, 4500, 5000, 6666, 6666 };
 
     /** Full HP for boss `id` fought in `area`/`sector` (seen in the driver as each fight starts, tests/boss). */
-    static int fullHp(int id, int area, int sector) {
+    static int fullHp(int id, int area, int sector, int playerMax) {
         if (id == 0x90 && area == 0 && sector == 7) return 3333;    // Death, the Tower of Death
         if (id == 0x91 && area == 0 && sector == 8) return 1875;    // Stella, before the Master's Keep
-        if (id == 0x86 && area == 9) return 4000;                   // the Nest of Evil's Doppelganger
+        if (id == 0x86 && area == 9) return 2000 + 2 * playerMax;   // the Nest of Evil's Doppelganger
         if (id == 0x88 && area == 9) return 3500;                   // Fake Grant
         return HP[id - FIRST];
     }
@@ -69,7 +70,7 @@ final class BossWatch {
         byte[] a = ram.read(AREA + shift, 1), s = ram.read(SECTOR + shift, 1);
         byte[] e = ram.read(ENTS + shift + FIRST_SLOT * SIZE, SLOTS * SIZE);
         if (a == null || a.length < 1 || s == null || s.length < 1 || e == null || e.length < SLOTS * SIZE) return clear();
-        int area = a[0] & 0xFF, sector = s[0] & 0xFF;
+        int area = a[0] & 0xFF, sector = s[0] & 0xFF, playerMax = -1;
         // key: HP, in the order new bosses join (by id, then a boss's own alike: THE CREATURE 2 after THE CREATURE 1)
         java.util.LinkedHashMap<Integer, Integer> hpNow = new java.util.LinkedHashMap<Integer, Integer>();
         int[] at = new int[SLOTS];
@@ -110,7 +111,11 @@ final class BossWatch {
             Integer was = seen.get(k);
             int high = was == null ? h : Math.max(was, h);
             seen.put(k, high);
-            nk[j] = k; ni[j] = id; nh[j] = h; nm[j] = Math.max(fullHp(id, area, sector), high);
+            if (id == 0x86 && playerMax < 0) {
+                byte[] p = ram.read(PLAYER_MAX + shift, 2);
+                playerMax = p == null || p.length < 2 ? 1000 : u16(p, 0);
+            }
+            nk[j] = k; ni[j] = id; nh[j] = h; nm[j] = Math.max(fullHp(id, area, sector, playerMax), high);
         }
         order.clear(); order.addAll(now);
         boolean changed = !java.util.Arrays.equals(nk, keys) || !java.util.Arrays.equals(nh, hp) || !java.util.Arrays.equals(nm, max);

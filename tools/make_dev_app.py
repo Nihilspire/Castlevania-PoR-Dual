@@ -7,7 +7,7 @@ sources are never changed: every DEV difference is made here, on the copy, at bu
 - Native.dev(god, phase): the dev library's GOD and PHASE (native/porjni.c, core cheats/engine.c, -DPOR_DEV);
 - MainActivity: applySettings() passes the `devGod` / `devPhase` prefs (default off) to the core; the
   menu's Host.info() reports them and that this is the dev build;
-- the launcher (assets/menu/index.html): DUAL DEV under the title, and in SETTINGS a DEV row for each
+- the launcher (assets/menu/index.html): DUAL DEV under the title, and in SETTINGS > GAMEPLAY a DEV row for each
   toggle: DEV GOD MODE (HP held at max, hits take nothing) and DEV PHASE (no hit lands: enemies pass
   through you, no knockback). docs/roomscan.md.
 - 0.16: either toggle on since the game started sets MainActivity.devUsed, which THE END card shows as its
@@ -45,16 +45,15 @@ edit('src/com/jack/pordual/MainActivity.java', '                o.put("swap", sw
      '                o.put("devGod", prefs.getBoolean("devGod", false));\n'
      '                o.put("devPhase", prefs.getBoolean("devPhase", false));\n')
 
-edit('assets/menu/index.html', "    var html = page === 'ach' ? '' : '<h1>PORTRAIT OF RUIN</h1><h2>DUAL</h2>';",
-     "    var html = page === 'ach' ? '' : '<h1>PORTRAIT OF RUIN</h1><h2>DUAL' + (info.dev ? ' DEV' : '') + '</h2>';")
+edit('assets/menu/index.html', "'</h2>' : '<h2>DUAL</h2>');", "'</h2>' : '<h2>DUAL' + (info.dev ? ' DEV' : '') + '</h2>');")
 
 edit('assets/menu/index.html',
-     "      s.push(['BACK', function(){ page = 'main'; sel = 0; render(); }]);",
+     "      g.push(['BACK', goUp]);",
      "      if (info.dev) {   // the DEV build's own row: GOD MODE and PHASE (docs/roomscan.md)\n"
-     "        s.push(['DEV GOD MODE: ' + (info.devGod ? 'ON' : 'OFF'), function(){ H.set('devGod', !info.devGod); I(); render(); }]);\n"
-     "        s.push(['DEV PHASE: ' + (info.devPhase ? 'ON' : 'OFF'), function(){ H.set('devPhase', !info.devPhase); I(); render(); }]);\n"
+     "        g.push(['DEV GOD MODE: ' + (info.devGod ? 'ON' : 'OFF'), function(){ H.set('devGod', !info.devGod); I(); render(); }]);\n"
+     "        g.push(['DEV PHASE: ' + (info.devPhase ? 'ON' : 'OFF'), function(){ H.set('devPhase', !info.devPhase); I(); render(); }]);\n"
      "      }\n"
-     "      s.push(['BACK', function(){ page = 'main'; sel = 0; render(); }]);")
+     "      g.push(['BACK', goUp]);")
 
 edit('assets/menu/index.html', "    foot.textContent = 'v' + info.version + ' · ",
      "    foot.textContent = 'v' + info.version + (info.dev ? ' DEV' : '') + ' · ")

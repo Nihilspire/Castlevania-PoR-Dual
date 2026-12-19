@@ -29,6 +29,11 @@ python3 sheets.py ~/por-work/scan/run3 ~/por-work/scan/rooms.json "<Renders>/roo
 Run `scan.py` from a terminal or a background task that stays open: a process started with `nohup ...
 &` inside `wsl -e bash -c` dies when that call returns.
 
+**The other modes (0.55):** `--root rootric` starts every room from another folder under `~/por-work/scan` whose state 1
+is the mode to scan (Richter, Old Axe Armor, the Sisters: the 1000% save's other files). `hudcheck.py` then checks the
+whole HUD, but flags most of them for the LV number, which stays at its DS place; `hudwhere.py WORK` (0.55) counts the
+moved part, the box and that right part apart. 0.54's driver beside 0.55's: `POR_BUILD=~/por-work/b54`.
+
 **Other widths (0.36, the app's WIDE fits the screen):** `SCAN_WIDE=16 python3 scan.py ... --tag w16` scans at
 that width (`mkscan.py`; 16 is 3:2, 26 16:10, 32 5:3, 43 16:9 and the default); set it for `classify.py` too. The
 other checks take the width from the pictures. Every width the app can pick (`MainActivity.WIDE_FITS`) is scanned

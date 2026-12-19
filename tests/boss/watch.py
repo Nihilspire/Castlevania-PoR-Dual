@@ -29,7 +29,8 @@ LONG = {'dracula': 150, 'sisters': 110, 'trio': 100, 'stella_ev': 90, 'death_ev'
         'dracula_kill': 120, 'dracula_kill2': 150, 'dracula_kill3': 180, 'dracula_kill4': 180}                                                     # a talk first, or more
                                                                                        # to see (seconds)
 # fights mkdumps.py doesn't have, as its CASES: Whip's Memory never came with only his beaten bit cleared, so these
-# also clear one late story bit each (0x02111BB0; the save has 1-14, 16-19, 30, 31)
+# also clear one late story bit each (0x02111BB0; the save has 1-14, 16-19, 30, 31). None did: he needs event 32 set
+# (mkdumps.STORY2_SET, 0.53), which `whip` now does
 VARIANTS = {'whip%d' % b: (1 << 12, 1 << b, 0, 11, 1, 128, 150, '') for b in (16, 17, 18, 19)}
 # and in the other rooms of the Master's Keep's sector 11 (whip_room0, ...): which one holds his fight
 VARIANTS.update({'whip_room%d' % r: (1 << 12, 0, 0, 11, r, 128, 150, '') for r in (0, 2, 3, 4, 5, 6)})
@@ -126,6 +127,8 @@ def watch(name):
             d.cmd('poke 0x%08x 0x%x 4' % (BOSS_FLAGS, d.u32(BOSS_FLAGS) & ~bits))
         if story:
             d.cmd('poke 0x%08x 0x%x 4' % (STORY, d.u32(STORY) & ~story))
+        if base in mkdumps.STORY2_SET:
+            d.cmd('poke 0x%08x 0x%x 4' % (mkdumps.STORY2, d.u32(mkdumps.STORY2) | mkdumps.STORY2_SET[base]))
         d.cmd('warp %d %d %d %d %d' % (a, s, r, px, py), 'settle')
         if walk:
             d.cmd('run 90 ' + walk)

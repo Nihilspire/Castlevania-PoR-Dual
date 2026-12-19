@@ -237,5 +237,15 @@
 
 ## whip16_j (story bit 16 cleared too): the driver dies right after the warp, twice. Whip's Memory not filmed.
 
-## whip_j: Whip's Memory never appears (0:11:1, his beaten bit cleared; story bits 17, 18, 19 tried one at a time:
+## whip_j, Dec 18 (0.53; event 32 set, so he comes): 75 s as Jonathan, 75 s as Charlotte
+"Keep moving so he never corners you, and learn his reach before you close in."
+- Corners you SEEN (Jonathan at the left wall from 0:12, and again at 1:12). His reach SEEN: the whip goes straight out
+  about 80 px at chest height, standing or crouching, most of his attacks.
+- Also seen, not in the tip: crosses thrown out that come back; holy water, a row of flame pillars along the floor; a
+  jump, then a slide kick along the floor; **Grand Cross**: rays gather round him for about a second, then crosses rise
+  round him for two seconds (hits up to about 60 px off). The first draft's "get clear when he glows: that is Grand
+  Cross" was right. He's alone with whichever hero is out: the fight came as Charlotte too (a warp; in play it's
+  Jonathan's).
+
+## whip_j, Dec 10: Whip's Memory never appears (0:11:1, his beaten bit cleared; story bits 17, 18, 19 tried one at a time:
    no fight flag). Rooms 0:11:0,2-6 tried too: none. Not filmed.

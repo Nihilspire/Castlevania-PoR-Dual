@@ -63,10 +63,11 @@ total = sum(frames(r) for r in rooms)
 print('rooms %d, chunks %d, about %d frames' % (len(rooms), len(chunks), total), flush=True)
 
 roots = []
+ROOT = opt('--root', 'root')   # 0.55: the folder under ~/por-work/scan to start from, e.g. rootric (Richter mode)
 for j in range(jobs):
-    d = os.path.join(HOME, 'por-work/scan/root%d' % j)
+    d = os.path.join(HOME, 'por-work/scan/%s%d' % (ROOT, j))
     if not os.path.exists(d):
-        shutil.copytree(os.path.join(HOME, 'por-work/scan/root'), d)
+        shutil.copytree(os.path.join(HOME, 'por-work/scan', ROOT), d)
     roots.append(d)
 free = list(range(jobs))
 lock = threading.Lock()

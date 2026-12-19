@@ -477,9 +477,11 @@
    *  (area, sector), so the current room pointer (RAM 0x02111768) names the place.
    *  Done once, lazily: it reads ~40 overlays. */
   POR.rooms = {};
+  POR.courses = [];   // 0.56: Boss Rush's courses, each a list of rooms, each the ids of the enemies it places
   POR.placed = false;
   POR.placeEnemies = function () {
     if (POR.placed) return;
+    POR.courses = [];
     var list = a9(R.areaList, 14 * 4);
     function ptr(v) { return v >= 0x02000000 && v < 0x02400000; }
     var allSectors = [], perArea = [];
@@ -515,7 +517,11 @@
           if (!rb) break;
           var meta = u32(rb, 0);
           if (!ptr(meta)) break;
-          POR.rooms[meta] = { area: area, sector: si, room: r };
+          var place = POR.rooms[meta] = { area: area, sector: si, room: r };
+          // Boss Rush (0.56): a sector a course, a room a fight; who each room holds, for RUN's list
+          if (area === 10) {
+            (POR.courses[si] = POR.courses[si] || [])[r] = place.foes = [];
+          }
           var mb = a9(meta, 0x20);
           if (!mb || ovn === undefined) continue;
           var ents = u32(mb, 0x14);
@@ -527,6 +533,7 @@
               var en = POR.enemies[eb[6]];
               var key = area === 0 ? 'c' + si : 'a' + area;
               en.areas[key] = { area: area, sector: si };
+              if (place.foes) place.foes.push(eb[6]);
             }
           }
         }

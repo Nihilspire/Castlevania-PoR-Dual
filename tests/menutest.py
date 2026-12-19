@@ -29,6 +29,13 @@ before the save changed ask first (a move or 5 s takes the question away), the o
 fullest and the page at five sizes. 0.38: SETTINGS > LINK PANEL, a page of its own for TAB SIZE, HIGHLIGHT LAST KILL
 and HELD DROPS IN GREEN (BACK and the pad's back to SETTINGS on its row), and SETTINGS > BOSS HELP (HP BAR AND HINTS,
 HP BAR ONLY, OFF; the pref written); SETTINGS 9 rows in the WIDE modes, 8 in the others; both pages at five sizes.
+0.54: SIGNED CARDS (no row until a card is signed; both menus), a card at a time by pad and finger, the signature drawn
+in its own proportions inside its box, BACK on its row, five sizes.
+0.58 (the user: "Launcher Main Menu screen now is too clutered ..."): the launcher's six rows whatever is loaded or signed, the
+pause menu's as they were, SETTINGS in pages (PICTURE: SCREEN LAYOUT, SCREENS until then, BORDERS, SMOOTH PICTURE; GAMEPLAY: BOSS
+HELP, REWIND; LINK PANEL; CONTROLLER BUTTONS; RETROACHIEVEMENTS; the launcher's SAVE FILE and SIGNED CARDS), B and BACK one page up
+on the row that opened it, the line under the title; SIGNED CARDS' DELETE by pad and finger: asked twice, a double tap no answer,
+the question gone after 3 s or a move, the right card gone, the last one too, an app that couldn't.
 Fails on any page error.
   python3 tests/menutest.py"""
 import json, os, struct, sys, tempfile, zlib
@@ -67,13 +74,18 @@ window.Host = {
         followKills: p.followKills, markHeld: p.markHeld, bossHelp: p.bossHelp,   // 0.38: BOSS HELP
         // 0.36: the WIDE modes' fitted shape (MainActivity.wideShape), only when the test sets one
         wideShape: (m === 2 || m === 4) ? window.__wideShape : undefined,
-        dominus: m === 3, wideSingle: m === 4, swap: (m === 2 || m === 3 || m === 4) && p.swap, ra: window.__ra}); },
+        dominus: m === 3, wideSingle: m === 4, swap: (m === 2 || m === 3 || m === 4) && p.swap, ra: window.__ra,
+        cards: (window.__cards || []).length}); },
   // RETROACHIEVEMENTS (0.28): the app answers with refresh() once it has acted (the test calls it)
   raOn: function(v){ window.__calls.push('raOn ' + v); window.__ra.on = v; },
   raLogin: function(){ window.__calls.push('raLogin'); },
   raLogout: function(){ window.__calls.push('raLogout'); },
   // ACHIEVEMENTS (0.29): the list as Ra.achievementsJson gives it
   raList: function(){ return JSON.stringify(window.__list); },
+  cards: function(){ return JSON.stringify(window.__cards || []); },   // 0.54: SIGNED CARDS (app.js cardView)
+  // 0.58: its DELETE (MainActivity.dropCard: the card signed at that time; false if it isn't there or couldn't be written)
+  dropCard: function(at){ window.__calls.push('dropCard ' + at); if (window.__cantDrop) return false; var n = (window.__cards || []).length;
+    window.__cards = (window.__cards || []).filter(function(c){ return String(c.at) !== at; }); return window.__cards.length < n; },
   setInt: function(k, v){ window.__prefs[k] = v; if (k === 'screenMode') window.__prefs.swap = false; },
   set: function(k, v){ window.__prefs[k] = v; },
   start: function(c){ window.__calls.push('start ' + c); }, pickRom: function(){}, resume: function(){}, save: function(){},
@@ -120,7 +132,42 @@ window.__mklist = function(){
   return {title: 'Mock Set', icon: pics[2], unlocked: 15, total: 88, points: 120, pointsTotal: 1000, unsupported: 2, list: L};
 };
 window.__list = window.__mklist();
+// 0.54: made-up signed cards as app.js cardView makes them, newest first: a full one signed across the pad, a bad ending
+// with a dot for a signature (and a DEV mark), another mode's with the longest words and nothing signed
+window.__mkcards = function(){
+  var t = function(v, f){ return [['TIME', '24:07:40', -1], ['MAP', v, f], ['QUESTS', '37/37', f], ['BOSSES', '16/16', f], ['MASTERED', '23/23', f],
+    ['ENEMIES', '155/155', f], ['LEVEL', '50', -1], ['KILLS', '12,548', -1], ['EXP', '396,855', -1], ['GOLD', '99,999,999', -1]]; };
+  var m = function(f){ return ["Dracula's Castle", 'City of Haze', '13th Street', 'Sandy Grave', 'Forgotten City', 'Nation of Fools', 'Burnt Paradise',
+    'Forest of Doom', 'Dark Academy', 'Nest of Evil'].map(function(n){ return [n, (f * 100).toFixed(2) + '%', f]; }); };
+  var z = [], i; for (i = 0; i < 40; i++) z.push([0.1 + i * 0.02, 0.3 + 0.1 * Math.sin(i / 2)]);
+  return [{at: 1797653018271, v: '0.54', head: 'DRACULA DEFEATED', party: 'JONATHAN & CHARLOTTE   HARD', dev: false, tiles: t('1000.00%', 1), maps: m(1), s: [z]},
+          {at: 1797000000000, v: '0.54', head: 'THE BAD ENDING', party: 'JONATHAN & CHARLOTTE   NORMAL', dev: true, tiles: t('512.30%', 0.5123), maps: m(0.512), s: [[[0.5, 0.5]]]},
+          {at: 1796000000000, v: '0.50', head: 'OLD AXE ARMOR MODE CLEARED', party: '<b>STELLA & LORETTA</b>   NORMAL', dev: false, tiles: t('3.10%', 0.0031), maps: [], s: []}];
+};
 """
+# the SIGNED CARDS page: every part inside the window and its box, none meeting, no text cut, clear of the footer
+CARD_LAYOUT = """() => {
+  const W = innerWidth, H = innerHeight, bad = [], q = s => [...document.querySelectorAll(s)];
+  const els = q('.ahead, .sh, .sp, .sg, .sc canvas, .sd, .it, #msg'), r = els.map(e => e.getBoundingClientRect());
+  els.forEach((e, i) => {
+    const b = r[i], n = (e.className || e.id || e.tagName);
+    if (b.left < 0 || b.top < 0 || b.right > W + 0.5 || b.bottom > H + 0.5) bad.push('outside: ' + n);
+    if (e.scrollWidth > e.clientWidth + 1) bad.push('cut off: ' + n);
+    for (let j = i + 1; j < els.length; j++) { const c = r[j];
+      if (b.left < c.right - 0.5 && c.left < b.right - 0.5 && b.top < c.bottom - 0.5 && c.top < b.bottom - 0.5) bad.push('overlap: ' + n + ' / ' + (els[j].className || els[j].id || els[j].tagName)); }
+  });
+  q('.st span, .st b').forEach(e => { if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow === 'hidden') bad.push('text cut: ' + e.textContent); });
+  q('.st').forEach(e => { if (e.scrollWidth > e.clientWidth + 1) bad.push('cell over: ' + e.textContent); });
+  if (Math.max(...r.map(b => b.bottom)) > document.getElementById('foot').getBoundingClientRect().top + 0.5) bad.push('over the footer');
+  return bad;
+}"""
+# the ink in the signature's box: how many lit pixels, the box they fill (in shares of it), the canvas' shape
+CARD_INK = """() => { const c = document.getElementById('ink'); if (!c) return null;
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0, x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 128) { n++; const k = (i - 3) / 4, x = k % c.width, y = Math.floor(k / c.width);
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  return n ? {n: n, w: (x1 - x0 + 1) / c.width, h: (y1 - y0 + 1) / c.height, cx: (x0 + x1 + 1) / 2 / c.width, cy: (y0 + y1 + 1) / 2 / c.height,
+              shape: (x1 - x0 + 1) / (y1 - y0 + 1)} : {n: 0}; }"""
 
 # the ACHIEVEMENTS page (0.29): its parts inside the window and apart, the footer clear, nothing cut off sideways
 ACH_LAYOUT = """() => {
@@ -195,15 +242,25 @@ def to_settings(page):
     page.evaluate("pad('ok')")
     return main
 
-def to_panel(page):
-    """SETTINGS > LINK PANEL (0.38: TAB SIZE, HIGHLIGHT LAST KILL and HELD DROPS IN GREEN moved there)."""
-    to_settings(page)
+def open_row(page, row):
+    """Down to the row that starts so, and A; the page's rows as they were."""
     s = rows(page)
-    k = s.index('LINK PANEL') if 'LINK PANEL' in s else 0
-    for _ in range(k):
+    k = [i for i, r in enumerate(s) if r.startswith(row)]
+    if not k:
+        errors.append('no row %s in %s' % (row, s)); return s
+    for _ in range(k[0]):
         page.evaluate("pad('down')")
     page.evaluate("pad('ok')")
     return s
+
+def to_page(page, row):
+    """SETTINGS, then one of its pages (0.58); SETTINGS' rows."""
+    to_settings(page)
+    return open_row(page, row)
+
+def to_panel(page):
+    """SETTINGS > LINK PANEL (0.38: TAB SIZE, HIGHLIGHT LAST KILL and HELD DROPS IN GREEN moved there)."""
+    return to_page(page, 'LINK PANEL')
 
 errors = []
 pause = {}
@@ -217,17 +274,18 @@ with sync_playwright() as p:
     page.goto(MENU)
     page.evaluate("window.show && show(false)")
     print('main:', to_settings(page))
+    print('SETTINGS:', open_row(page, 'PICTURE'))
     seen = []
     for _ in range(6):
         r = rows(page)
         prefs = page.evaluate("window.__prefs")
         seen.append((r, prefs['screenMode']))
         print('settings (screenMode %d):' % prefs['screenMode'], r)
-        page.evaluate("pad('ok')")          # the first row is SCREENS: cycle it
+        page.evaluate("pad('ok')")          # the first row is SCREEN LAYOUT: cycle it
     # R2's swap as the app keeps it, seen in SETTINGS, then cleared by picking the next mode
     for mode in (2, 3, 4, 0):
         page.evaluate("window.__prefs.screenMode = %d; window.__prefs.swap = true; show(false)" % mode)
-        to_settings(page)
+        to_page(page, 'PICTURE')
         swapped[mode] = rows(page)[0]
         page.evaluate("pad('ok')")
         swapped[mode] = (swapped[mode], page.evaluate("window.__prefs.swap"))
@@ -241,7 +299,7 @@ with sync_playwright() as p:
     # REWIND (0.24): SETTINGS > REWIND: ON / OFF, the pref the app reads
     rw = {}
     page.evaluate("window.__prefs.screenMode = 2; window.__prefs.rewind = true; window.__started = false; show(false)")
-    to_settings(page)
+    rw['settings'] = to_page(page, 'GAMEPLAY')
     rw['rows'] = rows(page)
     k = [i for i, r in enumerate(rw['rows']) if r.startswith('REWIND')]
     if k:
@@ -272,15 +330,16 @@ with sync_playwright() as p:
         page.evaluate("window.__prefs.screenMode = 2; show(false)")
         to_settings(page)
         ts['layout']['%dx%d' % (w, h)] = page.evaluate(LAYOUT)
-        page.evaluate("show(false)")
-        to_panel(page)
-        ts['layout']['LINK PANEL %dx%d' % (w, h)] = page.evaluate(LAYOUT)
+        for name in ('PICTURE', 'GAMEPLAY', 'LINK PANEL'):
+            page.evaluate("show(false)")
+            to_page(page, name)
+            ts['layout']['%s %dx%d' % (name, w, h)] = page.evaluate(LAYOUT)
     page.set_viewport_size({'width': 960, 'height': 540})
     print('tab size:', ts['seen'])
 
     # 0.38: SETTINGS > LINK PANEL (TAB SIZE, HIGHLIGHT LAST KILL, HELD DROPS IN GREEN, BACK) and BACK (or the pad's back)
-    # to SETTINGS on its row; SETTINGS > BOSS HELP: HP BAR AND HINTS -> HP BAR ONLY -> OFF -> HP BAR AND HINTS, the pref
-    # (0-2) written, the mark kept on it; 9 rows in WIDE (8 elsewhere: no BORDERS)
+    # to SETTINGS on its row; SETTINGS > GAMEPLAY > BOSS HELP: HP BAR AND HINTS -> HP BAR ONLY -> OFF -> HP BAR AND HINTS, the
+    # pref (0-2) written, the mark kept on it; PICTURE 4 rows in WIDE (3 elsewhere: no BORDERS)
     lp = {}
     page.evaluate("window.__prefs.screenMode = 2; window.__prefs.bossHelp = 0; window.__started = false; show(false)")
     lp['settings'] = to_panel(page)
@@ -292,13 +351,12 @@ with sync_playwright() as p:
     page.evaluate("pad('ok')")
     page.evaluate("pad('back')")
     lp['pad_back'] = (rows(page) == lp['settings'], sel_text(page))
-    s = rows(page)
-    k = [i for i, r in enumerate(s) if r.startswith('BOSS HELP')]
-    lp['boss_at'] = k[0] if k else -1
+    page.evaluate("show(false)")
+    to_page(page, 'GAMEPLAY')
+    lp['play'] = rows(page)
+    k = [i for i, r in enumerate(lp['play']) if r.startswith('BOSS HELP')]
     lp['boss_seen'] = []
     if k:
-        page.evaluate("pad('back'); show(false)")
-        to_settings(page)
         for _ in range(k[0]):
             page.evaluate("pad('down')")
         for _ in range(3):
@@ -307,13 +365,33 @@ with sync_playwright() as p:
     lp['counts'] = {}
     for mode in (2, 4, 3, 0, 1):
         page.evaluate("window.__prefs.screenMode = %d; window.__started = false; show(false)" % mode)
-        to_settings(page)
-        lp['counts'][mode] = len(rows(page))
+        lp['counts'][mode] = (len(to_page(page, 'PICTURE')), len(rows(page)))
     page.evaluate("window.__prefs.screenMode = 2; window.__started = true; show(true)")
     to_settings(page)
     lp['pause_settings'] = rows(page)
+    # 0.58: every page under SETTINGS says where it is, and B and its BACK row go one page up, onto the row that opened it
+    lp['nest'] = []
+    for started in ('false', 'true'):
+        page.evaluate("window.__started = %s; window.__saveFile = {has: true, date: 'DEC 9 09:01'}; show(%s)" % (started, started))
+        to_settings(page)
+        lp['nest'].append((started, 'SETTINGS', page.evaluate("document.querySelector('h2').textContent"), None, None))
+        for r in rows(page):
+            if r == 'BACK':
+                continue
+            page.evaluate("show(%s)" % started)
+            to_page(page, r)
+            title = page.evaluate("document.querySelector('h2').textContent")
+            page.evaluate("pad('back')")
+            by_b = sel_text(page)
+            page.evaluate("pad('ok')")
+            page.evaluate("[...document.querySelectorAll('.it')].filter(e => e.textContent === 'BACK')[0].click()")
+            lp['nest'].append((started, r, title, by_b, sel_text(page)))
+        page.evaluate("pad('back')")
+        lp['nest'].append((started, 'up', page.evaluate("document.querySelector('h2').textContent"), None, sel_text(page)))
+    page.evaluate("window.__saveFile = undefined; window.__started = true; show(true)")
     page.evaluate("window.__started = false; show(false)")
     print('link panel:', lp['rows'], lp['back'], lp['pad_back'], 'boss help:', lp['boss_seen'], lp['counts'])
+    print('pages:', lp['nest'])
 
     # 0.36: WIDE fitted to its screen; SCREENS says the shape in WIDE and WIDE SINGLE SCREEN (with R2's swap too),
     # not in the others; refresh() (the app's call when the game's view changes size) reads it again; the page fits
@@ -324,17 +402,17 @@ with sync_playwright() as p:
             for sw in (False, True):
                 page.evaluate("window.__wideShape = %s; window.__prefs.screenMode = %d; window.__prefs.swap = %s; "
                               "window.__started = false; show(false)" % (json.dumps(shape), mode, 'true' if sw else 'false'))
-                to_settings(page)
+                to_page(page, 'PICTURE')
                 ws['rows'][(shape, mode, sw)] = rows(page)[0]
     page.evaluate("window.__wideShape = '16:9'; window.__prefs.screenMode = 4; window.__prefs.swap = false; show(false)")
-    to_settings(page)
+    to_page(page, 'PICTURE')
     before = rows(page)[0]
     page.evaluate("window.__wideShape = '3:2'; refresh()")
     ws['refresh'] = (before, rows(page)[0], sel_text(page))
     for w, h in ((1920, 1080), (960, 540), (1024, 768), (640, 480), (960, 640)):
         page.set_viewport_size({'width': w, 'height': h})
         page.evaluate("window.__wideShape = '16:10'; window.__prefs.screenMode = 4; window.__prefs.swap = true; show(false)")
-        to_settings(page)
+        to_page(page, 'PICTURE')
         ws['layout']['%dx%d' % (w, h)] = (rows(page)[0], page.evaluate(LAYOUT))
     page.set_viewport_size({'width': 960, 'height': 540})
     page.evaluate("window.__wideShape = undefined; window.__prefs.screenMode = 2; window.__prefs.swap = false")
@@ -365,7 +443,6 @@ with sync_playwright() as p:
     srows = rows(page)
     cb['settings'] = srows
     k = srows.index('CONTROLLER BUTTONS') if 'CONTROLLER BUTTONS' in srows else -1
-    cb['before_back'] = k >= 0 and srows[k + 1] == 'BACK'
     for _ in range(k):
         page.evaluate("pad('down')")
     page.evaluate("pad('ok')")
@@ -629,10 +706,97 @@ with sync_playwright() as p:
     print('achievements:', ac['groups'], ac['right'], ac['left'])
     print('pictures:', ac['pics'], 'the page with them:', os.path.join(PICS, 'achievements.png'))
 
-    # 0.37: SAVE FILE (the user: "Where do i add my save game file"): the launcher's row (not the pause menu's), its
+    # 0.54: SIGNED CARDS (the user: "signed cards should be able to be viewed in launcher menu, not as a tab")
+    sc = {}
+    MSG0 = "document.getElementById('msg').textContent"
+    card = lambda: page.evaluate("""() => ({head: document.querySelector('.sh').textContent, party: document.querySelector('.sp').textContent,
+      tags: document.querySelectorAll('.sp b').length, of: document.querySelector('.ahead .t2').textContent, date: document.querySelector('.sd').textContent,
+      cells: [...document.querySelectorAll('.st')].map(e => e.querySelector('span').textContent + '=' + e.querySelector('b').textContent),
+      full: document.querySelectorAll('.st.full').length, bars: document.querySelectorAll('.st .bar').length,
+      off: [...document.querySelectorAll('.it.off')].map(e => e.textContent)})""")
+    page.evaluate("window.__started = false; window.__cards = []; show()")
+    to_settings(page)
+    sc['none'] = rows(page)
+    page.evaluate("window.__cards = __mkcards(); show()")
+    sc['main'] = rows(page)
+    sc['launcher'] = to_page(page, 'SIGNED CARDS')
+    sc['first'] = (card(), rows(page), page.evaluate(MSG0), page.evaluate(CARD_INK))
+    page.evaluate("pad('left')"); sc['left_end'] = card()['of']
+    page.evaluate("pad('right')"); sc['second'] = (card(), page.evaluate(CARD_INK))
+    page.click('.list.row .it:last-child'); sc['third'] = (card(), page.evaluate(CARD_INK))
+    page.evaluate("pad('right')"); sc['right_end'] = card()['of']
+    page.click('.list.row .it:first-child'); sc['tap_newer'] = card()['of']
+    sc['layout'] = {}
+    for w, h in ((1920, 1080), (960, 540), (1024, 768), (640, 480), (960, 640), (2560, 1440)):
+        page.set_viewport_size({'width': w, 'height': h})
+        bad = []
+        for i in range(3):
+            page.evaluate("show()"); to_page(page, 'SIGNED CARDS')
+            page.evaluate("for (var i = 0; i < %d; i++) pad('right')" % i)
+            bad += ['card %d: %s' % (i + 1, x) for x in page.evaluate(CARD_LAYOUT)]
+            page.evaluate("pad('up'); pad('ok')")   # DELETE asking
+            bad += ['card %d, SURE?: %s' % (i + 1, x) for x in page.evaluate(CARD_LAYOUT)]
+            if page.evaluate("document.querySelector('.it.del').textContent") != 'SURE?':
+                bad.append('card %d: DELETE did not ask' % (i + 1))
+            page.evaluate("pad('back'); pad('down')")
+        sc['layout']['%dx%d' % (w, h)] = bad
+        if (w, h) == (1920, 1080):
+            page.evaluate("pad('left'); pad('left')"); page.screenshot(path=os.path.join(PICS, 'cards.png'))
+    page.set_viewport_size({'width': 960, 'height': 540})
+    page.evaluate("pad('back')"); sc['back'] = sel_text(page)
+    page.evaluate("pad('ok'); pad('ok')"); sc['ok_back'] = sel_text(page)
+    page.evaluate("pad('ok')"); page.click('.it.sel'); sc['tap_back'] = sel_text(page)
+    page.evaluate("pad('ok'); window.__cards = [__mkcards()[0]]; refresh()"); sc['one'] = (rows(page), page.evaluate(MSG0), card()['of'])
+    # 0.58, DELETE: up picks it, A asks (red, SURE?), a second press within 350 ms is a double tap, a later one deletes
+    DEL = "(function(){ var e = document.querySelector('.it.del'); return e ? [e.textContent, e.classList.contains('sel'), e.classList.contains('arm')] : null; })()"
+    look = lambda: {'del': page.evaluate(DEL), 'sel': sel_text(page), 'msg': page.evaluate(MSG0), 'calls': page.evaluate("window.__calls.slice()"),
+                    'heads': page.evaluate("window.__cards.map(c => c.head)"), 'of': page.evaluate("(document.querySelector('.ahead .t2') || {textContent: ''}).textContent"),
+                    'card': page.evaluate("!!document.querySelector('.sc')")}
+    dl = {}
+    page.evaluate("window.__cards = __mkcards(); window.__calls = []; show()")
+    to_page(page, 'SIGNED CARDS')
+    page.evaluate("pad('right')")                                            # the second card
+    dl['idle'] = look()
+    page.evaluate("pad('up')"); dl['picked'] = look()
+    page.evaluate("pad('ok')"); dl['asked'] = look()
+    page.evaluate("pad('ok')"); dl['double'] = look()                         # at once: not an answer
+    page.evaluate("pad('back')"); dl['b'] = look()                            # B: not deleting, still on the page
+    page.evaluate("pad('ok'); pad('left')"); dl['moved'] = look()             # another card: the question gone
+    page.evaluate("pad('right'); pad('up'); pad('ok'); pad('down')"); dl['down'] = look()
+    page.evaluate("pad('up'); pad('ok')"); page.wait_for_timeout(3300); dl['late'] = look()   # 3 s: gone
+    page.evaluate("pad('ok'); window.__cards = window.__cards.slice(); refresh()"); dl['refresh'] = look()
+    page.evaluate("pad('ok')"); page.wait_for_timeout(450)
+    page.evaluate("window.__cantDrop = true; pad('ok')"); dl['cant'] = look()
+    page.evaluate("window.__cantDrop = false; window.__calls = []; pad('up'); pad('ok')"); page.wait_for_timeout(450)
+    page.evaluate("pad('ok')"); dl['gone'] = look()                           # the second card of three
+    page.click('.it.del'); dl['tap'] = look()                                 # by finger: the old axe armor's, now the last
+    page.wait_for_timeout(450)
+    page.click('.it.del'); dl['tap_gone'] = look()
+    page.evaluate("pad('up'); pad('ok')"); page.wait_for_timeout(450)
+    page.evaluate("pad('ok')"); dl['last'] = look()
+    page.evaluate("pad('up')"); dl['last_up'] = look()
+    dl['last_layout'] = page.evaluate(CARD_LAYOUT)
+    page.evaluate("pad('ok')"); dl['after'] = (rows(page), sel_text(page))
+    page.evaluate("window.__cards = __mkcards(); var d = Host.dropCard; window.__d = d; delete Host.dropCard; show()")
+    to_page(page, 'SIGNED CARDS'); page.evaluate("pad('up')"); dl['old_app'] = look()
+    page.evaluate("Host.dropCard = window.__d")
+    # from the pause menu: back there on its row, and on the row in its place once the last is gone
+    page.evaluate("window.__cards = [__mkcards()[0]]; window.__started = true; show(true)")
+    dl['pause_rows'] = open_row(page, 'SIGNED CARDS')
+    page.evaluate("pad('back')"); dl['pause_back'] = sel_text(page)
+    page.evaluate("pad('ok'); pad('up'); pad('ok')"); page.wait_for_timeout(450)
+    page.evaluate("pad('ok'); pad('back')"); dl['pause_gone'] = (rows(page), sel_text(page))
+    page.evaluate("window.__started = false")
+    page.evaluate("window.__cards = __mkcards(); window.__started = true; show(true)"); sc['pause'] = rows(page)
+    page.evaluate("window.__prefs.screenMode = 3; show(true)"); sc['pause_dominus'] = rows(page)
+    page.evaluate("window.__prefs.screenMode = 2; show(true)"); to_settings(page); sc['pause_settings'] = rows(page)
+    page.evaluate("window.__started = false; window.__cards = []; show()")
+    print('signed cards:', sc['first'][0]['cells'][:3], 'the page:', os.path.join(PICS, 'cards.png'))
+
+    # 0.37: SAVE FILE (the user: "Where do i add my save game file"): the launcher's SETTINGS (not the pause menu's), its
     # page's rows and lines, what each asks the app, the app's answer shown, EXPORT off with no save, PUT BACK only
     # with one kept and asking first, B back on its row; CONTINUE and a LOAD of a state made before the save changed
-    # ask first, the others don't; the main menu (8 rows) and the page fit at five sizes with their longest lines
+    # ask first, the others don't; the main menu, SETTINGS and the page fit at five sizes with their longest lines
     MSG = "document.getElementById('msg').textContent"
     sv = {}
     page.evaluate("window.__started = false; window.__calls = []; window.__saveFile = {has: true, date: 'DEC 9 09:01'}; "
@@ -641,6 +805,8 @@ with sync_playwright() as p:
     sv['main'] = rows(page)
     page.evaluate("window.__started = true; show(true)")
     sv['pause'] = rows(page)
+    to_settings(page)
+    sv['pause_settings'] = rows(page)
     page.evaluate("window.__started = false; show(false); pad('ok')")
     sv['cont_plain'] = page.evaluate("window.__calls.slice()")
     page.evaluate("window.__calls = []; window.__continueOld = true; show(false); pad('ok')")
@@ -655,9 +821,7 @@ with sync_playwright() as p:
     sv['cont_late'] = (page.evaluate("window.__calls.slice()"), page.evaluate(MSG))   # the warning ran out: warns again
     # the page
     page.evaluate("window.__calls = []; window.__continueOld = false; show(false)")
-    for _ in range(sv['main'].index('SAVE FILE')):
-        page.evaluate("pad('down')")
-    page.evaluate("pad('ok')")
+    sv['settings'] = to_page(page, 'SAVE FILE')
     sv['page'] = (rows(page), page.evaluate(MSG), sel_text(page))
     page.evaluate("pad('ok')")
     sv['import_call'] = page.evaluate("window.__calls.slice()")
@@ -698,15 +862,16 @@ with sync_playwright() as p:
     sv['layout'] = {}
     for w, h in ((1920, 1080), (960, 540), (1024, 768), (640, 480), (960, 640)):
         page.set_viewport_size({'width': w, 'height': h})
-        page.evaluate("window.__ra.on = true; window.__ra.game = 'Mock Set'; window.__continueOld = true; show(false); pad('ok')")
+        page.evaluate("window.__cards = __mkcards(); window.__ra.on = true; window.__ra.game = 'Mock Set'; window.__continueOld = true; show(false); pad('ok')")
         full = (rows(page), page.evaluate(LAYOUT))
-        page.evaluate("pad('back')")
-        for _ in range(rows(page).index('SAVE FILE')):
-            page.evaluate("pad('down')")
-        page.evaluate("pad('ok'); say('THAT FILE IS BIGGER THAN A PORTRAIT OF RUIN SAVE: NOTHING CHANGED'); pad('down'); pad('down'); pad('ok')")
-        sv['layout']['%dx%d' % (w, h)] = (full, rows(page), page.evaluate(LAYOUT))
+        page.evaluate("show(false)")
+        to_settings(page)
+        sett = (rows(page), page.evaluate(LAYOUT))
+        open_row(page, 'SAVE FILE')
+        page.evaluate("say('THAT FILE IS BIGGER THAN A PORTRAIT OF RUIN SAVE: NOTHING CHANGED'); pad('down'); pad('down'); pad('ok')")
+        sv['layout']['%dx%d' % (w, h)] = (full, sett, rows(page), page.evaluate(LAYOUT))
     page.set_viewport_size({'width': 960, 'height': 540})
-    page.evaluate("window.__ra.on = false; window.__ra.game = undefined; window.__continueOld = false; window.__canContinue = false; "
+    page.evaluate("window.__cards = []; window.__ra.on = false; window.__ra.game = undefined; window.__continueOld = false; window.__canContinue = false; "
                   "window.__slots = []; window.__saveFile = undefined; show(false)")
     print('save file:', sv['main'], sv['page'][0], sv['after_import'][0])
     b.close()
@@ -714,15 +879,15 @@ with sync_playwright() as p:
 ok = True
 want = {2: 'WIDE', 3: 'DOMINUS', 4: 'WIDE SINGLE SCREEN', 0: 'ORIGINAL', 1: 'SWAPPED'}
 for r, mode in seen:
-    if r[0] != 'SCREENS: ' + want[mode]:
+    if r[0] != 'SCREEN LAYOUT: ' + want[mode]:
         print('FAIL: first row', r[0], 'for mode', mode); ok = False
     has_borders = any(x.startswith('BORDERS') for x in r)
     if has_borders != (mode in (2, 4)):
         print('FAIL: BORDERS row', 'shown' if has_borders else 'missing', 'in mode', mode); ok = False
 if [m for _, m in seen] != [2, 3, 4, 0, 1, 2]:
     print('FAIL: cycle', [m for _, m in seen]); ok = False
-want_sw = {2: 'SCREENS: WIDE, GAME BELOW', 3: 'SCREENS: DOMINUS, MAP LEFT', 4: 'SCREENS: WIDE SINGLE SCREEN, MAP SHOWN',
-           0: 'SCREENS: ORIGINAL'}
+want_sw = {2: 'SCREEN LAYOUT: WIDE, GAME BELOW', 3: 'SCREEN LAYOUT: DOMINUS, MAP LEFT', 4: 'SCREEN LAYOUT: WIDE SINGLE SCREEN, MAP SHOWN',
+           0: 'SCREEN LAYOUT: ORIGINAL'}
 for mode, (label, after) in swapped.items():
     if label != want_sw[mode] or after:
         print('FAIL: swapped label/clear', mode, label, after); ok = False
@@ -734,7 +899,8 @@ def need(cond, what):
     if not cond:
         print('FAIL:', what); ok = False
 
-need(cb['before_back'], 'CONTROLLER BUTTONS just above BACK in SETTINGS: %s' % cb['settings'])
+need(cb['settings'] == ['PICTURE', 'GAMEPLAY', 'LINK PANEL', 'CONTROLLER BUTTONS', 'RETROACHIEVEMENTS: OFF', 'SAVE FILE', 'BACK'],
+     'SETTINGS in pages (0.58), no card signed: %s' % cb['settings'])
 need([r[0] for r in cb['rows']] == NAMES, 'the functions in order: %s' % [r[0] for r in cb['rows']])
 need(cb['rows'][10][1] == 'START · ENTER' and cb['rows'][12][1] == 'MODE · ESC', 'keys shown: %s' % cb['rows'][10:13])
 need(cb['extra'] == ['BACK TO DEFAULTS', 'BACK'], 'the two buttons under the list: %s' % cb['extra'])
@@ -748,8 +914,7 @@ need(cb['rw_row'] == 'REWIND' and cb['rw_right'] == 'REWIND' and cb['rw_right_se
 need(cb['rows'][17][1] == 'NONE' and cb['rows'][18][1] == 'NONE', 'FAST FORWARD and REWIND show NONE: %s' % (cb['rows'][17:19],))
 need([(r[0], r[1]) for r in cb['rows'][19:]] == [('COMBO KEY', 'L3'), ('SAVE SLOT 1', 'L3 & L1'), ('LOAD SLOT 1', 'L3 & L2'),
                                                ('FAST FORWARD', 'L3 & R1'), ('REWIND', 'L3 & X')], 'the combo rows: %s' % cb['rows'][19:])
-need('REWIND: ON' in rw['rows'] and rw['rows'].index('REWIND: ON') < rw['rows'].index('CONTROLLER BUTTONS'),
-     'SETTINGS has REWIND: ON above CONTROLLER BUTTONS: %s' % rw['rows'])
+need(rw['rows'] == ['BOSS HELP: HP BAR AND HINTS', 'REWIND: ON', 'BACK'], 'GAMEPLAY has BOSS HELP and REWIND: ON: %s' % rw['rows'])
 need(rw.get('off') == ('REWIND: OFF', False) and rw.get('on') == ('REWIND: ON', True),
      'REWIND turns off and on, the pref written: %s %s' % (rw.get('off'), rw.get('on')))
 need(ts['rows'] and ts['rows'][0] == 'TAB SIZE: NORMAL', 'LINK PANEL starts with TAB SIZE: NORMAL: %s' % ts['rows'])
@@ -759,31 +924,34 @@ need('LINK PANEL' in ts['settings'] and not any(r.startswith(('TAB SIZE', 'HIGHL
 need(lp['rows'] == ['TAB SIZE: NORMAL', 'HIGHLIGHT LAST KILL: ON', 'HELD DROPS IN GREEN: ON', 'BACK'], 'LINK PANEL rows: %s' % lp['rows'])
 need(lp['back'] == (True, 'LINK PANEL') and lp['pad_back'] == (True, 'LINK PANEL'),
      'BACK and the pad\'s back return to SETTINGS on LINK PANEL: %s %s' % (lp['back'], lp['pad_back']))
-s = lp['settings']
-need(lp['boss_at'] >= 0 and s.index('LINK PANEL') < lp['boss_at'] < s.index('REWIND: ON'),
-     'SETTINGS has BOSS HELP after LINK PANEL, before REWIND: %s' % s)
-need(s[lp['boss_at']] == 'BOSS HELP: HP BAR AND HINTS' if lp['boss_at'] >= 0 else False, 'BOSS HELP starts HP BAR AND HINTS: %s' % s)
+need(lp['play'][0] == 'BOSS HELP: HP BAR AND HINTS', 'BOSS HELP starts HP BAR AND HINTS: %s' % lp['play'])
 need(lp['boss_seen'] == [('BOSS HELP: HP BAR ONLY', 1, 'BOSS HELP: HP BAR ONLY'), ('BOSS HELP: OFF', 2, 'BOSS HELP: OFF'),
                          ('BOSS HELP: HP BAR AND HINTS', 0, 'BOSS HELP: HP BAR AND HINTS')],
      'BOSS HELP cycles, the pref written, the mark kept: %s' % lp['boss_seen'])
-need(lp['counts'] == {2: 9, 4: 9, 3: 8, 0: 8, 1: 8}, 'SETTINGS rows per mode (WIDE 9, others 8): %s' % lp['counts'])
-need('BOSS HELP: HP BAR AND HINTS' in lp['pause_settings'] and 'LINK PANEL' in lp['pause_settings'],
-     'the pause menu\'s SETTINGS has both: %s' % lp['pause_settings'])
+need(lp['counts'] == {2: (7, 4), 4: (7, 4), 3: (7, 3), 0: (7, 3), 1: (7, 3)}, 'SETTINGS rows, PICTURE rows per mode (WIDE 4, others 3): %s' % lp['counts'])
+PAUSE_SETTINGS = ['PICTURE', 'GAMEPLAY', 'LINK PANEL', 'CONTROLLER BUTTONS', 'RETROACHIEVEMENTS: OFF', 'BACK']
+need(lp['pause_settings'] == PAUSE_SETTINGS, 'the pause menu\'s SETTINGS: the same pages but the launcher\'s: %s' % lp['pause_settings'])
+want_nest = []
+for st in ('false', 'true'):
+    want_nest.append((st, 'SETTINGS', 'SETTINGS', None, None))
+    want_nest += [(st, r, 'SETTINGS · ' + r.split(':')[0], r, r) for r in PAUSE_SETTINGS[:-1] + (['SAVE FILE'] if st == 'false' else [])]
+    want_nest.append((st, 'up', 'DUAL', None, 'START GAME' if st == 'false' else 'RESUME'))
+need(lp['nest'] == want_nest, 'each page\'s title, B and BACK to its row: %s' % [x for x in lp['nest'] if x not in want_nest])
 need(ts['seen'] == [('TAB SIZE: LARGE', 1), ('TAB SIZE: LARGER', 2), ('TAB SIZE: NORMAL', 0)],
      'TAB SIZE cycles, the pref written: %s' % ts['seen'])
 for size, bad in ts['layout'].items():
     need(not bad, 'SETTINGS layout at %s: %s' % (size, bad[:6]))
-# 0.36: the SCREENS row with the fitted shape
+# 0.36: the SCREEN LAYOUT row with the fitted shape
 for (shape, mode, sw), label in ws['rows'].items():
     base = {2: 'WIDE', 3: 'DOMINUS', 4: 'WIDE SINGLE SCREEN', 0: 'ORIGINAL', 1: 'SWAPPED'}[mode]
     if mode in (2, 4): base += ' ' + shape
     if sw and mode in (2, 3, 4): base += {2: ', GAME BELOW', 3: ', MAP LEFT', 4: ', MAP SHOWN'}[mode]
-    need(label == 'SCREENS: ' + base, 'SCREENS row for %s mode %d swap %s: %r' % (shape, mode, sw, label))
-need(ws['refresh'] == ('SCREENS: WIDE SINGLE SCREEN 16:9', 'SCREENS: WIDE SINGLE SCREEN 3:2', 'SCREENS: WIDE SINGLE SCREEN 3:2'),
+    need(label == 'SCREEN LAYOUT: ' + base, 'SCREEN LAYOUT row for %s mode %d swap %s: %r' % (shape, mode, sw, label))
+need(ws['refresh'] == ('SCREEN LAYOUT: WIDE SINGLE SCREEN 16:9', 'SCREEN LAYOUT: WIDE SINGLE SCREEN 3:2', 'SCREEN LAYOUT: WIDE SINGLE SCREEN 3:2'),
      'refresh() reads the new shape, the row kept selected: %s' % (ws['refresh'],))
 for size, (label, bad) in ws['layout'].items():
-    need(label == 'SCREENS: WIDE SINGLE SCREEN 16:10, MAP SHOWN' and not bad,
-         'SETTINGS layout with the longest SCREENS label at %s: %s %s' % (size, label, bad[:6]))
+    need(label == 'SCREEN LAYOUT: WIDE SINGLE SCREEN 16:10, MAP SHOWN' and not bad,
+         'PICTURE layout with the longest SCREEN LAYOUT label at %s: %s %s' % (size, label, bad[:6]))
 for name, pref in (('HIGHLIGHT LAST KILL', 'followKills'), ('HELD DROPS IN GREEN', 'markHeld')):
     d = dk[pref]
     r = d['rows']
@@ -817,7 +985,7 @@ for size, bad in cb['layout'].items():
 need(cb['move_cancels'] == ['cancel'], 'a pad move stops the wait: %s' % cb['move_cancels'])
 need(cb['reset'] == ['reset'] and cb['after_reset'][0][1] == 'A' and cb['after_reset'][1][1] == 'B'
      and cb['msg_reset'] == 'DEFAULT BUTTONS BACK', 'BACK TO DEFAULTS: %s %s %s' % (cb['reset'], cb['after_reset'], cb['msg_reset']))
-need(cb['back_sel'] == 'CONTROLLER BUTTONS' and cb['back_rows'][0].startswith('SCREENS'),
+need(cb['back_sel'] == 'CONTROLLER BUTTONS' and cb['back_rows'][0] == 'PICTURE',
      'back to SETTINGS on CONTROLLER BUTTONS: %s / %s' % (cb['back_sel'], cb['back_rows']))
 need(cb['show_cancels'] == ['cancel'], 'show() drops a wait: %s' % cb['show_cancels'])
 need('CONTROLLER BUTTONS' in cb['pause_settings'], 'in the pause menu SETTINGS too: %s' % cb['pause_settings'])
@@ -830,8 +998,8 @@ for key, r in reg.items():
         need(not bad, 'launcher layout with %s at %s: %s' % (key, size, bad[:6]))
 print('release line:', {'%s %s%s' % (k[1] or 'none', 'started' if k[2] else '', ''): v['msg'] for k, v in reg.items()})
 s = ra['settings']
-need('RETROACHIEVEMENTS: OFF' in s and s.index('RETROACHIEVEMENTS: OFF') == s.index('CONTROLLER BUTTONS') - 1,
-     'SETTINGS has RETROACHIEVEMENTS: OFF just above CONTROLLER BUTTONS: %s' % s)
+need('RETROACHIEVEMENTS: OFF' in s and s.index('RETROACHIEVEMENTS: OFF') == s.index('CONTROLLER BUTTONS') + 1,
+     'SETTINGS has RETROACHIEVEMENTS: OFF just under CONTROLLER BUTTONS: %s' % s)
 need(ra['off_rows'] == ['RETROACHIEVEMENTS: OFF', 'LOG IN', 'BACK'], 'the page off: %s' % ra['off_rows'])
 need(ra['off_msg'].split('\n') == ['NOT LOGGED IN', 'OFF: NOTHING IS SENT TO RETROACHIEVEMENTS.ORG'], 'its lines off: %r' % ra['off_msg'])
 need(ra['on_rows'][0] == 'RETROACHIEVEMENTS: ON', 'ON after a pick: %s' % ra['on_rows'])
@@ -848,13 +1016,12 @@ for size, bad in ra['layout'].items():
 need(ra['logout_calls'] == ['raLogout'], 'LOG OUT asks the app: %s' % ra['logout_calls'])
 need('THE SET IS FOR THE EUROPE ROM: YOUR ROM IS USA' in ra['usa_msg'], 'the USA ROM says so: %r' % ra['usa_msg'])
 need('COULD NOT LOG IN: NO RESPONSE' in ra['failed_msg'], 'a failed login says why: %r' % ra['failed_msg'])
-need(ra['back'][1].startswith('RETROACHIEVEMENTS') and ra['back'][0].startswith('SCREENS'), 'back to SETTINGS on its row: %s' % (ra['back'],))
+need(ra['back'][1].startswith('RETROACHIEVEMENTS') and ra['back'][0] == 'PICTURE', 'back to SETTINGS on its row: %s' % (ra['back'],))
 need(any(r.startswith('RETROACHIEVEMENTS') for r in ra['pause_settings']), 'in the pause menu SETTINGS too: %s' % ra['pause_settings'])
 # ACHIEVEMENTS (0.29)
-need(ac['launcher'] == ['START GAME', 'SAVE STATES', 'ACHIEVEMENTS', 'SAVE FILE', 'CHANGE ROM', 'SETTINGS', 'EXIT'],   # 0.37: SAVE FILE
-     'the launcher has ACHIEVEMENTS after SAVE STATES with a set loaded: %s' % ac['launcher'])
-need('ACHIEVEMENTS' not in ac['launcher_noset'] and 'ACHIEVEMENTS' not in ac['launcher_off'],
-     'no ACHIEVEMENTS without a set or with RA off: %s %s' % (ac['launcher_noset'], ac['launcher_off']))
+SIX = ['CONTINUE', 'START GAME', 'SAVE STATES', 'CHANGE ROM', 'SETTINGS', 'EXIT']   # 0.58, the user's list
+need(ac['launcher'] == ac['launcher_noset'] == ac['launcher_off'] == SIX[1:],
+     'the launcher\'s rows with a set loaded, without, RA off: the same: %s %s %s' % (ac['launcher'], ac['launcher_noset'], ac['launcher_off']))
 p = ac['pause']
 need('ACHIEVEMENTS' in p and p.index('ACHIEVEMENTS') == p.index('SAVE STATES') + 1, 'the pause menu too: %s' % p)
 need(ac['head'] == ['ACHIEVEMENTS', 'MOCK SET · 15 OF 88 UNLOCKED · 120 OF 1000 POINTS · SOFTCORE'], 'the heading: %s' % ac['head'])
@@ -908,11 +1075,9 @@ need(ac['empty_back'] == 'ACHIEVEMENTS', 'its BACK: %s' % ac['empty_back'])
 if errors:
     print('FAIL: page errors', errors); ok = False
 # 0.37: SAVE FILE
-need(sv['main'] == ['CONTINUE', 'START GAME', 'SAVE STATES', 'SAVE FILE', 'CHANGE ROM', 'SETTINGS', 'EXIT'],
-     'the launcher has SAVE FILE above CHANGE ROM: %s' % sv['main'])
-need(sv['layout']['960x540'][0][0][:6] == ['CONTINUE', 'START GAME', 'SAVE STATES', 'ACHIEVEMENTS', 'SAVE FILE', 'CHANGE ROM'],
-     'with a set loaded, ACHIEVEMENTS stays under SAVE STATES: %s' % sv['layout']['960x540'][0][0])
-need('SAVE FILE' not in sv['pause'], 'no SAVE FILE in the pause menu: %s' % sv['pause'])
+need(sv['main'] == SIX, 'the launcher\'s six rows: %s' % sv['main'])
+need(sv['settings'] == ['PICTURE', 'GAMEPLAY', 'LINK PANEL', 'CONTROLLER BUTTONS', 'RETROACHIEVEMENTS: OFF', 'SAVE FILE', 'BACK'], 'SAVE FILE in the launcher\'s SETTINGS: %s' % sv['settings'])
+need('SAVE FILE' not in sv['pause'] + sv['pause_settings'], 'no SAVE FILE in the pause menu or its SETTINGS: %s %s' % (sv['pause'], sv['pause_settings']))
 need(sv['cont_plain'] == ['start true'], 'CONTINUE made after the save changed: one press: %s' % sv['cont_plain'])
 need(sv['cont_warn'][0] == [] and 'BEFORE THE SAVE FILE CHANGED' in sv['cont_warn'][1] and 'PRESS AGAIN' in sv['cont_warn'][1]
      and sv['cont_warn'][2] == 'CONTINUE', 'an old CONTINUE asks first: %s' % (sv['cont_warn'],))
@@ -935,13 +1100,66 @@ need(sv['export_call'] == ('EXPORT SAVE FILE', ['exportSave']), 'EXPORT asks the
 need(sv['none'][0] == ['IMPORT SAVE FILE', 'EXPORT SAVE FILE', 'BACK'] and sv['none'][2] == [False, True, False]
      and 'NO SAVE FILE YET' in sv['none'][1], 'no save: EXPORT off, no PUT BACK: %s' % (sv['none'],))
 need(sv['none_calls'] == [], 'EXPORT off does nothing: %s' % sv['none_calls'])
-need(sv['back'][0] == 'SAVE FILE', 'B goes back to the main menu on SAVE FILE: %s' % (sv['back'],))
+need(sv['back'] == ('SAVE FILE', ['PICTURE', 'GAMEPLAY']), 'B goes back to SETTINGS on SAVE FILE: %s' % (sv['back'],))
 need('PRESS AGAIN TO LOAD SLOT 1' in sv['load_old'][0] and 'BEFORE THE SAVE FILE CHANGED' in sv['load_old'][0]
      and sv['load_old'][1] == [], 'LOAD of a state made before says why: %s' % (sv['load_old'],))
 need(sv['load_old_calls'] == ['load 1'], 'and loads on the second press: %s' % sv['load_old_calls'])
 need(sv['load_new'] == 'PRESS AGAIN TO LOAD SLOT 2', 'LOAD of a state made after: the plain question: %r' % sv['load_new'])
-for size, (full, srows, bad) in sv['layout'].items():
-    need(len(full[0]) == 8 and not full[1], 'the main menu (8 rows, CONTINUE\'s question) at %s: %s %s' % (size, full[0], full[1][:6]))
+for size, (full, sett, srows, bad) in sv['layout'].items():
+    need(full[0] == SIX and not full[1], 'the main menu (a set loaded, cards signed, CONTINUE\'s question) at %s: %s %s' % (size, full[0], full[1][:6]))
+    need(sett[0] == ['PICTURE', 'GAMEPLAY', 'LINK PANEL', 'CONTROLLER BUTTONS', 'RETROACHIEVEMENTS: ON', 'SAVE FILE', 'SIGNED CARDS', 'BACK'] and not sett[1],
+         'SETTINGS at its fullest at %s: %s %s' % (size, sett[0], sett[1][:6]))
     need(srows[2].startswith('PUT BACK') and not bad, 'the SAVE FILE page (PUT BACK asking) at %s: %s' % (size, bad[:6]))
+# 0.54: SIGNED CARDS
+need('SIGNED CARDS' not in sc['none'], 'no row with no card signed: %s' % sc['none'])
+need(sc['main'] == SIX[1:], 'none on the launcher\'s first page: %s' % sc['main'])
+need(sc['launcher'][-3:] == ['SAVE FILE', 'SIGNED CARDS', 'BACK'], 'the launcher\'s row, in SETTINGS: %s' % sc['launcher'])
+# the pause menu as 0.57 had it (the user: "Leave the in-game menu ... the same")
+need(sc['pause'] == ['RESUME', 'LINK PANEL', 'SAVE STATES', 'ACHIEVEMENTS', 'SIGNED CARDS', 'SETTINGS', 'QUIT TO TITLE'], 'the pause menu: %s' % sc['pause'])
+need(sc['pause_dominus'] == ['RESUME', 'SAVE STATES', 'ACHIEVEMENTS', 'SIGNED CARDS', 'SETTINGS', 'QUIT TO TITLE'], 'the pause menu in DOMINUS: %s' % sc['pause_dominus'])
+need('SIGNED CARDS' not in sc['pause_settings'], 'not twice there: %s' % sc['pause_settings'])
+c1, names1, msg1, ink1 = sc['first']
+need(c1['head'] == 'DRACULA DEFEATED' and c1['party'] == 'JONATHAN & CHARLOTTE · HARD' and c1['of'] == '1 OF 3 · THE NEWEST' and len(c1['cells']) == 20
+     and c1['cells'][0] == 'TIME=24:07:40' and c1['cells'][10] == "Dracula's Castle=100.00%" and c1['full'] == 15 and c1['bars'] == 15, 'the newest card: %s' % c1)
+need(names1 == ['DELETE', '< NEWER', 'BACK', 'OLDER >'] and c1['off'] == ['< NEWER'] and 'LEFT / RIGHT' in msg1, 'its buttons: %s %s %s' % (names1, c1['off'], msg1))
+need(abs(ink1['shape'] / (0.78 / 0.2) - 1) < 0.12 and abs(ink1['cx'] - .5) < .02 and abs(ink1['cy'] - .5) < .04 and ink1['h'] > .7 and ink1['h'] < .95,
+     'its signature in its own proportions, filling its box: %s' % ink1)
+c2, ink2 = sc['second']
+need(c2['head'] == 'THE BAD ENDING' and 'DEV GOD MODE / PHASE USED' in c2['party'] and c2['of'] == '2 OF 3' and c2['off'] == [], 'the second: %s' % c2)
+need(0 < ink2['n'] and ink2['h'] < .1, 'a dot stays a dot: %s' % ink2)
+c3, ink3 = sc['third']
+need(c3['head'] == 'OLD AXE ARMOR MODE CLEARED' and c3['tags'] == 0 and len(c3['cells']) == 10 and ink3 == {'n': 0} and c3['off'] == ['OLDER >'], 'the third, by a tap, no maps, unsigned: %s %s' % (c3, ink3))
+need(sc['left_end'].startswith('1 OF') and sc['right_end'] == '3 OF 3' and sc['tap_newer'] == '2 OF 3', 'the ends hold, NEWER by a tap: %s %s %s' % (sc['left_end'], sc['right_end'], sc['tap_newer']))
+need(sc['back'] == sc['ok_back'] == sc['tap_back'] == 'SIGNED CARDS', 'B, A and a tap go back to its row: %s %s %s' % (sc['back'], sc['ok_back'], sc['tap_back']))
+need(sc['one'] == (['DELETE', 'BACK'], 'UP: DELETE · B: BACK', '1 OF 1'), 'one card: DELETE and BACK: %s' % (sc['one'],))
+# 0.58: DELETE
+H3 = ['DRACULA DEFEATED', 'THE BAD ENDING', 'OLD AXE ARMOR MODE CLEARED']
+ASK = 'PRESS AGAIN TO DELETE THIS CARD FOR GOOD'
+def dl_is(k, dele, sel, msg, calls, heads, of):
+    g = dl[k]
+    need((g['del'], g['sel'], g['msg'], g['calls'], g['heads'], g['of']) == (dele, sel, msg, calls, heads, of), 'DELETE, %s: %s' % (k, g))
+REST, PICK, ARMED = ['DELETE', False, False], ['DELETE', True, False], ['SURE?', True, True]
+M2, MD = 'LEFT / RIGHT: ANOTHER CARD · UP: DELETE · B: BACK', 'LEFT / RIGHT: ANOTHER CARD · A: DELETE THIS CARD · B: BACK'
+dl_is('idle', REST, 'BACK', M2, [], H3, '2 OF 3')
+dl_is('picked', PICK, 'DELETE', MD, [], H3, '2 OF 3')
+dl_is('asked', ARMED, 'SURE?', ASK, [], H3, '2 OF 3')
+dl_is('double', ARMED, 'SURE?', ASK, [], H3, '2 OF 3')
+dl_is('b', PICK, 'DELETE', MD, [], H3, '2 OF 3')
+dl_is('moved', PICK, 'DELETE', MD, [], H3, '1 OF 3 · THE NEWEST')
+dl_is('down', REST, 'BACK', M2, [], H3, '2 OF 3')
+dl_is('late', PICK, 'DELETE', MD, [], H3, '2 OF 3')
+dl_is('refresh', PICK, 'DELETE', MD, [], H3, '2 OF 3')
+dl_is('cant', REST, 'BACK', 'COULD NOT DELETE IT', ['dropCard 1797000000000'], H3, '2 OF 3')
+dl_is('gone', REST, 'BACK', 'CARD DELETED', ['dropCard 1797000000000'], [H3[0], H3[2]], '2 OF 2')
+dl_is('tap', ARMED, 'SURE?', ASK, ['dropCard 1797000000000'], [H3[0], H3[2]], '2 OF 2')
+dl_is('tap_gone', REST, 'BACK', 'CARD DELETED', ['dropCard 1797000000000', 'dropCard 1796000000000'], H3[:1], '1 OF 1')
+dl_is('last', None, 'BACK', 'CARD DELETED', ['dropCard 1797000000000', 'dropCard 1796000000000', 'dropCard 1797653018271'], [], '')
+need(not dl['last']['card'] and dl['last_up']['sel'] == 'BACK' and not dl['last_layout'], 'no card left: BACK only: %s %s' % (dl['last_up'], dl['last_layout']))
+need('SIGNED CARDS' not in dl['after'][0] and dl['after'][1] == 'BACK', 'then SETTINGS without its row: %s' % (dl['after'],))
+need(dl['old_app']['del'] is None and dl['old_app']['sel'] == 'BACK' and 'DELETE' not in dl['old_app']['msg'], 'an app without it: no DELETE: %s' % dl['old_app'])
+need(dl['pause_back'] == 'SIGNED CARDS' and 'SIGNED CARDS' not in dl['pause_gone'][0] and dl['pause_gone'][1] == 'SETTINGS',
+     'from the pause menu, back on its row, or the one in its place: %s %s' % (dl['pause_back'], dl['pause_gone']))
+for size, bad in sc['layout'].items():
+    need(not bad, 'SIGNED CARDS at %s: %s' % (size, bad[:6]))
 print('PASS' if ok else 'FAILED')
 sys.exit(0 if ok else 1)

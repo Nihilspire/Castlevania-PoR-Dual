@@ -20,8 +20,23 @@ the area: Forest of Doom's 7:0 rooms (83, 211) differ from its 7:1 rooms (245). 
 have learnt values more than 2% apart lends none (7:0:5 draws scenery at several rates: 211, 100, 83 and
 0, so what it learns drifts as the camera pans).
 
-Still: the first room of a sector entered at its end shows the old strip until the camera has moved 8 px
-(8:0:3 entered from 8:2:12: black columns 297-325 at `end43`; from 8:0:7: none).
+Still (until 0.53): the first room of a sector entered at its end showed the old strip until the camera had moved 8 px
+(8:0:3 entered from 8:2:12: black columns 297-325 at `end43`; from 8:0:7: none), and the walls slid until K came, then
+jumped.
+
+**0.53 (2026-12-18)**: K isn't learnt any more where the game's own code has it: the scenery's special object, looked
+up in the room's entity list (`k_object`; `docs/widescreen.md` "0.53"). `walk.sh` is the test that shows the jump: start
+at the room's end (`walk.sh 8 0 3 24 110 280 R`, `8 0 7 480 110 200 L`) and compare every frame with the last build's
+(`POR_BUILD=<an old build tree>`), the DS pictures (`s<i>_bot.ppm`, the game's screen) to the byte. **Also enter the
+rooms by doors**: a `warp` sets the sector and room bytes, a door doesn't. The Europe ROM:
+`POR_ROM=~/por-work/eu/eu.nds ROOT=<a copy of ~/por-work/eu/root>`.
+
+**The rooms of paintings (0.53)**: `walk.sh 8 0 8 60 150 250 R` (and 0 11 0, 2 2 22, 4 1 7, 6 0 6) with `-E
+POR_WIDE_PR=1`: each line ends in `off 0` while the backdrop stands where the game's sum puts it; `-E POR_WIDE_OLDPR=1`
+is 0.52's way. The Whip's Memory fight has the same backdrop: in the script, after `god 1`, `poke 0x021119DC 0xf9effe 4`
+(he's unbeaten) and `poke 0x02111BB4 0x1 4` (event 32: his place in the room's list waits for it), then `warp 0 11 1 100
+150`. A backdrop that stands still in the wide picture is the test: count the pixels that change from one frame to the
+next while the shift moves (0 in the fight).
 
 **A second fault the recheck found** (`endcol.py`): Forest of Doom 7:1:3, 7:2:11, 7:2:16 and 7:2:17 had
 the room's last 10 columns black at their right ends (the stop point too). Their far layer (rate 0.75)
@@ -59,6 +74,6 @@ makes its own copies. Pictures are game art: they stay in `~/por-work/roomend`.
 | `regress20.sh` | The 0.20 regression: the n3 walk against 0.19's frames (`~/por-work/edge/n3_19`, made with a driver built from 0.19's `wide3d.c`), `offcheck.sh`, the Change Cube, City of Haze room 1's end, 8:0:3's right end |
 
 `POR_WIDE_PERSPK=1` prints K whenever it changes or the room does: `persp K 245.275 learnt room 020f0aa0
-area 8 sector 020f0748`; the second word says where it came from (`learnt`, `room` its own from before,
-`sector` its sector's, `none`). `POR_WIDE_NOPERSP=1` turns the perspective move off (0.19's picture where
-K wasn't known).
+area 8 sector 020f0748`; the second word says where it came from (`object` since 0.53, `learnt`, `room` its own from
+before, `sector` its sector's, `none`). `POR_WIDE_NOKTABLE=1` learns it as 0.20-0.52 did.
+`POR_WIDE_NOPERSP=1` turns the perspective move off (0.19's picture where K wasn't known).

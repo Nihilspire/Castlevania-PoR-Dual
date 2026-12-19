@@ -302,6 +302,38 @@ final class ScreenView extends View {
         return s + "..";
     }
 
+    // The Sisters' cursor (0.56, SisterCursor): a ring with four ticks at the point the right stick moves, on a dark edge so
+    // it shows on any room: gold for Stella, ice blue for Loretta; closed in on a dot while R touches there. It stands
+    // where that point of the room is in the picture (at a room's end the room moves, `shift`).
+    private float curA, curX, curY;
+    private int curLead;
+    private boolean curDown;
+    private final Paint curPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** a: 0 not drawn to 1; x, y: the DS point. UI thread; the frame after it draws. */
+    void setCursor(float a, float x, float y, int lead, boolean down) {
+        curA = a; curX = x; curY = y; curLead = lead; curDown = down;
+    }
+
+    private void drawCursor(Canvas c) {
+        float px = dst.height() / 192f;                // one DS pixel
+        if (curA <= 0 || px <= 0) return;
+        float cx = dst.left + (curX + extra - shift + 0.5f) * px, cy = dst.top + (curY + 0.5f) * px, r = (curDown ? 4f : 6f) * px;
+        for (int pass = 0; pass < 2; pass++) {         // the dark edge, then the colour on it
+            curPaint.setColor(pass == 0 ? 0xFF0A0920 : curLead == SisterCursor.LORETTA ? 0xFF8CD8FF : 0xFFE8C15A);
+            curPaint.setAlpha((int) (curA * (pass == 0 ? 200 : 255)));
+            curPaint.setStyle(Paint.Style.STROKE);
+            curPaint.setStrokeWidth((pass == 0 ? 2.6f : 1.2f) * px);
+            c.drawCircle(cx, cy, r, curPaint);
+            for (int i = 0; i < 4; i++) {
+                float dx = i == 0 ? 1 : i == 1 ? -1 : 0, dy = i == 2 ? 1 : i == 3 ? -1 : 0, e = pass == 0 ? 0.7f * px : 0;
+                c.drawLine(cx + dx * (r + px - e), cy + dy * (r + px - e), cx + dx * (r + 4 * px + e), cy + dy * (r + 4 * px + e), curPaint);
+            }
+            curPaint.setStyle(Paint.Style.FILL);
+            c.drawCircle(cx, cy, ((curDown ? 1.8f : 1f) + (pass == 0 ? 0.7f : 0)) * px, curPaint);
+        }
+    }
+
     /** Copies w*192 RGBA pixels (0xAABBGGRR) in. UI thread. */
     void set(int[] px, int w) {
         if (bmp == null || srcW != w) {
@@ -327,6 +359,7 @@ final class ScreenView extends View {
         place();
         paint.setFilterBitmap(smooth);
         c.drawBitmap(bmp, src, dst, paint);
+        drawCursor(c);
         drawBosses(c);
         drawPin(c);
         drawOsd(c);

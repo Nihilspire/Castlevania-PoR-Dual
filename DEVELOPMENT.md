@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.52
+# Portrait of Ruin Dual 0.59
 
 *Castlevania: Portrait of Ruin* (DS, USA or Europe) as a Dual: the game you play and the DS's other screen (the
 map and status), each on its own display, with a **slide-out panel** over the map of things the game
@@ -17,9 +17,9 @@ issues) is [RELEASE.md](RELEASE.md), a draft until a release.
 
 ## Screens
 
-SETTINGS > SCREENS (two displays: Retroid Pocket Duo, AYN Thor):
+SETTINGS > PICTURE > SCREEN LAYOUT (two displays: Retroid Pocket Duo, AYN Thor):
 
-| SCREENS | Top / main display | Lower / second display |
+| SCREEN LAYOUT | Top / main display | Lower / second display |
 |---|---|---|
 | **ORIGINAL** | The map and status (the DS upper screen), with the panel sliding over it | The game, 4:3, as on the DS (Portrait of Ruin is played on its lower screen) |
 | **SWAPPED** | The game, 4:3 | The map and status, with the panel |
@@ -54,6 +54,7 @@ there, at 4:3). Touches on the game picture go to the DS touch screen, wherever 
 | R2 | Swap the screens (above). Fast forward, R2 until 0.9, is a toggle on L3 & R1 since 0.23 |
 | L3 / R3 | Quick save / quick load (a hidden slot, not one of the four). Since 0.23 L3 saves when let go, and only if no combo was made while it was held |
 | Back, Mode | Pause menu (Back shuts the panel first if it's out) |
+| Right stick, with R (the Sisters' mode alone, 0.56) | A cursor over the game, and the touch at it: "The other modes" below |
 
 **Combos** (0.23, as Secret of Mana Dual's; Dual Playbook 05 "Combos"): hold the COMBO KEY (L3) and press
 
@@ -69,7 +70,7 @@ the top of the game picture; quick save and load say QUICK SAVED, QUICK LOADED o
 starts at normal speed.
 
 **Rewind** (0.24, `core/rewind.c` in the patch; Secret of Mana Dual's `somrewind.inc` brought to the DS core): while
-the setting is on (SETTINGS > REWIND, ON at first) the core keeps a state every 2 frames in memory, the newest whole and
+the setting is on (SETTINGS > GAMEPLAY > REWIND, ON at first) the core keeps a state every 2 frames in memory, the newest whole and
 the older ones as the bytes that changed, 64 MB at most (over a minute of play; the oldest go first). Held, it loads
 one state back at each frame, so it runs at twice the game's speed, with the sound off and the DS getting no buttons or
 touch. A slot or quick load, a new game or REWIND OFF forget the history. The game's own save (the save statues'
@@ -99,8 +100,8 @@ The pull tab on the panel's edge opens and shuts it (L2 too). It takes a tap wel
 to its left and 16 dp above and below, never onto the open panel; at least 48 dp each way. On the Duo that is 67 x
 100 dp around a tab drawn 27 x 68 dp (`TabBox.java`).
 
-The tabs at the top (MASTERY, QUESTS, DROPS, TALK, and THE END after an ending; none during a boss fight, when the
-boss page takes the panel over, 0.39) switch the moment a finger touches
+The tabs at the top (MASTERY, QUESTS, DROPS, TALK; none during a boss fight, when the boss page takes the panel over,
+0.39, nor on THE END card; until 0.53 a THE END tab joined them after an ending) switch the moment a finger touches
 them (0.26), and each takes taps in its whole column from the panel's top edge down into the frame's border: 54 dp
 tall on the Duo's lower display at NORMAL, and never less than 48 dp. **SETTINGS > LINK PANEL > TAB SIZE** makes the
 plates taller: NORMAL (20 page pixels, 16 before 0.26), LARGE (26), LARGER (32); the labels stay in the game's 8 px
@@ -129,11 +130,11 @@ font.
   chance, the kills that takes on average and how many you hold, WEAK and RESISTS in full, where it lives and the
   game's description; BACK or the DROPS tab goes back to the cards. When you move to a new area the cards turn over to
   the new area's enemies.
-  - **The last kill** (0.34, SETTINGS > HIGHLIGHT LAST KILL, on at first): the enemy you just killed is picked (gold
+  - **The last kill** (0.34, SETTINGS > LINK PANEL > HIGHLIGHT LAST KILL, on at first): the enemy you just killed is picked (gold
     border, its description below headed LAST KILL), and the list scrolls to show its whole card. You can still pick
     and scroll as you like; the next kill moves it again. An enemy from elsewhere gets its card at the end until you
     change places. State loads, rewinds and bosses don't count (`tests/lastkill/README.md`).
-  - **Drops you hold** (0.34, SETTINGS > HELD DROPS IN GREEN, on at first): a drop's name is green when it's in your
+  - **Drops you hold** (0.34, SETTINGS > LINK PANEL > HELD DROPS IN GREEN, on at first): a drop's name is green when it's in your
     bag or either character is wearing it, or (0.35) when it's a sub-weapon or spell you already have.
   - **TRACK** (PLANNER, 0.47; Dawn of Sorrow Dual's and Order of Ecclesia Dual's, started from a drop rather than a
     tab of its own, as the user asked; since 0.52 on the enemy's page itself, the user: "Let's make the TRACK auto pin
@@ -175,6 +176,37 @@ font.
 It slides in from the map display's right edge (the brown and gilded tab, or L2); the text box's back button (on
 TALK, the same button in the page's corner), Back or L2 close it.
 
+### The other modes (0.56)
+
+The user: "The alt modes unlocked after beating the game with certain requirements all don't have items drops, talk
+mechanic, mastery, etc. Would it be possible to switch over LINK to a timer and maybe some other things for those modes?",
+then "Go ahead with alt modes". Nothing drops there, nobody has quests or talks, and the game counts no kills, so the panel
+has pages of its own in Richter & Maria's, the Sisters' and Old Axe Armor's modes:
+
+- **RUN:** the game's own clock, large; the best time of that mode (hard and normal apart), bosses beaten, MAP RATE, LV;
+  then a line for each boss that mode has, with the time it fell and how far ahead (green) or behind (red) of the best run
+  that was. The rest wait under them in the best run's order. The Nest of Evil's bosses join the list once beaten (the game
+  leaves no mark for the trio and the second pair of Creatures). True Dracula falling ends the run; a faster one becomes
+  the best. A run is kept with its save file, so it goes on after a save, a state load or a restart; a boss that fell
+  before 0.56, or while a state was loaded past it, says BEATEN with no time. It's the game's clock: it goes on while PAUSE is up, and
+  a loaded state takes it back. A run with a DEV option on sets no best.
+- **ENEMIES:** the DROPS cards without drops, kills or SP: HP, EXP, WEAK, RESISTS, and where it lives on its own page.
+- **MAP:** MAP RATE, place by place, the one you're in in gold.
+- **Boss Rush** has RUN alone: its clock to the hundredth all through (the game shows it only between fights), a line per
+  fight, the best of each course and of each party: it takes any file, so it can be played as any of the four.
+- A boss fight takes the panel over there too, with the run's clock on its plate and hints for who is playing. A tracked
+  drop's pin hides and comes back with the main game.
+- THE END's card in those modes has TIME, BEST, BOSSES, MAP, LEVEL and EXP.
+
+**The Sisters by pad.** The user: "Would it be possible, ONLY in sisters mode to have DUEL draw a cursor on game screen that
+can be controlled with right stick, that would simulate touch when R is press?" The right stick moves a ring over the game
+(gold for Stella, ice blue for Loretta; it fades after four seconds alone), and R touches there. Stella's blade cuts only while a touch
+moves, so a tap of R makes a short stroke for her, and holding R draws with the stick; for Loretta R holds the touch,
+long enough for her ice even on a tap. A finger on the screen works as ever and comes first. It reaches the DS screen only,
+not WIDE's extra room at the sides, which no touch does. R is whatever button CONTROLLER BUTTONS gives R.
+
+`RunWatch.java`, `SisterCursor.java`, `tests/altmode/README.md`.
+
 ### THE END card
 
 The card opens itself when the ending starts (the epilogue, then through the credits). It shows the run's numbers
@@ -189,20 +221,27 @@ as the game keeps them:
 - the characters and difficulty;
 - how the run ended.
 
-Below them:
-- a field to sign with a finger, with the date and time beside it;
-- **CLEAR**, **SAVE**, **CARDS** (the signed cards, read-only) and **CLOSE**.
+Below them is a field for your signature, with the date and time beside it, then **SIGN** and **CLOSE**.
 
-A CLOSE holds until that ending is over. Once an ending has been seen, a **THE END** tab sits beside the others, so a
-missed card can come back. Saved cards stay on the device, 30 at most.
+**Signing (0.54, the whole display since 0.57):** tap the field (or SIGN) and it opens over the whole display the panel is on,
+over the map or the game, with **CLEAR**, **BACK** and **SAVE** under it: on the Duo's top display 1875 x 925 px to write on. The
+controller's BACK or PAUSE MENU folds it too, the ink kept; a second press shuts the panel. SAVE keeps the card and folds the field back into it, the signature fitted to its place in
+its own proportions; BACK folds it back unsaved, the ink kept, with SAVE on the card. A saved card can be signed again
+(SIGN AGAIN): it replaces that card.
+
+The card stays until the ending is over, or CLOSE; opening the panel again while the ending still runs brings a closed
+card back as it was. Signed cards stay on the device, 30 at most, and are looked at in the launcher's SETTINGS or the pause menu:
+**SIGNED CARDS** (below). Until 0.53 they were behind a CARDS button and a THE END tab on the panel; the Link, with no
+launcher, keeps both.
 
 **On one screen (0.44, the Dual Playbook's "Single screen: the end card shrinks after it's signed"):** in WIDE SINGLE
 SCREEN the panel is a drawer over the game, so once SAVE keeps the card the drawer shrinks to a 4:3 box at the
 screen's right edge, centred top to bottom beside the tab: 30% of the screen's height, at most a third of its width
 (`MainActivity.compactSize`; the Duo's 432 x 324, the Konkr's 256 x 192). It shows the time large, the date and the
-signature, no buttons; a tap anywhere on it brings the whole card back (saved, CLEAR / SAVE / CARDS / CLOSE). Shutting
-the panel (the tab, L2, BACK, the pause menu) closes the card and holds it shut to the end of that ending; the credits
-ending closes it as before. With the panel beside the game (a second display, DOMINUS) nothing changes.
+signature, no buttons; a tap anywhere on it brings the whole card back (saved, SIGN AGAIN / CLOSE). SAVE on the
+full-screen field does the same: the field goes straight to the small box. Shutting
+the panel (the tab, L2, BACK, the pause menu) closes the card to the end of that ending unless the panel is opened
+again; the credits ending closes it as before. With the panel beside the game (a second display, DOMINUS) nothing changes.
 
 The DEV app adds a red line, "DEV GOD MODE / PHASE USED", when either was on.
 
@@ -212,7 +251,7 @@ The user: "When in a boss room, can we have the boss HP bar pop up and a tip on 
 BOSS tab: "Not a new tab, just it pops up when in a boss room, taking over the link panel. Has the HP bars and a tap
 for hint" (0.39).
 - **HP bars over the game.** Walking into a boss's room, its bar pops up at the top right of the game picture (right
-  of the partner's portrait, in every SCREENS mode): the boss's name, its HP as the game counts it, a red bar that
+  of the partner's portrait, in every SCREEN LAYOUT): the boss's name, its HP as the game counts it, a red bar that
   fills as it appears. A hit leaves the lost stretch pale for a moment before it drains away. Up to three bars (the
   trio, the sisters, Dracula and Death, the two Creatures numbered 1 and 2). A beaten boss's bar says DEFEATED, then
   fades; the OSD's messages move below the bars while they show.
@@ -225,7 +264,7 @@ for hint" (0.39).
   boss new to the fight (True Dracula) hides it again. The sisters' hint says whether you own Sanctuary. Three
   seconds after the last boss is gone the tabs come back as they were, and the panel shuts if it opened itself; shut
   by hand, it stays shut until a new boss comes.
-- **SETTINGS > BOSS HELP:** HP BAR AND HINTS (at first), HP BAR ONLY (the bars over the game, the panel left alone),
+- **SETTINGS > GAMEPLAY > BOSS HELP:** HP BAR AND HINTS (at first), HP BAR ONLY (the bars over the game, the panel left alone),
   OFF.
 
 How it reads the fight (`BossWatch.java`): every other frame, once the game's boss-fight flag is on, the room's
@@ -237,14 +276,14 @@ Nest of Evil's Doppelganger and Fake Grant), or the highest seen this fight if h
 
 ## Widescreen
 
-SCREENS: WIDE: the DS's 256 in the middle exactly as the game draws it, and more of the game's own picture each
+SCREEN LAYOUT: WIDE: the DS's 256 in the middle exactly as the game draws it, and more of the game's own picture each
 side: the room (drawn by the DS 3D engine), the 2D layers and sprites. **Since 0.36 the width fits the screen the
 game is on** (the user: "auto select widescreen rendering aspect based on used screen", as Secret of Mana Dual does):
 the widest of **16:9** (342 x 192, 43 px a side), **5:3** (320, 32), **16:10** (308, 26), **3:2** (288, 16) and
 **4:3** (256, none) that fits the game's view, up to 2 DS pixels a side over (`MainActivity.wideFit`). The Duo's top
 display gets 16:9, its lower display (WIDE with R2's swap) 4:3, a 960 x 640 screen (the Konkr) 3:2 in WIDE SINGLE
 SCREEN and 4:3 in WIDE (there the game shares the display with the map, a square). It follows the view as it changes
-(R2, a mode, the window), and SETTINGS says which: "SCREENS: WIDE 16:9". Each width is checked over every room
+(R2, a mode, the window), and SETTINGS says which: "SCREEN LAYOUT: WIDE 16:9". Each width is checked over every room
 (`tests/roomscan`, `SCAN_WIDE`); 0.6-0.35 always used 16:9.
 
 **At a room's start and end the picture stops at the room's edge**, as a wide game's camera would: the
@@ -254,22 +293,29 @@ portrait) **sits at the wide picture's left edge** (0.48, the user's "Also slide
 in wide rooms"), as it sits at the DS screen's; beside a room one screen wide it keeps to the room's left end, by the
 border; through 0.47 it stayed at its place on the DS screen, 43 px in at 16:9. **Rooms only one screen wide** (save and warp rooms,
 shafts) and **pages outside play** (title, file select, pause, shop and quest menus) get a border either
-side: SETTINGS > BORDERS, GILDED FRAME, STONE or ROOM MIRRORED. How it works and how it was checked:
+side: SETTINGS > PICTURE > BORDERS, GILDED FRAME, STONE or ROOM MIRRORED. How it works and how it was checked:
 [docs/widescreen.md](docs/widescreen.md).
 
 ## Launcher and menus
 
-CONTINUE (back where you left off; the app saves there when it goes to the background), START GAME,
-SAVE STATES (four slots, a picture each, SAVE and LOAD, press again to confirm), CHANGE ROM, SETTINGS
-(SCREENS ORIGINAL / SWAPPED / WIDE / DOMINUS / WIDE SINGLE SCREEN, the WIDE ones with their shape since 0.36, BORDERS GILDED FRAME / STONE / ROOM MIRRORED in WIDE, SMOOTH
-PICTURE, LINK PANEL (0.38, a page: TAB SIZE NORMAL / LARGE / LARGER (0.26), HIGHLIGHT LAST KILL and HELD DROPS IN
-GREEN ON / OFF (0.34), BACK), BOSS HELP HP BAR AND HINTS / HP BAR ONLY / OFF (0.38, which said TIPS),
-REWIND ON / OFF (0.24), RETROACHIEVEMENTS (0.28: ON / OFF,
-LOG IN / LOG OUT), CONTROLLER BUTTONS), EXIT. In play the pause menu has RESUME, LINK PANEL, SAVE
-STATES, SETTINGS, QUIT TO TITLE. The launcher's last line says which release is in (ROM: USA or ROM: EUROPE, 0.27).
-With a RetroAchievements set loaded (0.29), ACHIEVEMENTS follows SAVE STATES in the launcher and the pause menu, and
-sits in SETTINGS > RETROACHIEVEMENTS. SAVE FILE (0.37, the launcher only, above CHANGE ROM): IMPORT SAVE FILE, EXPORT
-SAVE FILE, PUT BACK THE SAVE CHANGED <date>, BACK.
+The launcher (six rows since 0.58, the user's list): CONTINUE (back where you left off; the app saves there when it goes to the
+background), START GAME, SAVE STATES (four slots, a picture each, SAVE and LOAD, press again to confirm), CHANGE ROM,
+SETTINGS, EXIT. Its last line says which release is in (ROM: USA or ROM: EUROPE, 0.27).
+
+**SETTINGS**, in pages since 0.58; the line under the title says where you are, B or BACK goes one page up:
+- **PICTURE:** SCREEN LAYOUT (SCREENS until 0.57: ORIGINAL / SWAPPED / WIDE / DOMINUS / WIDE SINGLE SCREEN, the WIDE ones with
+  their shape), BORDERS in the WIDE ones (GILDED FRAME / STONE / ROOM MIRRORED), SMOOTH PICTURE ON / OFF.
+- **GAMEPLAY:** BOSS HELP (HP BAR AND HINTS / HP BAR ONLY / OFF), REWIND ON / OFF.
+- **LINK PANEL:** TAB SIZE (NORMAL / LARGE / LARGER), HIGHLIGHT LAST KILL and HELD DROPS IN GREEN ON / OFF.
+- **CONTROLLER BUTTONS** (0.21).
+- **RETROACHIEVEMENTS:** ON / OFF, LOG IN / LOG OUT, ACHIEVEMENTS while a set is loaded (0.29).
+- **SAVE FILE** (0.37, from the launcher only): IMPORT SAVE FILE, EXPORT SAVE FILE, PUT BACK THE SAVE CHANGED <date>.
+- **SIGNED CARDS** (0.54, from the launcher; the pause menu has it on its first page), once a THE END card has been signed: a card at
+  a time, newest first, with every number of the run, the ten maps and the signature; left / right (or the buttons) for
+  another card. **DELETE** (0.58; up, then A, or a tap) asks SURE? and deletes that card for good on the second press.
+
+**The pause menu:** RESUME, LINK PANEL (not in DOMINUS), SAVE STATES, ACHIEVEMENTS while a set is loaded, SIGNED CARDS once there is
+one, SETTINGS, QUIT TO TITLE.
 
 ## Build
 
@@ -286,9 +332,14 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
 - `tools/drive.sh script.txt [root]`: the desktop driver under qemu (commands in `native/drive.c`).
 - `python3 tests/linktest.py rom.nds ram.bin outprefix`: the panel in headless Chromium with the
   real ROM and a RAM dump; fails on any page error.
+- `tests/altmode/` (0.56): the other modes: the run timer and the Sisters' cursor on the PC's JVM, their pages in headless
+  Chromium, the real endings, the cursor's touches given to the game; `README.md` there.
 - `tests/endcard/`: THE END card against the real ending (`mkending.py` plays it in the driver, `endtest.py`
-  feeds the page its dumps; 0.44: `cardsmall.py`, the card shrinking after SAVE on one screen, and `creditshot.py`,
+  feeds the page its dumps, signs on the full-panel field and shows the kept cards in the launcher's SIGNED CARDS,
+  0.54; 0.44: `cardsmall.py`, the card shrinking after SAVE on one screen, and `creditshot.py`,
   the credits in WIDE for its whole-screen pictures); `README.md` there.
+- `tests/edges/movie.sh` (0.54): the opening movie in WIDE, frame by frame through the driver: a border beside every
+  frame of it. About 2 minutes a play.
 - `tests/keymap/keymap.sh`: CONTROLLER BUTTONS. `Keymap.java` on the plain JVM (`KeymapTest.java`), then
   `tests/menutest.py` (the launcher's SETTINGS and the buttons page in headless Chromium). A few seconds.
 - `tests/fastforward/ff.sh` (0.23): fast forward turned on and off mid-game in the driver (`ff 0|1`), against a plain
@@ -368,6 +419,169 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
   tracked and not (`linktest.py --tabs=enemy`); `tabtap.sh` taps the drops. `tests/planner/README.md`.
 
 ## Changes
+
+### 0.59 (2026-12-19)
+Found by the Dual Playbook's session while it wrote 0.57's signing field up as a standard; the user: "Fix it", then, asked whether to
+install 0.58 at once, "Wait for 0.59".
+
+- **A double tap on THE END's buttons no longer hits the button that comes up under the finger.** Twice on SIGN AGAIN landed on the
+  pad's CLEAR (the signature gone) or BACK, twice on the pad's SAVE on the card's CLOSE (the card shut; the signature was kept by then).
+  Only the ink waited for 250 ms after the pad opened. Now every press within 250 ms of the pad opening, the card coming back or the
+  small box appearing does nothing, and neither does its lift (`setFull` and `setCompact` stamp `end.padAt`; `pointerdown`).
+- All of 0.58, which was never installed. App only; the library is 0.55's byte for byte.
+
+PC: `endtest.py states` double taps SIGN AGAIN, BACK and SAVE with a real pointer (0.58's page fails it); the playbook session's probe
+(`~/por-work/dbltap/dbl.py`) did it at three spots of each button in the nine layouts of `pads`, before and after the page resizes, 162
+of 162 right. The standing suites. **Only a device shows** whether 250 ms is enough when the WebView is slow to resize.
+
+### 0.58 (2026-12-19)
+The user: "Last thing for now. Launcher Main Menu screen now is too clutered. Should have (Continue, Start Game, Save States, Change ROM, Settings, and Exit). The other options should be nestled in under setting. Have a way to delete signed cards. Leave the in-game menu (The one that has Resume and quit to title on it) the same. Settings we can clean up to be in catergories, like PICTURE having BORDERS and SCREEN LAYOUT nestled under it, e.g."
+
+- **The launcher has those six rows,** whatever is loaded or signed. ACHIEVEMENTS is in SETTINGS > RETROACHIEVEMENTS (where it also
+  was), SAVE FILE and SIGNED CARDS in SETTINGS.
+- **SETTINGS in pages:** above, "Launcher and menus". SCREENS is SCREEN LAYOUT now, the user's name for it. 8 rows at most; a new setting
+  goes on one of the pages. The line under the title says which page it is.
+- **The pause menu is as it was:** its pages drawn by 0.57's and 0.58's menus are the same to the pixel. Its SETTINGS has the same pages,
+  without SAVE FILE (never while a game runs) and SIGNED CARDS (its own row).
+- **SIGNED CARDS has DELETE,** beside the signature: SURE? in red for 3 s, then the second press deletes the card. A double tap isn't an
+  answer, moving to another card or B takes the question away, and BACK is picked again after it, so a third press can't start
+  on the next card. The panel's page has its own copy of the cards and hands them over each time it starts, so the app keeps the
+  times of those deleted (`MainActivity.dropCard`, pref `cardsGone`) and the page drops its copies (`goneCards`). A card deleted from the
+  pause menu while its ending still shows it can be signed again: it's a new card.
+- **In the menus A and B count once a press.** A held A repeats, and would have answered SURE? by itself: the card deleted, a state
+  loaded. The directions still repeat.
+
+App only; the library is 0.55's byte for byte. PC: `menutest.py` (every page, each row's way in and back, DELETE by pad and finger,
+five to six window sizes), `tests/endcard/endtest.py` (DELETE against the panel's real page: deleted cards stay gone over its restart,
+also when it wasn't told), `tests/launcher/renderpages.py` (20 pages, `..\Renders\launcher-0.58`), the standing suites. **Only a device
+shows** DELETE through the app itself (`cards.json` written, gone after a restart of the app) and the held A.
+
+### 0.57 (2026-12-19)
+The user: "Also make it so when you tap to sign, it fills the whole screen that Link page is on, not just the whole link panel. So there's more area to sign. Also change true Dracula boss tip from saying "walls" to "claws"".
+
+**THE END is signed on the whole display.** Through 0.56 the field opened over the panel: 86% of its display's width, or in the
+one-display modes a column of it. Now the panel takes the whole display while the field is open and its own size back after
+(`MainActivity.setPanelFull`, `LinkBridge.panelFull`, the page's `setFull`). Room to write on, in px:
+
+| Where | 0.56 | 0.57 | |
+|---|---|---|---|
+| Duo, WIDE (lower display) | 1074 x 843 | 1254 x 843 | 1.2x |
+| Duo, ORIGINAL (top display) | 1616 x 940 | 1875 x 925 | 1.1x |
+| Duo, WIDE SINGLE SCREEN | 741 x 948 | 1875 x 925 | 2.5x |
+| Duo, DOMINUS | 741 x 561 | 1875 x 925 | 4.2x |
+| Konkr, WIDE SINGLE SCREEN | 494 x 554 | 944 x 554 | 1.9x |
+| Konkr, DOMINUS | 368 x 362 | 944 x 554 | 3.9x |
+| Konkr, WIDE (the panel beside the game) | 266 x 561 | 944 x 554 | 3.5x |
+| Pocket S, WIDE SINGLE SCREEN | 988 x 1268 | 2499 x 1218 | 2.4x |
+
+- A signature is kept as shares of the field's shorter side now (its width before), so the same handwriting is as large on the card
+  as it was; cards already signed look as they did.
+- In WIDE SINGLE SCREEN, SAVE goes from the whole display straight to the small box.
+- BACK and PAUSE MENU go one step a press: the field, the panel, then the menu. Holding BACK no longer runs through them.
+
+**True Dracula's hint** says "claws close in from both sides", not "walls".
+
+App only; the library is 0.55's byte for byte. PC: `tests/endcard/endtest.py` (its new part `pads`: nine layouts of the Duo, the Konkr
+and the Pocket S at their real density), `cardsmall.py`, and the panel's and menus' standing suites. The app's side (the panel
+growing over the game and coming back) compiles and was read through; it can't run on the PC. **Only a device shows** that, and
+signing there by finger.
+
+### 0.56 (2026-12-19)
+The user: "Go ahead with alt modes" (`..\research\alt-modes.md`).
+
+**LINK has pages of its own in the modes after the ending**, and **the Sisters can be played with the right stick and R**:
+"The other modes" above. App only; the library is 0.55's byte for byte.
+
+**Fixed with it:** the Nest of Evil's Doppelganger has 2000 HP and twice the player's max HP, so its bar was right only at a
+max HP of 1000; right at any now, in the main game too. The boss hints for Astarte, the Doppelganger and the sisters no
+longer speak of Jonathan and Charlotte when someone else is playing. THE END's card would have called the other modes'
+ending the bad one, and opened only at the credits: their epilogue plays in another place than the main game's.
+
+PC: `tests/altmode` (the timer over made-up runs on both ROMs, over the real endings of all three modes and over a new
+Richter run from its first second; the cursor's own touches against Astarte on both ROMs: a tap hurt her 12 times in 12 as
+either sister), the pages' text at eight sizes and three TAB SIZEs with no two texts meeting, and every standing suite of
+the panel and the menus. **Only a device shows:** the right stick's feel and its axes there, R as the touch, the cursor over
+the game, best times kept over a restart.
+
+### 0.55 (2026-12-19)
+The user: "check after reasearch is UI in the alt modes. The box around the SUBWEAPON in ritcher mode breaks in WIDE rooms".
+
+**The sub-weapon box is whole in WIDE.** Richter, Maria and Old Axe Armor have a box under the HP bar for the sub-weapon.
+In rooms wider than the DS screen its two top corners went to the picture's edge with the HP bar (0.48) and the rest
+stayed where the DS has it. The whole box goes now (`docs/widescreen.md` "0.55").
+
+**The app no longer closes as a game starts.** START GAME, CONTINUE or loading a state could close it within a few seconds
+of opening: the screen was drawn before the game had a first picture. It happened on the Duo three times on Dec 18 with
+0.52; the fault is in every version through 0.54. `MainActivity.frameLoop`.
+
+### 0.54 (2026-12-18)
+The user: "a few more things I noticed. Opening anime cutscene shows bad data on side of teh 4:3 picture. It should
+stretch here, it should have borders. THE END should not become a TAB, signed cards should be able to be viewed in
+launcher menu, not as a tab. See if we can make it so on the THE END card, you can tap the signing field to expand it
+full LINK page screen, then collaspe it after writing. Signing it should stll shrink it for single screen modes; just we
+need to give people more room to sign". ("It should stretch" read as "shouldn't": borders are what was asked for.)
+
+**The opening movie has borders.** The film is a picture shown straight from video memory, with no layers to draw wider,
+and the app carried its edge pixels out to the sides, so each side was a smear of the film's last column. It's now
+framed like every other page outside play, in the style picked in SETTINGS > BORDERS (ROOM MIRRORED gives stone there,
+having no room), and the frame holds through the film's cuts and fades. `gpu2d/line.c` `por_wide_plain`; the DS screens
+are untouched (`docs/widescreen.md` "0.54").
+
+**THE END is no tab; signed cards are in the launcher.** The card still opens by itself at the ending. SIGNED CARDS, in
+the launcher and the pause menu once there's one, shows them one at a time. Cards signed before 0.54 are there too: the
+panel's page hands its list to the app when it starts and at each SAVE (`LinkBridge.saveCards`, `files/cards.json`).
+The app's list only grows (30 at most): the page adds its cards to the ones the app has (`signedCards`), so a page that
+came up with its storage empty can't empty the launcher's.
+
+**A whole panel to sign on.** Above, "THE END card". The field on the card only opens the big one, so a stroke started
+on the small field isn't lost in it; one finger draws (a resting palm is ignored); every button under it is 48 px or
+taller. A signature keeps its proportions on the card, in the small box and in the launcher. In WIDE SINGLE SCREEN,
+SAVE shrinks the card to its small box as before.
+
+PC: the whole movie twice through the driver against 0.53's (601 moments: DS screens identical, the film's own picture
+identical, a border beside all of it), at all four widths, in every style and on the Europe ROM; the room scan at 16:9
+and 3:2, the edges on/off check, the pause pages; the card, the field and the launcher's page in headless Chromium at
+six panel sizes and six menu sizes, from the real ending's memory, good and bad; the single-screen box at the Duo's, the
+Konkr's and 1440p's sizes. **Only a device shows:** the film and its border on the Duo, a signature by finger on the
+full field, old cards turning up in SIGNED CARDS.
+
+### 0.53 (2026-12-18)
+Three WIDE faults in 3D backgrounds, and a fourth of the same family. The user: "A couple of 3d background errors. In the
+reverse painting (Dark academy) some of the interior rooms with 3d, like slam against the edge when near a doorway. In
+forgotten city, the moon sifts strangely when near the end of a wide room", then "The backdrop in the Reverse portrait
+rooms with all the painitngs (seen after a boss in a reverse painting ) is also messed up and slides" and "That's also
+the Whip's memory boss fight background". The core's `gpu3d/wide3d.c` only; the DS screens are untouched
+(`docs/widescreen.md` "0.53").
+
+**Dark Academy's walls stay put by a doorway.** At a room's end the 3D walls have to move by how far the game moves
+them for a pixel of camera. The app measured that from the game's own frames, which takes a little walking, and you
+enter a room at its end: so in the first such room the walls slid along with you from the door, then jumped up to 23 px
+into place, with a black strip by the door until then. The rate is a constant in the game's code for each such room
+object, so the app now looks the object up in the room's own list (`k_object`) and has it right from the first frame.
+The same goes for Forest of Doom's halls and trees, City of Haze's houses and the Master's Keep's bridge.
+
+**Forgotten City's moon stays put.** The sky there sinks slowly back the longer you're in the room, and the moon and
+stars in front of it don't. After 4 or 5 seconds the app no longer took them for part of the sky and moved them with
+the room at its ends, up to 43 px, even with the player standing still. They're now known by the sky's texture and
+attributes, at any depth.
+
+**The rooms of paintings and the Whip's Memory fight.** Their backdrop is a curtain, dead branches and a floor, each
+moving at its own speed against the camera (an eighth, three eighths, and the floor's lines from none to all of it). At
+a room's end the app moved them all with the room, so they slid up to 43 px as you walked and left a black strip at the
+side. Each now moves at the speed the game gives it, read from the game's own objects (`pr_read`), and the curtain and
+branches go on to the picture's edge. All five rooms (Master's Keep and the four reverse portraits) and the fight.
+
+**3D things standing in a room move with it at its ends**: the giant and flying swords in the Nest of Evil (noted in
+0.41 as found, not fixed), a stone enemy's flame in City of Haze, Forest of Doom's gravestones. They stayed at their
+place on the screen while the enemy holding them moved.
+
+PC: 18 walks from rooms' ends against 0.52's driver, every frame (the DS pictures identical), 13 of them on the Europe
+ROM too; rooms entered by doors as well as warps; every room scanned at all four widths against 0.51's (3,709 pictures
+each: every game screen identical, 42 to 79 wide pictures changed, all in the rooms above); the edges on/off check 88
+of 88; two surveys of all 806 rooms for more of the same kind (none left). The APK against 0.52's: manifest,
+signatures, `app.js`, dex, library. **Only a device
+shows:** the walls by Dark Academy's doors, the moon at both ends of Forgotten City's wide rooms and a room of paintings
+on the Duo.
 
 ### 0.52 (2026-12-18)
 **TRACK on the enemy's page, and the target always shown over the game.** The user: "Let's make the TRACK auto pin to

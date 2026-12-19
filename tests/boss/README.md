@@ -36,7 +36,7 @@ a beaten boss), at the top and scrolled to the end, with the hint hidden and sho
 
 `NAME_t03`, `_t30`, `_t60` for 22 fights (`dracula` and `sisters` only `_t60`): 68 USA dumps, and `eu_dullahan_t02`,
 `eu_keremet_t02`, `eu_death_t02`. Room entry sets the fight flag before some bosses appear, so a `_t03` may hold the
-flag and no boss yet (`whip` never showed its boss in the driver). `creature2`: the Nest of Evil's two Creatures. The
+flag and no boss yet (`whip` never showed its boss in the driver until 0.53: he waits for event 32, `mkdumps.STORY2_SET`; those dumps are from before). `creature2`: the Nest of Evil's two Creatures. The
 Behemoth's chase room (0:1:7) spawns nothing on this save; `behemoth1` is its first room.
 
 ## The tips (checked Dec 10, for 0.42)
@@ -50,11 +50,12 @@ claims (`tips-claims.md`), and each take's sheets and shots looked at for every 
   gear (it fights as the other hero); Grant knocked down by any hit; Stella only up high (she lands to attack);
   Dagon's far corner (his jet runs along the floor and climbs the far wall);
   True Dracula's walls beaten back (their HP never fell; they go after about 11.5 s whatever you do, and he can't be
-  hurt meanwhile).
+  hurt meanwhile). Since 0.57 his tip calls them claws, the user's word.
 - Never shown, so dropped: Gergoth's slide, Keremet
   turning on whoever hit last and his head from a ledge, Legion's Axes and Bible, Dagon's tadpoles, Death's grabbing
   hands and two forms, Medusa's gaze and tail, Sypha bringing Trevor back, "stay high" for Dracula's bats.
-- Not filmed: Whip's Memory (his tip is now plain advice). Keremet's HP never fell in five ways of attacking, so what
+- Whip's Memory: filmed Dec 18 (0.53; `~/por-work/boss/watch53`, `whip` and `whip_j`), his plain-advice tip holds
+  (`tips-findings.md`). Keremet's HP never fell in five ways of attacking, so what
   hurts him is still unknown. The Sanctuary line for the sisters comes from the game's endings (`tests/endcard`
   `mkbadending.py`), not from a take; "A taunt can help get them close enough for Sanctuary" is the user's own line
   (Dec 10), added as given.
@@ -70,6 +71,5 @@ claims (`tips-claims.md`), and each take's sheets and shots looked at for every 
   tested, the paint isn't).
 - The Boss Rush (full HP may differ: the highest HP seen then counts as full) and the other modes (Richter, the
   Sisters, Old Axe Armor): the tips speak of Jonathan and Charlotte.
-- Whip's Memory's fight as fought (the driver never reached it; the tip isn't checked).
 - The tips with a player who dodges: the takes stand and attack with GOD on, so what a move does to you is seen, how
   best to avoid it mostly isn't.

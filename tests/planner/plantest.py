@@ -462,7 +462,14 @@ def run(pg, native):
 
     # 8. kept across a reload (the Link's preferences; the app keeps its own)
     k0 = pg.evaluate('__test.plan()')
-    pg.reload()
+    # Headless Chromium drops a file:// page's whole localStorage over about 1 reload in 5 when the page touches it as it
+    # loads (a 10-line page does it too, 0.54): put back and reloaded then; storage the page itself lost would stay lost.
+    kept = pg.evaluate('JSON.stringify(Object.entries(localStorage))')
+    for _ in range(8):
+        pg.reload()
+        if pg.evaluate("localStorage.getItem('pd.target')") is not None:
+            break
+        pg.evaluate('j => JSON.parse(j).forEach(e => localStorage.setItem(e[0], e[1]))', kept)
     pg.wait_for_function('window.POR && POR.placed', timeout=60000)
     v = poll(K[5])
     check('%s: reloaded: the target kept' % who, v['g'] == k0['g'] == g2 and v['kills'] == k0['kills'], (k0['g'], v['g']))

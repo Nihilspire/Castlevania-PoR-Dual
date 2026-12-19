@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.52
+# Portrait of Ruin Dual 0.59
 
 *Castlevania: Portrait of Ruin* (Nintendo DS, USA or Europe) companion application: A guide panel slides out over the screen with information taken from the running game's RAM addresses. It shows what the game keeps to itself or allows for easier access to the information:
 Sub-weapon mastery, what each of Wind's quests needs and where to find it, and every enemy's drops with your real chance of getting them, a dialogue log and some more improvements (Like widescreen support).
@@ -51,10 +51,16 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
   <img width="2000" height="2240" alt="11 Shop - a warning before you sell a quest item" src="https://github.com/user-attachments/assets/0ec18127-4c57-4933-b6da-44165049dcfa" />
 
 - **THE END:** When the credits roll, a card with your run in numbers (time, map rate, quests, bosses, mastery, kills,
-  level) appears that you can sign with a finger and keep. In WIDE SINGLE SCREEN, once you save it the card shrinks to
-  a small box with the time, the date and your signature, so the credits stay in view; tap the box for the whole card.
+  level) appears that you can sign with a finger and keep: tap the signing field and it fills the whole screen. Look
+  at your signed cards any time under SIGNED CARDS, in the launcher's SETTINGS or the pause menu. In WIDE SINGLE SCREEN, once you save it the card
+  shrinks to a small box with the time, the date and your signature, so the credits stay in view; tap the box for the
+  whole card.
   <img width="2000" height="2240" alt="22 The End card - your run in numbers, signed" src="https://github.com/user-attachments/assets/62b39dd7-ecba-4e7b-bd92-33c1aa7064b9" />
 
+- **Pages for the extra modes:** Richter & Maria's, the Sisters' and Old Axe Armor's modes have no quests, drops or TALK,
+  so the panel switches to **RUN** (the game's clock, your best time, and each boss's time ahead or behind it),
+  **ENEMIES** and **MAP**. Boss Rush gets a RUN page with a time for each fight.
+- **The Sisters' mode on a controller:** the right stick moves a cursor over the game, and R1 touches the screen there.
 - **Save states:** Four slots, each with a picture, plus a quick save and CONTINUE.
 - **Save file import and export:** bring your save over from another emulator or a flash cart, or take it out to one.
 - **Rewind, fast forward and combos:** hold L3 and X to rewind up to about a minute, L3 and R1 for fast forward, L3
@@ -78,7 +84,7 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 - **For RetroAchievements:** the Europe ROM, an internet connection and a RetroAchievements.org account.
 
 ## Install
-1. Download `Portrait.of.Ruin.Dual.0.52.apk` from the Assets of
+1. Download `Portrait.of.Ruin.Dual.0.59.apk` from the Assets of
    [the latest release](https://github.com/Nihilspire/Castlevania-PoR-Dual/releases/latest).
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
@@ -88,14 +94,14 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 
 **Updating:** install the new APK over the old one. Your save files will remain through updates.
 
-**Uninstalling**: Deletes your saves and save states. Use **Export** to get the game's save file first before uninstalling (SAVE FILE > EXPORT SAVE FILE).
+**Uninstalling**: Deletes your saves and save states. Use **Export** to get the game's save file first before uninstalling (SETTINGS > SAVE FILE > EXPORT SAVE FILE).
 Save states can't be exported currently; only the in-game save is exported.
 
 ## Screens
-SETTINGS > SCREENS. WIDE is the default with two screens, WIDE SINGLE SCREEN with one. On one screen the panel is
+SETTINGS > PICTURE > SCREEN LAYOUT. WIDE is the default with two screens, WIDE SINGLE SCREEN with one. On one screen the panel is
 drawn as large as the screen's height allows (2x on a 960 x 640 screen, 3x on a 1080p one, 4x on a 1440p one).
 
-| SCREENS | Main screen | Second screen |
+| SCREEN LAYOUT | Main screen | Second screen |
 |---|---|---|
 | **ORIGINAL** | The map on upper screen and game on lower, with the panel slide out button | The game, 4:3, as on the DS (this game is played on the DS's lower screen) |
 | **SWAPPED** | The game, 4:3 | The map on lower screen and game on upper, with the panel slide out button |
@@ -105,7 +111,7 @@ drawn as large as the screen's height allows (2x on a 960 x 640 screen, 3x on a 
 
 **R2 swaps the screens** while you play: ORIGINAL and SWAPPED turn into each other; WIDE puts the game on the second
 screen (at that screen's shape: 4:3 on the Duo's) and the map on the main one; DOMINUS puts the map large on the left; WIDE SINGLE SCREEN shows the map in the
-game's place. Press R2 again to go back. SETTINGS shows the shape WIDE picked, e.g. "SCREENS: WIDE 16:9".
+game's place. Press R2 again to go back. The row shows the shape WIDE picked, e.g. "SCREEN LAYOUT: WIDE 16:9".
 
 ## Controls
 | Button | Does |
@@ -115,6 +121,7 @@ game's place. Press R2 again to go back. SETTINGS shows the shape WIDE picked, e
 | L2 | Slide the panel in or out (in DOMINUS it's always out) |
 | R2 | Swap the screens |
 | L3 / R3 | Quick save / quick load |
+| Right stick and R1, in the Sisters' mode only | Move the cursor, and touch the screen there (hold R1 to draw with the stick as Stella) |
 | Back, Mode | Pause menu (Back closes the panel first if it's out) |
 
 **Combos:** hold L3 and press L1 to save to slot 1, L2 to load slot 1, or R1 to turn fast forward on or off. Hold L3
@@ -128,22 +135,39 @@ Open it with L2 or the tab on the edge of the map screen. Close it with another 
 switch: **MASTERY**, **QUESTS**, **DROPS**, **TALK** (described above). Tap an enemy card in DROPS for its own
 page (its drops in large bars, where it lives, its description). **TRACK** on a drop there counts your kills of every
 enemy that drops it and shows the count over the game (GOT ONE AFTER n KILLS once you get one); RESET starts the count
-again and STOP ends it. Tap a quest in QUESTS for its details. After you've seen an ending, a **THE END** tab brings the card
-back. Signed cards are kept on the device (up to 30). In WIDE SINGLE SCREEN, SAVE shrinks the card to a small box at
-the screen's right edge, beside the tab: tap the box to bring the whole card back, or close the panel to close it.
+again and STOP ends it. Tap a quest in QUESTS for its details.
+
+At the ending the panel opens on **THE END** card. Tap the signing field to open it over the whole screen, sign, then
+SAVE (CLEAR starts again, BACK goes back to the card). Signed cards are kept on the device (up to 30): **SIGNED CARDS**
+in the launcher's SETTINGS or the pause menu shows them, and DELETE there deletes one (press again to confirm). In WIDE SINGLE
+SCREEN, SAVE shrinks the card to a small box at the screen's right edge, beside the tab: tap the box to bring the whole card back, or close the panel to close it.
 
 In a boss fight the panel opens itself and becomes the boss's page until the fight is over (in WIDE SINGLE SCREEN,
 where it would cover the game, a message says the hint is there instead): the bosses' cards and **TAP FOR HINT**,
 which shows how to win (tap again to hide it). A few seconds after the fight the tabs come back as they were, and the
 panel closes if it opened itself.
 
+In Richter & Maria's, the Sisters' and Old Axe Armor's modes the tabs are **RUN**, **ENEMIES** and **MAP**:
+- **RUN:** the game's own clock, the best time for that mode (hard and normal apart), how many bosses you've beaten, and the
+  time each one fell, in green when you're ahead of your best run and red when you're behind. Beating True Dracula ends the
+  run, and a faster one becomes the best. Bosses beaten before you had 0.59 show BEATEN without a time.
+- **ENEMIES:** the enemies of the area you're in: HP, EXP, weaknesses, resistances and where they live.
+- **MAP:** your map rate, place by place.
+
+In **Boss Rush** the panel is the RUN page alone: a clock to the hundredth of a second, a line for each fight, and the best time
+of each course.
+
 ## Settings
-- **SCREENS:** ORIGINAL, SWAPPED, WIDE, DOMINUS, WIDE SINGLE SCREEN. Default WIDE with two screens, WIDE SINGLE
-  SCREEN with one.
-- **BORDERS** (WIDE and WIDE SINGLE SCREEN): GILDED FRAME, STONE or ROOM MIRRORED, for rooms one screen wide and for
-  menus. Default GILDED FRAME.
-- **SMOOTH PICTURE:** ON or OFF. Default OFF.
-- **LINK PANEL:** the panel's own settings, on a page of their own:
+- **PICTURE:**
+  - **SCREEN LAYOUT:** ORIGINAL, SWAPPED, WIDE, DOMINUS, WIDE SINGLE SCREEN. Default WIDE with two screens, WIDE SINGLE
+    SCREEN with one.
+  - **BORDERS** (WIDE and WIDE SINGLE SCREEN): GILDED FRAME, STONE or ROOM MIRRORED, for rooms one screen wide and for
+    menus. Default GILDED FRAME.
+  - **SMOOTH PICTURE:** ON or OFF. Default OFF.
+- **GAMEPLAY:**
+  - **BOSS HELP:** HP BAR AND HINTS (default), HP BAR ONLY (the bars over the game, the panel left alone), or OFF.
+  - **REWIND:** ON or OFF. Default ON. Off, nothing is kept for rewinding.
+- **LINK PANEL:**
   - **TAB SIZE:** NORMAL, LARGE or LARGER: how tall the panel's MASTERY / QUESTS / DROPS / TALK tabs are. Default
     NORMAL.
   - **HIGHLIGHT LAST KILL:** ON or OFF. Default ON. DROPS picks the card of the enemy you just killed and scrolls to
@@ -151,18 +175,18 @@ panel closes if it opened itself.
     don't.
   - **HELD DROPS IN GREEN:** ON or OFF. Default ON. On DROPS, a drop's name is green when you already have it: in your
     bag, worn by Jonathan or Charlotte, or a sub-weapon or spell you've already learned.
-- **BOSS HELP:** HP BAR AND HINTS (default), HP BAR ONLY (the bars over the game, the panel left alone), or OFF.
-- **REWIND:** ON or OFF. Default ON. Off, nothing is kept for rewinding.
 - **RETROACHIEVEMENTS:** ON or OFF (default OFF), LOG IN or LOG OUT, ACHIEVEMENTS once the set is loaded, and who's
   logged in and how many of the set's achievements you have (see RetroAchievements).
 - **CONTROLLER BUTTONS:** every DS button plus PAUSE MENU, LINK PANEL, SWAP SCREENS, QUICK SAVE, QUICK LOAD, FAST
   FORWARD and REWIND (those two have no button until you give them one). Pick one, then press its new button; a button already in use swaps with
   it. The COMBOS column changes the combo key (L3) and the button each combo uses with it. BACK always opens the menu
   and cancels a change. BACK TO DEFAULTS puts the table above back.
+- **SAVE FILE** (from the launcher): see Saves.
+- **SIGNED CARDS** (from the launcher, once you've signed one): your THE END cards, one at a time, and DELETE.
 
 ## Saves
 - **The game's own save** (at the save statues) is kept in the app.
-- **SAVE FILE** (in the launcher): **IMPORT SAVE FILE** takes a save from another emulator or a flash cart (`.sav`,
+- **SAVE FILE** (SETTINGS, from the launcher): **IMPORT SAVE FILE** takes a save from another emulator or a flash cart (`.sav`,
   `.dsv` or `.duc`, or RetroArch's `.srm`; USA or Europe) in place of the app's. The app checks it first and refuses a file that isn't a
   Portrait of Ruin save or has no games in it. The save it replaces is kept: **PUT BACK** brings it back. **EXPORT
   SAVE FILE** writes the app's save as a raw `.sav` (64 KB) that other emulators take. The page says which file slots
@@ -176,8 +200,8 @@ panel closes if it opened itself.
 - **USA and Europe:** the game's own save is shared, so a USA save file carries on in the Europe game. Save states
   belong to one or the other: changing the ROM to the other region puts the current states away and brings back that
   region's.
-- Pause menu: RESUME, LINK PANEL (not in DOMINUS, where the panel is always open), SAVE STATES, SETTINGS, QUIT TO
-  TITLE.
+- Pause menu: RESUME, LINK PANEL (not in DOMINUS, where the panel is always open), SAVE STATES, SIGNED CARDS (once
+  you've signed one), SETTINGS, QUIT TO TITLE.
 
 ## RetroAchievements
 SETTINGS > RETROACHIEVEMENTS: turn it ON, then LOG IN with your RetroAchievements.org name and password.
@@ -192,7 +216,7 @@ SETTINGS > RETROACHIEVEMENTS: turn it ON, then LOG IN with your RetroAchievement
 - **Pictures:** the first time the set loads, each achievement's badge and the game's icon are downloaded from
   media.retroachievements.org (nothing of yours is sent with them) and kept on the device. A picture that couldn't be
   downloaded is tried again later.
-- **ACHIEVEMENTS:** in the launcher, the pause menu and SETTINGS > RETROACHIEVEMENTS once the set is loaded. The whole
+- **ACHIEVEMENTS:** in the pause menu and SETTINGS > RETROACHIEVEMENTS once the set is loaded. The whole
   set in groups (recently unlocked, almost there, locked, unlocked), each with its badge (grey until you have it),
   points, description, the date you got it or how far along you are, whether it's missable, and, once you have it,
   how many players have it too. Up / down moves a row, left / right a group; the list scrolls by finger too.
@@ -209,17 +233,15 @@ SETTINGS > RETROACHIEVEMENTS: turn it ON, then LOG IN with your RetroAchievement
 
 ## Known issues
 - No wireless: the DS's local wireless features are left out of this build. Low importance.
-- WIDE, at a few room ends: the first room of an area, entered at its very end, can show a thin black strip at the
-  side until the view moves. One Forest of Doom room's scenery doesn't quite line up at its end.
-- The panel is made for the main game with Jonathan and Charlotte. The Richter, Sisters and Old Axe Armor modes
-  haven't been checked.
+- WIDE: one Forest of Doom room's scenery doesn't quite line up at the room's end.
+- The Sisters' mode in WIDE: the cursor, like a finger, only reaches the middle of the picture, the part the DS shows.
 - Save states made before 0.33 keep a picture with red and blue swapped until you save over that slot.
 - RetroAchievements: unlocks made offline wait in memory; if the app is closed before the connection comes back,
   they aren't sent.
 
 ## Source and licence
 Portrait of Ruin Dual is free software under the GNU General Public License, version 3 or later (`LICENSE`). The
-source for this version is this repository, and `Portrait.of.Ruin.Dual.0.52.source.zip` beside the APK.
+source for this version is this repository, and `Portrait.of.Ruin.Dual.0.59.source.zip` beside the APK.
 `DEVELOPMENT.md` says how to build it.
 
 ## Credits

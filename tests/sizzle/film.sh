@@ -1,9 +1,10 @@
 #!/bin/bash
-# film.sh STEP [K...]: STEP = game | boss | panel | menu | compose | all, for the given clips (default: every clip in
+# film.sh STEP [K...]: STEP = game | boss | run | panel | menu | compose | all, for the given clips (default: every clip in
 # clips.py), seven at a time. Work in ~/por-work/reel (game art: frames stay in WSL), or WORK= another folder
 # (the second takes: SIZZLE_SET=more WORK=~/por-work/reel-more). See README.md.
 # menu (the launcher / pause menu page) runs after every clip's game: its save slots' pictures come from them.
 # boss (0.39's GIF) runs after the game and before the panel: both read its boss.json; clips without `boss` skip it.
+# run (0.59's GIFs) too, for the panel: the RUN page's run.json; clips without `kept` skip it.
 cd "$(dirname "$0")"
 step=$1; shift
 WORK=${WORK:-$HOME/por-work/reel}
@@ -16,5 +17,6 @@ mkdir -p $WORK
 case $step in
   game|panel|menu|compose) run $step ;;
   boss) run bossfilm ;;
-  all) run game; run bossfilm; run panel; run menu; run compose ;;
+  run) run runfilm ;;
+  all) run game; run bossfilm; run runfilm; run panel; run menu; run compose ;;
 esac

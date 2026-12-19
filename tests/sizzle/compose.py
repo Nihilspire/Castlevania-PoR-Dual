@@ -85,6 +85,15 @@ def panel_png(view, f):
 NF = clips.n_of(c)
 
 
+def full_at(f):
+    """0.57's pad up: the panel as large as the display it's on (panel.py's events)"""
+    o = False
+    for fe, _, on in ev.get('full', []):
+        if f >= fe:
+            o = on
+    return o
+
+
 # the panel's slide (setPanel: 260 ms, DecelerateInterpolator) and open state, per view
 def slide(view):
     T, opn = [0.0] * NF, [False] * NF
@@ -445,6 +454,83 @@ def with_caption(top, f):
     return t.convert('RGB')
 
 
+# The Sisters by pad (0.59's 28): the ring as ScreenView.drawCursor draws it, from the app's own SisterCursor (sister.json,
+# a game frame each), and the reel's own cue under the HUD at the upper left: the right stick as it is pushed, R lit while
+# held (the app draws no such thing; the README says so)
+SIS = json.load(open(os.path.join(W, k, 'sister.json'))) if c.get('aim') else None
+SHIFT = []   # the wide picture's shift at each filmed frame (the driver's wshot lines)
+if SIS:
+    for line in open(os.path.join(W, k, 'game.log'), errors='replace'):
+        if line.startswith('wshot '):
+            SHIFT.append(int(line.split()[-1]))
+LEAD_RGB = {2: (0xE8, 0xC1, 0x5A), 3: (0x8C, 0xD8, 0xFF)}   # gold for Stella, ice blue for Loretta
+
+
+def with_cursor(img, f, src_w):
+    s = SIS[2 * f]
+    if s['a'] <= 0:
+        return img
+    w, h = img.size
+    px = min(w / src_w, h / 192)
+    L, T = (w - src_w * px) / 2, (h - 192 * px) / 2
+    cx = L + (s['x'] + (src_w - 256) / 2 - (SHIFT[f] if f < len(SHIFT) else 0) + 0.5) * px
+    cy = T + (s['y'] + 0.5) * px
+    r, q, m = (4 if s['down'] else 6) * px, 4, int(14 * px)       # drawn 4 times as large, then down (anti-aliased)
+    x0, y0 = int(cx) - m, int(cy) - m
+    o = Image.new('RGBA', (2 * m * q, 2 * m * q), (0, 0, 0, 0))
+    X, Y = (cx - x0) * q, (cy - y0) * q
+    for p in range(2):                                            # the dark edge, then the colour on it
+        lay = Image.new('RGBA', o.size, (0, 0, 0, 0))
+        d = ImageDraw.Draw(lay)
+        col = (0x0A, 0x09, 0x20, int(s['a'] * 200)) if p == 0 else LEAD_RGB[s['lead']] + (int(s['a'] * 255),)
+        sw = (2.6 if p == 0 else 1.2) * px * q
+        e = 0.7 * px if p == 0 else 0
+        ro = r * q + sw / 2
+        d.ellipse([X - ro, Y - ro, X + ro, Y + ro], outline=col, width=round(sw))
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            a, b = (r + px - e) * q, (r + 4 * px + e) * q
+            d.line([X + dx * a, Y + dy * a, X + dx * b, Y + dy * b], fill=col, width=round(sw))
+        rd = ((1.8 if s['down'] else 1) + (0.7 if p == 0 else 0)) * px * q
+        d.ellipse([X - rd, Y - rd, X + rd, Y + rd], fill=col)
+        o.alpha_composite(lay)
+    out = img.convert('RGBA')
+    out.alpha_composite(o.resize((2 * m, 2 * m), Image.LANCZOS), (x0, y0))
+    return out.convert('RGB')
+
+
+def with_pad_cue(img, f):
+    s = SIS[2 * f]
+    gold, dim, ink = (245, 200, 74), (74, 64, 110), LEAD_RGB[s['lead']]
+    q, w, h = 3, 330, 206
+    o = Image.new('RGBA', (w * q, h * q), (0, 0, 0, 0))
+    d = ImageDraw.Draw(o)
+    B = lambda *v: [n * q for n in v]
+    d.rounded_rectangle(B(1, 1, w - 2, h - 2), 12 * q, fill=(10, 8, 20, 225), outline=dim + (255,), width=3 * q)
+    x, y, R = 70, 66, 50                                          # the stick: its well, and the cap pushed over
+    d.ellipse(B(x - R, y - R, x + R, y + R), fill=(24, 20, 44, 255), outline=(150, 140, 200, 255), width=4 * q)
+    kx, ky = x + s['sx'] * 24, y + s['sy'] * 24
+    on = abs(s['sx']) + abs(s['sy']) > 0.1
+    d.ellipse(B(kx - 29, ky - 29, kx + 29, ky + 29), fill=(ink if on else (112, 104, 150)) + (255,), outline=(10, 8, 20, 255), width=4 * q)
+    d.ellipse(B(kx - 17, ky - 17, kx + 17, ky + 17), outline=(10, 8, 20, 130), width=3 * q)
+    d.rounded_rectangle(B(x - R, 134, x + R, 188), 14 * q, fill=(ink if s['r'] else (24, 20, 44)) + (255,),   # R, lit while held
+                        outline=(ink if s['r'] else (150, 140, 200)) + (255,), width=4 * q)
+    o = o.resize((w, h), Image.LANCZOS)
+
+    def put(t, sc, tx, ty, rgb, mid=False):
+        m = text_mask(t)
+        m = m.resize((m.width * sc, 8 * sc), Image.NEAREST)
+        t0 = Image.new('RGBA', m.size, rgb + (255,))
+        t0.putalpha(m)
+        o.alpha_composite(t0, (tx - m.width // 2 if mid else tx, ty))
+    put('R', 5, x + 2, 142, (10, 8, 20) if s['r'] else (230, 226, 250), True)
+    put('RIGHT', 4, 140, 30, gold)
+    put('STICK', 4, 140, 70, gold)
+    put('TOUCH', 4, 140, 146, gold if not s['r'] else ink)
+    out = img.convert('RGBA')
+    out.alpha_composite(o, (22, 112))
+    return out.convert('RGB')
+
+
 def finger(img, x, y, age, drag=False):
     t = 0 if drag else age / 11
     if t >= 1:
@@ -488,6 +574,8 @@ for f in range(NF):
             top.paste(p, (1152, 0))
         top.paste(fit(game43 if sw else mp, 768, 384), (1152, 696))
         low, px, pdisp = Image.new('RGB', (LW, LH)), 1152, 'top'
+        if p is not None and full_at(f):   # 0.57: the signing pad over the whole display
+            top, px = p.resize((TW, TH)) if p.size != (TW, TH) else p, 0
     elif mode in ('konkr', 'konkrswap'):   # one display: the game (or R2's map) filling it, the drawer over its right
         T, opn = SL['konkr']
         if mode == 'konkr':   # the game view's own OSD and cards first: the drawer is a view over it
@@ -533,18 +621,24 @@ for f in range(NF):
             fx, fy = xx, disp_h // 2
         else:
             fx, fy = fx + (px or 0), fy
+            if ev.get('full') and full_at(fe) != full_at(f):   # a finger from before the pad opened or folded stays where it was
+                fx = fx + (1152 if not full_at(fe) else 0) - (px or 0)
         if pdisp == 'low':
             low = finger(low, fx, fy, age, kind == 'drag')
         else:
             top = finger(top, fx, fy, age, kind == 'drag')
     # the boss bars (0.38), then the app's OSD and RetroAchievements cards (0.31's clips), on whichever display has
     # the game, as ScreenView.onDraw: drawBosses, drawOsd, drawCard
+    if SIS and mode == 'wide':   # the ring under the bars and the OSD, as ScreenView.onDraw
+        top = with_cursor(top, f, wide.width)
     if mode in ('wide', 'swapped'):
         top = with_messages(with_bosses(top, f, wide.width if mode == 'wide' else 256), f, wide.width if mode == 'wide' else 256)
     elif mode in ('original', 'wideswap'):
         lw = wide.width if mode == 'wideswap' and clips.VERSION < '0.36' else 256
         low = with_messages(with_bosses(low, f, lw), f, lw)
     top = with_caption(top, f)
+    if SIS:
+        top = with_pad_cue(top, f)
     if clips.menu_shown(c, f):   # the pause menu covers the top display (the game paused under it)
         top = Image.open(os.path.join(menu_dir, 'm%04d.png' % f)).convert('RGB')
         if c.get('caption') == 'bosshelp':   # 0.39's GIF: the box stays over the menu, where BOSS HELP is changed

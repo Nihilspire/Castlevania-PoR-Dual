@@ -127,7 +127,9 @@ def make(a):
 def gif(a):
     """the GIF alone (540 wide, 15 fps, as make's): the frames straight into the palette pass, no MP4 or still"""
     load(a[0]); k, title, nm, out = a[1:]; c = Clip(k, title); base = os.path.join(out, name(k, nm)); tmp = '/tmp/duo_reel_por_%s' % k; W, H = CFG['_size']
-    ff = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '%dx%d' % (W, H), '-r', '30', '-i', '-', '-vf', 'fps=15,scale=540:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=224:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4', tmp + '.gif'], stdin=subprocess.PIPE)
+    # a clip's `keep` colours, as squares on the palette's copy of the frames only, every other frame (it counts what changes)
+    sw = ''.join("drawbox=x=%d:y=0:w=24:h=24:color=0x%s:t=fill:enable='mod(n,2)'," % (24 * i, v) for i, v in enumerate(CFG.get('keep', {}).get(k, [])))
+    ff = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '%dx%d' % (W, H), '-r', '30', '-i', '-', '-vf', 'fps=15,scale=540:-1:flags=lanczos,split[a][b];[a]' + sw + 'palettegen=max_colors=224:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4', tmp + '.gif'], stdin=subprocess.PIPE)
     for i in c.keep: ff.stdin.write(c.frame(i).tobytes())
     ff.stdin.close()
     if ff.wait(): raise SystemExit('%s: the GIF encode failed (%d)' % (k, ff.returncode))

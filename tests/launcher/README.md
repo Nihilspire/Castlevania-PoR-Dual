@@ -19,7 +19,7 @@ python3 tests/launcher/renderpages.py "<project>/Renders/launcher-0.35" --apk "<
   the APK name's, or `MainActivity`'s `VERSION`; `--version` overrides it.
 - **Moving between pages:** the page's own keys (`window.pad`, as `MainActivity` sends them). A row is picked by
   pressing down until it is selected.
-- **The thirteen pages:**
+- **The thirteen pages** (since 0.54 two with SIGNED CARDS; since 0.58 twenty: SETTINGS' pages and DELETE's SURE? too):
   - the launcher: first run with no ROM; with a ROM; SAVE STATES; LOAD's SURE?;
   - SETTINGS; CONTROLLER BUTTONS, idle and waiting for a key; RETROACHIEVEMENTS off;
   - the pause menu; its SAVE STATES; ACHIEVEMENTS at the top and at the UNLOCKED group; RETROACHIEVEMENTS on and
@@ -41,7 +41,7 @@ python3 tests/launcher/renderpages.py "<project>/Renders/launcher-0.35" --apk "<
   without the version; a picked achievement out of the list's view.
 - **Not covered:**
   - the app's LOG IN box (an Android dialog);
-  - the SETTINGS rows of the other SCREENS modes (no BORDERS outside the WIDE modes);
+  - PICTURE's rows in the other SCREEN LAYOUTs (no BORDERS outside the WIDE modes);
   - a login that is running or has failed;
   - the menus on a 4:3 or single screen (the Konkr).
 - **About 20 s.** The pictures hold game art and RA's badges, so OUTDIR goes under `..\Renders` only.

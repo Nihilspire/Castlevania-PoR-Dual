@@ -112,6 +112,15 @@ public class BossWatchTest {
         check("doppel t60 (fight over) changed", w.frame(ram(load(dir, "doppel_t60"))), true);
         check("doppel t60 bars", bars(w), "");
         check("doppel t60 again unchanged", w.frame(ram(load(dir, "doppel_t60"))), false);
+        // 0.56: its full HP is 2000 and twice the player's max HP (the driver: 680 gives 3360, 900 gives 3800, 100 gives 2200)
+        for (int[] p : new int[][] { { 680, 3360 }, { 665, 3330 }, { 900, 3800 }, { 100, 3514 } }) {
+            byte[] d = load(dir, "doppel_t03").clone();   // at 3514 HP, so never less full than that
+            d[0x11216E] = (byte) p[0]; d[0x11216F] = (byte) (p[0] >> 8);
+            check("doppel against " + p[0], one(d, 0), "86:3514/" + Math.max(p[1], 3514));
+            d = load(dir, "doppel_t30").clone();
+            d[0x11216E] = (byte) p[0]; d[0x11216F] = (byte) (p[0] >> 8);
+            check("doppel late against " + p[0], one(d, 0), "86:598/" + (2000 + 2 * p[0]));
+        }
 
         // 3. two alike: their keys and names kept through the fight; the JSON
         w = new BossWatch(0);

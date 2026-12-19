@@ -88,7 +88,9 @@ mock = """
     planSet: function(j){ (window.__ncalls = window.__ncalls || []).push(['set', j]); var o = JSON.parse(j);
       window.__nplan = {g: o.g, kills: 0, held: 0, got: -1, heldNow: -1}; },
     planReset: function(){ (window.__ncalls = window.__ncalls || []).push(['reset']); if (window.__nplan) { window.__nplan.kills = 0; window.__nplan.got = -1; } },
-    planInfo: function(n, o){ (window.__ncalls = window.__ncalls || []).push(['info', n, o]); }
+    planInfo: function(n, o){ (window.__ncalls = window.__ncalls || []).push(['info', n, o]); },
+    // 0.56: the other modes' run as the app's RunWatch gives it (window.__run, a JSON string)
+    run: function(){ return window.__run || 'null'; }, rightStick: function(){ return true; }
   };
 })();
 """ % (port, int(opts.get('minscale', '0')), 'true' if opts.get('fixed') == '1' else 'false', int(opts.get('tabsize', '0')))
@@ -221,6 +223,42 @@ with sync_playwright() as p:
             if 'textcheck' in opts:
                 print('text boss: %d fights' % len(BOSS_FIGHTS))
             continue
+        if t in ('run', 'foes', 'map'):
+            # 0.56: the other modes' pages (a dump of one of them: ~/por-work/alt; Boss Rush has RUN alone). RUN with no run
+            # kept, then the widest times there are (part-way, over, a new best); ENEMIES in every area; each at its top and end
+            pg.evaluate("localStorage.setItem('pd.altTab', '%s')" % t)
+            pg.reload()
+            pg.wait_for_timeout(3500)
+            pg.evaluate("window.__stopPoll = true")
+            s = pg.evaluate("__test.run()")
+            if s['page'] != t:
+                print('%s: not a page of this dump (%s)' % (t, s['page']))
+                continue
+            big = {str(k): 21595000 + k for k in range(26)}   # 99:58:36
+            def rn(done, best, ref):
+                return json.dumps({'mode': s['alt'], 'time': 21599999, 's': {k: v for k, v in big.items() if int(k) % 3}, 'done': done, 'best': best, 'ref': ref, 'course': -1, 'room': -1})
+            old = {'t': 21599000, 's': {str(k): 1000 + k if k % 2 else 21599000 for k in range(26)}}
+            sts = [('none', 'null'), ('part', rn(-1, old, old)), ('over', rn(21599999, old, old)), ('best', rn(21599999, {'t': 21599999, 's': {}}, old))] if t == 'run' else \
+                  [('area %d' % a, a) for a in range(12)] if t == 'foes' else [('map', None)]
+            n = 0
+            for k, (name, v) in enumerate(sts):
+                if t == 'run':
+                    pg.evaluate("v => { window.__run = v; __test.poll(); }", v)
+                elif t == 'foes':
+                    pg.evaluate("a => { __test.place(a, 0); __test.place(a, 0); }", v)
+                if k <= 1:
+                    pg.screenshot(path='%s_%s%s.png' % (out, t, '_' + name if k else ''))
+                if 'textcheck' in opts:
+                    for end in (0, 99999):
+                        pg.evaluate("e => __test.scroll('%s', e)" % t, end)
+                        r = pg.evaluate(TEXTCHECK)
+                        n += r['n']
+                        for f in r['bad']:
+                            print('   %s %s (%s): %s' % (t, name, 'scrolled' if end else 'top', f))
+                            faults.append('%s %s: %s' % (t, name, f))
+            if 'textcheck' in opts:
+                print('text %s: %d states, %d pieces' % (t, len(sts), n))
+            continue
         if t == 'plan':
             # 0.47-0.51: PLANNER's view of a drop; 0.52 took the view out (the enemy page has TRACK, RESET, STOP)
             print('plan: no planner view since 0.52 (the enemy page: --tabs=...,enemy)')
@@ -239,9 +277,13 @@ with sync_playwright() as p:
               [e.drop1, e.drop2].forEach(function (g) { if (g >= 0 && POR.itemName(g) && (best < 0 || POR.itemName(g).length > POR.itemName(best).length)) best = g; }); });
               return best; })()""")
             shots = 0
+            alt = pg.evaluate("__test.run().alt")   # 0.56: the other modes' page: no drops, nothing to track
+            if alt == 4:
+                print('enemy: not a page of this dump (Boss Rush)')
+                continue
             for eid in ids:
                 ds = pg.evaluate("[POR.enemies[%d].drop1, POR.enemies[%d].drop2].map(function (g) { return g >= 0 && POR.itemName(g) ? g : -1; })" % (eid, eid))
-                own = [g for g in ds if g >= 0]
+                own = [g for g in ds if g >= 0] if not alt else []
                 nd = len(own)
                 mine = eid % 2 and own
                 if mine:

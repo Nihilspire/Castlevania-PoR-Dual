@@ -17,6 +17,7 @@ import datetime
 import http.server
 import json
 import os
+import shutil
 import sys
 import threading
 import urllib.parse
@@ -38,6 +39,7 @@ rom = open(os.path.expanduser('~/por-work/eu/eu.nds' if c.get('rom') == 'eu' els
 TABSIZE = dict(c.get('tabsize', []))   # film frame: SETTINGS > TAB SIZE picked then (0.26, Native.tabSize)
 # 0.39's boss GIF: the reader's JSON a film frame (bossfilm.py), which Native.boss() gives under HP BAR AND HINTS
 BOSS = json.load(open(os.path.join(W, k, 'boss.json'))) if c.get('boss') else None
+RUN = json.load(open(os.path.join(W, k, 'run.json'))) if c.get('kept') else None   # 0.59's: RunWatch's answers (runfilm.py)
 RAM_LO = 0x020F0000
 rams = {}
 missed = set()
@@ -104,6 +106,20 @@ def mock(minscale, fixed):
     setTimeout(function(){ window.onPanel && onPanel(!!o); }, 0); };
 """ % (clips.bosshelp_at(c, 0), 'true' if c['open'] else 'false',
        'false' if 'single' in [m for _, m in c['layout']] else 'true') if c.get('boss') else ''
+    # 0.59's GIFs: the RUN page (run), a pad with a right stick (rightStick), THE END's card as the app has it since 0.54
+    # (saveCards and the rest) and its pad over the whole display (panelFull); only for the clips that ask, so the
+    # earlier sets' pages are as they were filmed
+    if RUN:
+        boss += "  window.__run = %s; Native.run = function(){ return window.__run; };\n" % json.dumps(json.dumps(RUN[0]))
+    if c.get('aim'):
+        boss += "  Native.rightStick = function(){ return true; };\n"
+    if c.get('full'):
+        boss += ("""  window.__full = false; window.__cards = [];
+  Native.saveCards = function(j){ window.__cards = JSON.parse(j); };
+  Native.signedCards = function(){ return JSON.stringify(window.__cards); };
+  Native.goneCards = function(){ return '[]'; };
+  Native.panelFull = function(o){ window.__full = !!o; };
+""")
     return """
 localStorage.setItem('pd.tab', '%s');
 %s
@@ -147,8 +163,9 @@ JS_CARD = """(function(i){ var h = __test.hits().filter(function(x){ return x.ca
   .sort(function(a, b){ return a.r[1] - b.r[1]; })[i]; return h ? [h.r[0] + h.r[2] / 2, h.r[1] + h.r[3] / 2] : null; })"""
 
 
-def sig_schedule(rect, f0, f1, strokes):
-    """a finger signing: each stroke drawn over frames in proportion to its length, two frames apart"""
+def sig_schedule(rect, f0, f1, strokes, sub=1):
+    """a finger signing: each stroke drawn over frames in proportion to its length, two frames apart; sub: the points a
+    frame (one until 0.59: a large pad needs more, as a touch screen gives them, or the line has corners)"""
     x, y, w, h = rect
     lens = [sum(((b[0] - a[0]) * w) ** 2 + ((b[1] - a[1]) * h) ** 2 for a, b in zip(s, s[1:])) ** 0.5 for s in strokes]
     avail = (f1 - f0) - 2 * (len(strokes) - 1)
@@ -167,6 +184,15 @@ def sig_schedule(rect, f0, f1, strokes):
             px = x + (s[j][0] + (s[j + 1][0] - s[j][0]) * t) * w
             py = y + (s[j][1] + (s[j + 1][1] - s[j][1]) * t) * h
             act = 'down' if i == 0 else 'up' if i == m - 1 else 'move'
+            if sub > 1 and i:
+                for q in range(1, sub):
+                    d, j = sum(segl) * (i - 1 + q / sub) / (m - 1), 0
+                    while j < len(segl) - 1 and d > segl[j]:
+                        d -= segl[j]
+                        j += 1
+                    t = d / segl[j] if segl[j] else 0
+                    sched.setdefault(f + i, []).append(('move', x + (s[j][0] + (s[j + 1][0] - s[j][0]) * t) * w,
+                                                        y + (s[j][1] + (s[j + 1][1] - s[j][1]) * t) * h))
             sched.setdefault(f + i, []).append((act, px, py))
         f += m + 2
     return sched
@@ -176,12 +202,16 @@ HOOK = """(function(){ if (!window.ART || ART.__hooked) return; var o = ART.box;
   ART.box = function(){ var r = o.apply(this, arguments); window.__btn = r; return r; }; })()"""
 
 events = {'open': [], 'fingers': []}   # open: [f, view, bool]; fingers: [f, view, x, y, kind]
+# 0.57's pad: the page as large as the display the panel is on while it is up (MainActivity.rectOf); DOMINUS's is the upper one
+DISPLAY = {'low': (1280, 960), 'dom': (1920, 1080), 'drawer': (1920, 1080), 'konkr': clips.ONE_SCREEN}
+is_full = False
+DPR = c.get('dpr', 1)   # the page's CSS pixels are the view's divided by this; the fingers go out in the view's
 with sync_playwright() as p:
     b = p.chromium.launch()
     pages, errors = {}, []
     for v in need:
         w, h, ms, fx = VIEWS[v]
-        pg = b.new_page(viewport={'width': w, 'height': h}, device_scale_factor=1)
+        pg = b.new_page(viewport={'width': round(w / DPR), 'height': round(h / DPR)}, device_scale_factor=DPR)
         pg.on('pageerror', lambda e, v=v: errors.append('%s: %s' % (v, e)))
         pg.add_init_script(mock(ms, fx))
         pg.clock.install()
@@ -217,8 +247,22 @@ with sync_playwright() as p:
         if BOSS:   # this moment's reading and BOSS HELP; the panel as the clip has it
             pg.evaluate('window.__help = %d; window.__boss = %s; window.__open = %s' % (
                 clips.bosshelp_at(c, f), json.dumps(json.dumps(BOSS[f]['p'])), 'true' if is_open[v] else 'false'))
+        if RUN:
+            pg.evaluate('window.__run = %s' % json.dumps(json.dumps(RUN[f])))
         for e in c['page']:
             kind = e[0]
+            if kind == 'field' and e[1] - 5 <= f < e[1]:   # the finger on the field before it opens
+                r = pg.evaluate('window.__test ? __test.layout().sig : null')
+                if r:
+                    events['fingers'].append([f, v, r[0] + r[2] / 2, r[1] + r[3] / 2, 'drag'])
+            if kind == 'field' and e[1] == f:   # THE END card's signature field (its taps open the pad)
+                r = pg.evaluate('__test.layout().sig')
+                if r:
+                    xy = (r[0] + r[2] / 2, r[1] + r[3] / 2)
+                    pg.mouse.click(*xy)
+                    events['fingers'].append([f, v, xy[0], xy[1], 'tap'])
+                else:
+                    errors.append('%d: no signature field to tap' % f)
             if kind == 'hit' and e[1] == f:
                 xy = pg.evaluate('%s(%s)' % (JS_HIT, json.dumps(e[2])))
                 if xy:
@@ -243,10 +287,10 @@ with sync_playwright() as p:
                     events['fingers'].append([f, v, xy[0], xy[1], 'tap'])
                 else:
                     errors.append('%d: no %s %s on the page' % (f, kind, e[2]))
-            elif kind == 'sig' and e[1] <= f <= e[2]:
+            elif kind == 'sig' and e[1] <= f <= e[2] + (12 if c.get('full') else 0):   # rounding can run past e[2]
                 if f == e[1]:
                     r = pg.evaluate('__test.layout().sig')
-                    sigs[id(e)] = sig_schedule(r, e[1], e[2], e[3]) if r else {}
+                    sigs[id(e)] = sig_schedule(r, e[1], e[2], e[3], 8 if c.get('full') else 1) if r else {}
                     if not r:
                         errors.append('%d: no signature field' % f)
                 for act, x, y in sigs.get(id(e), {}).get(f, []):
@@ -254,9 +298,11 @@ with sync_playwright() as p:
                         pg.mouse.move(x, y)
                         pg.mouse.down()
                     else:
-                        pg.mouse.move(x, y, steps=2)
+                        pg.mouse.move(x, y, steps=1 if c.get('full') else 2)
                         if act == 'up':
                             pg.mouse.up()
+                    if events['fingers'] and c.get('full') and events['fingers'][-1][0] == f:
+                        events['fingers'].pop()   # one disc a frame, where the finger got to
                     events['fingers'].append([f, v, x, y, 'drag'])
             elif kind == 'back' and e[1] == f:
                 xy = pg.evaluate('%s("back")' % JS_BTN)   # TALK's corner button (named), else the text box's
@@ -296,11 +342,22 @@ with sync_playwright() as p:
         for vv, pp in pages.items():
             if vv == v:
                 pp.screenshot(path=os.path.join(out, '%s_%04d.png' % (vv, f)))
+        if c.get('full'):   # the display's size from the next frame on, as the app lays the panel out again
+            now = pg.evaluate('window.__full')
+            if now != is_full:   # this frame keeps the last one's picture: not the pad at the card's size, or the card at the pad's
+                if f:
+                    shutil.copy(os.path.join(out, '%s_%04d.png' % (v, f - 1)), os.path.join(out, '%s_%04d.png' % (v, f)))
+                is_full = now
+                events.setdefault('full', []).append([f + 1, v, now])
+                w, h = DISPLAY[v] if now else VIEWS[v][:2]
+                pg.set_viewport_size({'width': round(w / DPR), 'height': round(h / DPR)})
         if c.get('src') and f % 30 == 0:   # THE END's clip (13 in the first reels, 22 in the all-features one): its state (not TALK's: __test.talk would draw a random number)
             events.setdefault('log', []).append([f, pg.evaluate(
                 '(function(){ var e = __test.end(); return e.open ? e.view + (e.saved ? " saved" : "") + " strokes " + e.strokes + " hall " + e.hall : "shut"; })()')])
     b.close()
 srv.shutdown()
+if DPR != 1:
+    events['fingers'] = [[f, v, x * DPR, y * DPR, kind] if kind != 'tab' else [f, v, x, y, kind] for f, v, x, y, kind in events['fingers']]
 json.dump(events, open(os.path.join(out, 'events.json'), 'w'))
 print('%s: panel frames done, open changes %s, page errors %d' % (k, events['open'], len(errors)))
 if events.get('log'):

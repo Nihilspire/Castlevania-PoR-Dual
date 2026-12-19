@@ -53,7 +53,7 @@ import java.util.Locale;
 /** Portrait of Ruin Dual: the game (the DS lower screen, where it's played) on this display, the DS upper screen
  *  (map and status) with the Link page sliding over it on the second display. */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.52";
+    static final String VERSION = "0.59";
     static final int PICK_ROM = 7, PICK_SAVE = 8, MAKE_SAVE = 9;   // 0.37: SAVE FILE's IMPORT and EXPORT
     static final int SLOT_AUTO = 8, SLOT_QUICK = 7;   // core state slots; the player's are 1-4
     /** SCREENS (0.6, the user's three): ORIGINAL as on the DS (the map on the top display, the game on the
@@ -204,9 +204,10 @@ public class MainActivity extends Activity {
     /** The page's SAVE asks for the small box, its tap for the whole drawer again (LinkBridge.panelCompact). */
     void setPanelCompact(boolean on) {
         if (on && !(wideSingle() && panelOpen)) on = false;
-        if (panelCompact == on) return;
+        if (panelCompact == on && !panelFull) return;
         panelCompact = on;
-        infoPane().requestLayout();
+        panelFull = false;   // 0.57: SAVE on the pad goes straight to the box
+        sizePanel();
     }
     /** The drawer shut, or gone with a mode change, while the box was up: the page shuts the card (onPanelShut). */
     void dropCompact() {
@@ -214,6 +215,35 @@ public class MainActivity extends Activity {
         panelCompact = false;
         evalLink("window.onPanelShut&&onPanelShut()");
     }
+
+    /** THE END's signing pad is up (0.57, the user's "it fills the whole screen that Link page is on, not just the whole
+     *  link panel"): the panel covers the display it's on, over the map or the game, in every SCREENS mode. */
+    boolean panelFull;
+
+    /** The page's pad opens and folds (LinkBridge.panelFull). */
+    void setPanelFull(boolean on) {
+        if (on && (menuOpen || !(dominus() || panelOpen))) on = false;
+        if (panelFull == on) return;
+        panelFull = on;
+        if (on) panelCompact = false;
+        sizePanel();
+    }
+    /** The pad folded by a key or by the pause menu: the page goes back to the card, its ink kept (onPadShut). */
+    void dropFull() {
+        if (!panelFull) return;
+        panelFull = false;
+        sizePanel();
+        evalLink("window.onPadShut&&onPadShut()");
+    }
+    /** The panel laid out again. Beside the game on one display (lowPane a third of it) the pad needs the game's part
+     *  of the row too: topPane steps aside for it. Its views keep their sizes meanwhile (gone, they aren't laid out). */
+    void sizePanel() {
+        if (topPane == null) return;
+        topPane.setVisibility(panelFull && presentation == null && !oneDisplay() ? View.GONE : View.VISIBLE);
+        infoPane().requestLayout();
+    }
+    /** BACK and PAUSE MENU: the signing pad folds first (0.57), then the panel shuts, then the menu opens. */
+    void stepBack() { if (panelFull) dropFull(); else if (panelOpen) setPanel(false); else openMenu(); }
 
     /** DOMINUS on a w x h window: { game, panel, map } as left, top, right, bottom. The game gets 60% of
      *  the width at most (4:3, as tall as fits: 1152 x 864 of the Duo's 1920 x 1080, 4.5x; 0.9-0.10 gave it
@@ -306,6 +336,7 @@ public class MainActivity extends Activity {
         layoutScreens();
         applySettings();
         planLoad();   // PLANNER's target and its count (0.47), and the pin over the game
+        runLoad();    // the other modes' runs and best times (0.56)
         Choreographer.getInstance().postFrameCallback(frameLoop);
         ui.postDelayed(raTick, 1000);
     }
@@ -319,6 +350,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
+        stickX = stickY = 0;   // 0.56
         resumed = false;
         comboHeld = false; comboDown.clear();   // their keys' ups may never come
         rwKey = rwCombo = false; holdRewind();
@@ -426,6 +458,8 @@ public class MainActivity extends Activity {
         }
         if (dominus() && panelOpen) { panelOpen = false; panelT = 0; if (slide != null) slide.cancel(); }
         if (!wideSingle()) dropCompact();   // 0.44: the small box is WIDE SINGLE SCREEN's alone
+        if (panelFull && !dominus() && !panelOpen) dropFull();
+        sizePanel();                        // 0.57: the pad up as a display or the mode changes
         topPane.requestLayout();
         lowPane.requestLayout();
         evalLink("window.relayout&&relayout()");   // Native.minScale and fixed() follow the mode
@@ -454,6 +488,7 @@ public class MainActivity extends Activity {
         /** WIDE SINGLE SCREEN's top display: the game fills it, DOMINUS's column slides in over it. */
         boolean drawer() { return this == topPane && wideSingle(); }
         int[] rectOf(View v, int w, int h) {
+            if (v == link && panelFull) return new int[] { 0, 0, w, h };   // 0.57: the signing pad
             int[][] r = dominusRects(w, h);
             if (drawer()) {
                 // the panel alone, the column's width and the display's height; the game, or with R2 the
@@ -493,7 +528,7 @@ public class MainActivity extends Activity {
                     View v = getChildAt(i);
                     if (v == tab) {
                         tab.place(lq[0], h);
-                        tab.setVisibility(started && !menuOpen ? View.VISIBLE : View.INVISIBLE);
+                        tab.setVisibility(started && !menuOpen && !panelFull ? View.VISIBLE : View.INVISIBLE);
                         tab.invalidate();
                         continue;
                     }
@@ -512,11 +547,11 @@ public class MainActivity extends Activity {
             for (int i = 0; i < getChildCount(); i++) {
                 View v = getChildAt(i);
                 if (v == link) {
-                    link.layout(x, 0, x + pw, h);
+                    link.layout(panelFull ? 0 : x, 0, panelFull ? w : x + pw, h);
                     link.setVisibility(panelT > 0f ? View.VISIBLE : View.INVISIBLE);
                 } else if (v == tab) {
                     tab.place(x, h);
-                    tab.setVisibility(started && !menuOpen ? View.VISIBLE : View.INVISIBLE);
+                    tab.setVisibility(started && !menuOpen && !panelFull ? View.VISIBLE : View.INVISIBLE);
                     tab.invalidate();
                 } else {
                     v.layout(0, 0, w, h);
@@ -530,7 +565,7 @@ public class MainActivity extends Activity {
             for (int i = 0; i < getChildCount(); i++) {
                 View v = getChildAt(i);
                 if (v == tab) continue;      // placed by onLayout
-                int cw = v == link ? Math.max(1, (int) (w * 0.86f)) : w, ch = h;
+                int cw = v == link && !panelFull ? Math.max(1, (int) (w * 0.86f)) : w, ch = h;
                 if (sp) { int[] q = rectOf(v, w, h); cw = Math.max(1, q[2] - q[0]); ch = Math.max(1, q[3] - q[1]); }
                 v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY));
             }
@@ -642,11 +677,14 @@ public class MainActivity extends Activity {
     void setPanel(boolean open) {
         if (!started && open) return;
         if (dominus()) return;   // always shown there; L2 does nothing
-        if (!open && panelCompact) {
-            // 0.44: the small box goes at once (a slide would grow it to the whole drawer first), and the card with it
+        if (open && panelFull) return;   // 0.57: open already, its signing pad up
+        if (!open && (panelCompact || panelFull)) {
+            // 0.44: the small box goes at once (a slide would grow it to the whole drawer first), and the card with it;
+            // 0.57: the signing pad too, its card and ink kept for the next opening
             if (slide != null) slide.cancel();
             panelOpen = false; panelT = 0;
-            infoPane().requestLayout();
+            panelFull = false;
+            sizePanel();
             evalLink("window.onPanel&&onPanel(false)");
             dropCompact();
             return;
@@ -671,18 +709,96 @@ public class MainActivity extends Activity {
             ra.pump();   // RetroAchievements' events (unlocks, login, the set) as messages
             if (!running) return;
             if (rwKey || rwCombo) rewindMsg();
-            Native.input(menuOpen ? 0 : (keyBits | axisBits), touchDown && !menuOpen, touchX, touchY);
+            boolean cur = cursorFrame();   // 0.56: the Sisters by pad
+            Native.input(menuOpen ? 0 : (keyBits | axisBits), cur || touchDown && !menuOpen, cur ? cursor.tx : touchX, cur ? cursor.ty : touchY);
             Native.frame(gameBuf, mapBuf, info);
             int w = info[0];
+            // 0.55: a game just started (START GAME, CONTINUE, a state loaded) has no picture until the core's first
+            // frame, and Native.frame leaves info alone: in a new window that's 0 wide, and createBitmap closed the app
+            if (w <= 0) return;
             game.extra = (w - 256) / 2;
             game.shift = info[1];
             game.hud = info[2];   // 0.48: the HUD's move in the wide picture
             game.set(gameBuf, w);
             map.set(mapBuf, 256);
             bossFrame();
+            runFrame();
             planFrame();
         }
     };
+
+    // ------------------------------------------------------------------ the other modes (0.56)
+
+    /** The user: "The alt modes unlocked after beating the game with certain requirements all don't have items drops,
+     *  talk mechanic, mastery, etc. Would it be possible to switch over LINK to a timer and maybe some other things for
+     *  those modes?", then "Go ahead with alt modes". RunWatch reads the mode and the run on the frames (when each boss
+     *  fell, the best of each mode), kept in the preferences; the panel's RUN page shows it (LinkBridge.run). */
+    final RunWatch run = new RunWatch();
+    boolean altMode;
+
+    void runLoad() { synchronized (run) { run.restore(prefs.getString("runs", "")); } }
+
+    void runFrame() {
+        String keep = null;
+        boolean alt;
+        synchronized (run) {
+            if (run.frame(runRam, devUsed)) keep = run.save();
+            alt = run.alt();
+        }
+        if (keep != null) prefs.edit().putString("runs", keep).apply();
+        if (alt != altMode) { altMode = alt; planPush(); }   // no drops there: the tracked one's pin goes, and comes back
+    }
+    final RunWatch.Ram runRam = new RunWatch.Ram() { public byte[] read(int a, int n) { return Native.ram(a, n); } };
+
+    /** The battery save replaced (SAVE FILE's import and PUT BACK): its slots hold other runs. The bests stay. */
+    void runsForget() {
+        String keep;
+        synchronized (run) { run.forgetRuns(); keep = run.save(); }
+        prefs.edit().putString("runs", keep).apply();
+    }
+
+    /** "Sisters requires touch controls. Would it be possible, ONLY in sisters mode to have DUEL draw a cursor on game
+     *  screen that can be controlled with right stick, that would simulate touch when R is press?" SisterCursor moves it
+     *  and makes the touch; R is whatever key has R (and still goes to the game, which has no use for it there). */
+    final SisterCursor cursor = new SisterCursor();
+    float stickX, stickY;
+    boolean cursorSaid;
+
+    /** One frame of it; whether it has the touch. A finger on the screen comes first. */
+    boolean cursorFrame() {
+        boolean on = run.sisters() && !menuOpen && !touchDown;
+        long now = android.os.SystemClock.uptimeMillis();
+        cursor.step(now, on, run.lead, stickX, stickY, (keyBits & Ds.R) != 0);
+        game.setCursor(cursor.alpha(now), cursor.x, cursor.y, cursor.lead, cursor.down);
+        if (on && !cursorSaid && rightStick()) { cursorSaid = true; game.showOsd("RIGHT STICK AIMS, R TOUCHES"); }
+        return cursor.down;
+    }
+
+    /** Each pad's right stick (SisterCursor.stick): found once a pad; {} none. */
+    final android.util.SparseArray<int[]> sticks = new android.util.SparseArray<int[]>();
+    int[] stickOf(InputDevice d) {
+        if (d == null) return NO_STICK;
+        int[] s = sticks.get(d.getId());
+        if (s == null) {
+            s = SisterCursor.stick(least(d, MotionEvent.AXIS_Z), least(d, MotionEvent.AXIS_RZ),
+                                   least(d, MotionEvent.AXIS_RX), least(d, MotionEvent.AXIS_RY));
+            if (s == null) s = NO_STICK;
+            sticks.put(d.getId(), s);
+        }
+        return s;
+    }
+    static final int[] NO_STICK = {};
+    static float least(InputDevice d, int axis) {
+        InputDevice.MotionRange r = d.getMotionRange(axis, InputDevice.SOURCE_JOYSTICK);
+        return r == null ? Float.NaN : r.getMin();
+    }
+    boolean rightStick() {
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice d = InputDevice.getDevice(id);
+            if (d != null && (d.getSources() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK && stickOf(d).length == 2) return true;
+        }
+        return false;
+    }
 
     // ------------------------------------------------------------------ PLANNER (0.47)
 
@@ -729,7 +845,10 @@ public class MainActivity extends Activity {
     }
 
     /** A state loaded by the app (a slot, QUICK LOAD, LOAD's pages): the counter's next read counts nothing. */
-    void planLoaded() { synchronized (plan) { plan.loaded(); } }
+    void planLoaded() {
+        synchronized (plan) { plan.loaded(); }
+        synchronized (run) { run.loaded(); }   // 0.56: nor is it this run going on
+    }
 
     /** The pin's lines to the game's view: the target's, none without one (0.52: no PIN to wait for). UI thread. */
     void planPush() {
@@ -737,7 +856,7 @@ public class MainActivity extends Activity {
         String[] lines = null;
         boolean held = false, got = false;
         synchronized (plan) {
-            if (plan.g >= 0 && planName.length() > 0) {
+            if (plan.g >= 0 && planName.length() > 0 && !altMode) {   // 0.56: not in the other modes (nothing drops there)
                 int h = Math.max(0, plan.heldNow >= 0 ? plan.heldNow : plan.held);
                 held = h > 0;
                 got = plan.got >= 0 && h > plan.held;
@@ -826,6 +945,8 @@ public class MainActivity extends Activity {
             plan.shift = bossShift;
             plan.begin();
         }
+        synchronized (run) { run.begin(bossShift); }   // 0.56
+        altMode = cursorSaid = false;
         applySettings();        // REWIND's setting too (Native.rewind); the core frees the last game's history
         // RetroAchievements (0.28): logged in and the set for this ROM asked for; START GAME starts its progress
         // again, a state brings back its own as it loads
@@ -882,6 +1003,7 @@ public class MainActivity extends Activity {
         if (running) Native.pause(true);
         if (panelOpen) { panelOpen = false; panelT = 0; }
         dropCompact();   // 0.44: the menu shuts the drawer, and THE END's small box with it
+        dropFull();      // 0.57: and the signing pad
         menu.setVisibility(View.VISIBLE);
         infoPane().requestLayout();
         evalMenu("window.show&&show(" + started + ")");
@@ -943,11 +1065,14 @@ public class MainActivity extends Activity {
             else if (f == Keymap.LEFT) nav = "left"; else if (f == Keymap.RIGHT) nav = "right";
             else if (f == Keymap.A || f == Keymap.START) nav = "ok";
             else if (f == Keymap.B || f == Keymap.MENU || code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) nav = "back";
+            // 0.58: A and B once a press. Held, A's repeats would answer SURE? (a card deleted, a state loaded), B's run
+            // through every page. The directions still repeat.
+            if (e.getRepeatCount() > 0 && ("ok".equals(nav) || "back".equals(nav))) return true;
             if (nav != null) evalMenu("window.pad&&pad('" + nav + "')");
             return true;
         }
         if (code == KeyEvent.KEYCODE_BACK) {   // never bound: always the panel first, then the menu
-            if (down) { if (panelOpen) setPanel(false); else openMenu(); }
+            if (down && e.getRepeatCount() == 0) stepBack();   // 0.57: one step a press, a held one's repeats aren't more
             return true;
         }
         if (f < 0) return super.dispatchKeyEvent(e);
@@ -1112,7 +1237,7 @@ public class MainActivity extends Activity {
         if (t - shotAt[f] < 250) return;
         shotAt[f] = t;
         switch (f) {
-            case Keymap.MENU: if (panelOpen) setPanel(false); else openMenu(); break;
+            case Keymap.MENU: stepBack(); break;
             case Keymap.PANEL: setPanel(!panelOpen); break;          // nothing in DOMINUS (setPanel)
             case Keymap.SWAP: swapScreens(); break;
             // 0.23: the quick keys say what they did, as the combos do
@@ -1141,6 +1266,9 @@ public class MainActivity extends Activity {
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
         if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK || e.getAction() != MotionEvent.ACTION_MOVE)
             return super.dispatchGenericMotionEvent(e);
+        int[] rs = stickOf(e.getDevice());   // 0.56: the right stick, the Sisters' cursor
+        stickX = rs.length == 2 ? e.getAxisValue(rs[0]) : 0;
+        stickY = rs.length == 2 ? e.getAxisValue(rs[1]) : 0;
         float x = e.getAxisValue(MotionEvent.AXIS_HAT_X), y = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
         float sx = e.getAxisValue(MotionEvent.AXIS_X), sy = e.getAxisValue(MotionEvent.AXIS_Y);
         if (Math.abs(sx) > Math.abs(x)) x = sx;
@@ -1304,6 +1432,7 @@ public class MainActivity extends Activity {
                     long now = System.currentTimeMillis();
                     SaveFile.install(saveDir, got.raw, now);
                     prefs.edit().putLong("saveChangedAt", now).apply();
+                    runsForget();   // 0.56
                     msg = "SAVE FILE IMPORTED (" + got.kind + ", " + SaveFile.slotWords(got.games())
                         + "). CHOOSE START GAME TO PLAY IT" + (had ? " · THE ONE IT REPLACED IS KEPT" : "");
                 } catch (Exception ex) {
@@ -1344,6 +1473,7 @@ public class MainActivity extends Activity {
             String when = saveDate(last), games = SaveFile.slotWords(last);
             SaveFile.putBack(saveDir, now);
             prefs.edit().putLong("saveChangedAt", now).apply();
+            runsForget();   // 0.56
             sayMenu("THE SAVE CHANGED " + when + (games.isEmpty() ? "" : " (" + games + ")") + " IS BACK · THE ONE IT REPLACED IS KEPT");
         } catch (Exception e) {
             sayMenu("COULD NOT PUT IT BACK: NOTHING CHANGED");
@@ -1438,6 +1568,71 @@ public class MainActivity extends Activity {
         return w;
     }
 
+    // ---- the signed THE END cards (0.54): the panel's page keeps them (its localStorage) and hands them over ready to
+    // draw (LinkBridge.saveCards); the launcher's SIGNED CARDS page reads them (Host.cards). One file, files/cards.json.
+    private String cardsJson;       // null until read
+    private int cardsCount;
+    private final Object cardsLock = new Object();
+
+    String cards() {
+        synchronized (cardsLock) {
+            if (cardsJson == null) setCards(readText(new File(getFilesDir(), "cards.json")));
+            return cardsJson;
+        }
+    }
+    int cardCount() { synchronized (cardsLock) { cards(); return cardsCount; } }
+    /** Takes a list of cards; anything else counts as none. */
+    private void setCards(String s) {
+        try { cardsCount = new JSONArray(s).length(); cardsJson = s; }
+        catch (Exception e) { cardsCount = 0; cardsJson = "[]"; }
+    }
+    void keepCards(String s) {
+        synchronized (cardsLock) {
+            if (s == null || s.equals(cards())) return;
+            try { new JSONArray(s); } catch (Exception e) { return; }
+            setCards(s);
+            writeCards();   // failed: shown until the app closes; the page hands them over again
+        }
+        evalMenu("window.refresh&&refresh()");
+    }
+    private boolean writeCards() {
+        File f = new File(getFilesDir(), "cards.json"), t = new File(getFilesDir(), "cards.json.tmp");
+        try {
+            FileOutputStream o = new FileOutputStream(t);
+            try { o.write(cardsJson.getBytes("UTF-8")); } finally { o.close(); }
+            if (t.renameTo(f)) return true;
+        } catch (Exception e) { /* below */ }
+        t.delete();
+        return false;
+    }
+    /** SIGNED CARDS' DELETE (0.58): the card signed at that time out of the list and its file, for good. The panel's page
+     *  keeps the cards too and hands them over each time it starts: it drops its copy now, and the times deleted are kept
+     *  (pref cardsGone, LinkBridge.goneCards), so a copy it still had wouldn't bring the card back. */
+    boolean dropCard(final long at) {
+        synchronized (cardsLock) {
+            String was = cards();
+            try {
+                JSONArray a = new JSONArray(was), left = new JSONArray(), gone = new JSONArray(goneCards());
+                for (int i = 0; i < a.length(); i++) if (a.getJSONObject(i).optLong("at") != at) left.put(a.get(i));
+                if (left.length() == a.length()) return false;
+                setCards(left.toString());
+                if (!writeCards()) { setCards(was); return false; }
+                prefs.edit().putString("cardsGone", gone.put(at).toString()).apply();
+            } catch (Exception e) { setCards(was); return false; }
+        }
+        evalLink("window.dropCard&&dropCard(" + at + ")");
+        return true;
+    }
+    String goneCards() { return prefs.getString("cardsGone", "[]"); }
+    private static String readText(File f) {
+        try {
+            byte[] b = new byte[(int) f.length()];
+            java.io.DataInputStream in = new java.io.DataInputStream(new java.io.FileInputStream(f));
+            try { in.readFully(b); } finally { in.close(); }
+            return new String(b, "UTF-8");
+        } catch (Exception e) { return "[]"; }
+    }
+
     void evalMenu(final String js) { ui.post(new Runnable() { public void run() { menu.evaluateJavascript(js, null); } }); }
     void evalLink(final String js) { ui.post(new Runnable() { public void run() { link.evaluateJavascript(js, null); } }); }
 
@@ -1457,7 +1652,7 @@ public class MainActivity extends Activity {
                 o.put("saveFile", saveJson());   // 0.37: SAVE FILE
                 o.put("slots", slotsJson());
                 o.put("screenMode", screenMode());
-                if (wideRender()) o.put("wideShape", wideShape(wideFitNow()));   // 0.36: SCREENS: WIDE 16:9 / 3:2 / ...
+                if (wideRender()) o.put("wideShape", wideShape(wideFitNow()));   // 0.36: SCREEN LAYOUT: WIDE 16:9 / 3:2 / ...
                 o.put("borderMode", borderMode());
                 o.put("smooth", prefs.getBoolean("smooth", false));
                 o.put("rewind", rewindOn());
@@ -1470,6 +1665,7 @@ public class MainActivity extends Activity {
                 o.put("wideSingle", wideSingle());
                 o.put("swap", swapped());
                 o.put("ra", raJson());   // 0.28
+                o.put("cards", cardCount());   // 0.54: SIGNED CARDS
                 return o.toString();
             } catch (Exception e) { return "{}"; }
         }
@@ -1518,6 +1714,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void raOn(final boolean on) { ui.post(new Runnable() { public void run() { ra.setOn(on); } }); }
         @JavascriptInterface public void raLogin() { ui.post(new Runnable() { public void run() { showRaLogin(); } }); }
         @JavascriptInterface public void raLogout() { ui.post(new Runnable() { public void run() { ra.logout(); } }); }
+        /** SIGNED CARDS (0.54): the signed THE END cards, newest first (app.js cardView), as JSON. */
+        @JavascriptInterface public String cards() { return MainActivity.this.cards(); }
+        /** Its DELETE (0.58): the card signed at that time (its `at`); false if it couldn't. */
+        @JavascriptInterface public boolean dropCard(String at) {
+            try { return MainActivity.this.dropCard(Long.parseLong(at)); } catch (NumberFormatException e) { return false; }
+        }
         /** The ACHIEVEMENTS page (0.29): the loaded set's whole list as JSON (Ra.achievementsJson), or "null". */
         @JavascriptInterface public String raList() { return ra == null ? "null" : ra.achievementsJson(); }
     }
@@ -1560,8 +1762,20 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean panelOn() { return wideSingle() && panelOpen; }
         /** THE END's small box (0.44): on after SAVE, off when it's tapped or the card closes. */
         @JavascriptInterface public void panelCompact(final boolean on) { ui.post(new Runnable() { public void run() { setPanelCompact(on); } }); }
+        /** THE END's signing pad (0.57): the panel over its whole display while it's up. */
+        @JavascriptInterface public void panelFull(final boolean on) { ui.post(new Runnable() { public void run() { setPanelFull(on); } }); }
+        /** THE END's signed cards (0.54), for the launcher's SIGNED CARDS; there, the page has no THE END tab. */
+        @JavascriptInterface public void saveCards(String json) { keepCards(json); }
+        /** The ones the app has: the page adds its own to them before saveCards. */
+        @JavascriptInterface public String signedCards() { return cards(); }
+        /** The times of those deleted in SIGNED CARDS (0.58): the page drops its copies. */
+        @JavascriptInterface public String goneCards() { return MainActivity.this.goneCards(); }
         /** THE END card's mark (0.16): a DEV option was on in this game. Always false in the release. */
         @JavascriptInterface public boolean devUsed() { return devUsed; }
+        /** The other modes' run (0.56), as RunWatch has it (RunWatch.json), or null in the main game. */
+        @JavascriptInterface public String run() { synchronized (run) { return run.json(); } }
+        /** A pad with a right stick is there: RUN says how it plays the Sisters. */
+        @JavascriptInterface public boolean rightStick() { return MainActivity.this.rightStick(); }
         /** PLANNER (0.47): the target's count, as the app counts it on the frames (TargetWatch). */
         @JavascriptInterface public String plan() { return planJson(); }
         /** PLANNER: a new target (its count from 0; over the game at once), from TRACK on DROPS' enemy page, or none

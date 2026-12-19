@@ -14,6 +14,7 @@
 # (384 x 448 at 2x), the Pocket S's drawer and DOMINUS at 4x (1024 x 1440, 1024 x 1056: panelScale's cap 4).
 # 0.52: no planner view ("plan" left out); "enemy" has TRACK on each drop, half the enemies with one of their own
 # drops tracked (its count on its bar at 99999, RESET and STOP beside BACK).
+# 0.56: the other modes' pages with their dumps: DUMPS=~/por-work/alt RAMS="richter sisters axe rush" TABS=run,foes,map,boss,enemy.
 P=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$P"
 D=${DUMPS:-~/por-work/dumps}
@@ -32,7 +33,7 @@ for ram in ${RAMS:-partial newgame_entrance save35480_keep}; do
     echo "== tab size $ts, $ram $sz $*"
     python3 tests/linktest.py "$ROM" $D/$ram.bin ~/por-work/textcheck/${ram}_${sz}_t$ts --size=$sz "$@" --tabsize=$ts --textcheck=1 \
       --tabs=${TABS:-mastery,quests,drops,talk,boss,enemy} 2>&1 \
-      | grep -E '^(text |   |TEXT|PAGE|  )' | head -30
+      | grep -E '^(text |   |TEXT|PAGE|run|foes|map|  )' | head -30
     [ ${PIPESTATUS[0]} -ne 0 ] && fail=$((fail+1))
   done
 done

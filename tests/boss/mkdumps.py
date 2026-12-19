@@ -45,6 +45,9 @@ CASES = {
     'creature2': (0, 0, 9, 0, 41, 64, 150, 'R'), 'abaddon': (0, 0, 9, 0, 47, 64, 150, 'R'),
     'trio': (0, 0, 9, 0, 57, 64, 150, 'R'),
 }
+# story bits to set at 0x02111BB4 first: Whip's Memory is in his room's list behind event 32 (bit 0 there), the sisters'
+# ritual (0.53, read in the list, an entity of type 8, sub 0x20, before his; his beaten bit alone never brought him)
+STORY2, STORY2_SET = 0x02111BB4, {'whip': 1}
 EU = (('eu_dullahan', 1, (1, 2, 11)), ('eu_keremet', 4, (0, 4, 10)), ('eu_death', 16, (0, 7, 2)))
 EU_SHIFT = 0x3520
 
@@ -81,6 +84,8 @@ def fight(name):
             d.cmd('poke 0x%08x 0x%x 4' % (BOSS_FLAGS, d.u32(BOSS_FLAGS) & ~bits))
         if story:
             d.cmd('poke 0x%08x 0x%x 4' % (STORY, d.u32(STORY) & ~story))
+        if name in STORY2_SET:
+            d.cmd('poke 0x%08x 0x%x 4' % (STORY2, d.u32(STORY2) | STORY2_SET[name]))
         d.cmd('warp %d %d %d %d %d' % (a, s, r, px, py), 'settle')
         if walk:
             d.cmd('run 90 ' + walk)

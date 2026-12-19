@@ -12,6 +12,7 @@
  *   run N [keys]          hold keys for N frames ("run N" alone releases all)
  *   tap K [n]             press K for n frames (default 2), then release 2
  *   touch X Y [n]         hold the touch screen at X,Y for n frames (default 4)
+ *   stylus X Y [n] | up   the stylus there for n frames (default 1) and left down, or lifted (0.55)
  *   shot prefix           prefix_top.ppm and prefix_bot.ppm (256x192 each)
  *   wshot file.ppm        the wide main-engine picture, if wide is on
  *   dump file             main RAM, 4 MiB (0x02000000-0x023FFFFF)
@@ -548,6 +549,14 @@ int main(int argc, char **argv)
             /* lift the stylus where it was: buttons check the release point */
             set_input(held, 0, atoi(a1), atoi(a2));
             if (!run_frames(2)) break;
+        } else if (!strcmp(cmd, "stylus")) {
+            /* 0.55: "stylus X Y N" puts the stylus there for N frames and leaves it down (a shot or a move can follow);
+             * "stylus up" lifts it where it was */
+            static int sx, sy;
+            int up = !strcmp(a1, "up");
+            if (!up) { sx = atoi(a1); sy = atoi(a2); }
+            set_input(held, !up, sx, sy);
+            if (!run_frames(up ? 2 : (uint64_t)(a3[0] ? atoi(a3) : 1))) break;
         } else if (!strcmp(cmd, "shot")) {
             shot(a1);
         } else if (!strcmp(cmd, "wshot")) {

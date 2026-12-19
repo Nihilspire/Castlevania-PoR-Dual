@@ -2,10 +2,12 @@
 
 The panel's end report (Dual Playbook 05, "End report"):
 - it opens itself through the ending and its credits, with the game's own numbers;
-- it has a signature field for a finger, with the date and time beside it, and CLEAR, SAVE, CARDS and CLOSE;
-- a CLOSE holds until that ending is over;
-- the THE END tab brings the card back any time after an ending has been seen;
-- CARDS lists the signed cards, read-only;
+- it has a signature field with the date and time beside it, SIGN and CLOSE; **since 0.54 a touch on the field opens it
+  over the whole panel** (the "pad": CLEAR, BACK, SAVE), **over the whole display the panel is on since 0.57**
+  (`Native.panelFull`), and SAVE or BACK folds it back into the card, the signature fitted in its own proportions;
+- a CLOSE holds until that ending is over, unless the panel is opened again while it runs (0.54: the card back, ink kept);
+- signed cards go to the app (`Native.saveCards`, 0.54) and show in the launcher's and pause menu's SIGNED CARDS; there is
+  no THE END tab and no CARDS button. A page whose `Native` has no `saveCards` (the Link, over RetroArch) keeps both;
 - a red DEV line shows when DEV GOD MODE or DEV PHASE was used in this run (the DEV APK only).
 
 The code is in `app/assets/link/app.js`, section "THE END". The RAM it reads is in `RAM-MAP.md`, "The run's numbers
@@ -24,7 +26,10 @@ The code is in `app/assets/link/app.js`, section "THE END". The RAM it reads is 
 | `badwarp.py NAME CLEAR [BB0 BB4] [ROOM]` | (0.20) The 1000% save with boss flag bits cleared (and story flags set), warped into a room: the live entities. How the sisters' bit was found |
 | `badorder.py [ROOT]` | (0.22) From `mkbadending.py`'s state 6, 2 frames at a time: which comes first in the bad ending, area 12 or story bit 15. Seen: the same frame (f1726). About 1 min |
 | `tabcheck.sh` | The panel's text check (`tests/linktest.py --textcheck=1`) with THE END's tab in the row, at the four panel sizes |
-| `cardsmall.py ROM DUMPDIR [CREDITSDIR]` | (0.44) The card shrinking after SAVE in WIDE SINGLE SCREEN (Dual Playbook 05, "Single screen: the end card shrinks after it's signed"): the page at the drawer's and the box's sizes for the Duo's top display, the Konkr and 1440p, fed `mkending.py`'s dumps, a stand-in Native with `panelOn` / `panelCompact`. 44 checks with CREDITSDIR (whole-screen pictures and how much of the game's picture the drawer and the box cover), 41 without. About a minute. Pictures (game art) to `..\Renders\endcard-small-0.44`, with two that have no game art (the plain font, the game's picture a flat panel) |
+| `endtest.py ROM DUMPDIR` since 0.54 | Rewritten for the pad and the launcher: the pad at six panel sizes (its area against the field's, buttons 48 px or taller, texts apart), a started stroke on the field, a second finger, CLEAR / BACK / SAVE, signing again replacing the card, the card back after a CLOSE, old cards (before 0.54) in their old proportions, and the launcher's page given the cards the panel kept. Output `..\Renders\endcard-0.54` (`OUT=` elsewhere) |
+| `endtest.py ROM DUMPDIR pads` (0.57) | The pad over the whole display in nine layouts (the Duo's, the Konkr's and the Pocket S's SCREENS modes, each at its size and density): its room against the panel's, the plates 48 dp or more, no two texts meeting, the ink where the finger went, the same 200 x 45 dp of handwriting filling the card's field, and every way off it: BACK, the controller's BACK (`onPadShut`), the panel shut, SAVE. The app's side isn't run: the test resizes the page as `MainActivity` would. Output of every part: `..\Renders\endcard-0.57` |
+| `endtest.py ROM DUMPDIR states` since 0.58 | Also SIGNED CARDS' DELETE, the launcher's page and the panel's together: the card asked for by its time, out of the panel's own list, still gone after the page starts again (also when it wasn't told), and a card deleted while its ending shows it, signed again. 0.59: a real double tap on SIGN AGAIN, BACK and SAVE (`Page.double`): the second tap does nothing. `PAGE=dir` runs another copy of `app/assets/link` |
+| `cardsmall.py ROM DUMPDIR [CREDITSDIR]` | (0.44; 0.54: signed on the pad, output `..\Renders\endcard-small-0.54`, `OUT=` elsewhere) The card shrinking after SAVE in WIDE SINGLE SCREEN (Dual Playbook 05, "Single screen: the end card shrinks after it's signed"): the page at the drawer's and the box's sizes for the Duo's top display, the Konkr and 1440p, fed `mkending.py`'s dumps, a stand-in Native with `panelOn` / `panelCompact`. 44 checks with CREDITSDIR (whole-screen pictures and how much of the game's picture the drawer and the box cover), 41 without. About a minute. Pictures (game art) to `..\Renders\endcard-small-0.44`, with two that have no game art (the plain font, the game's picture a flat panel) |
 | `creditshot.py [OUTDIR]` | (0.44) Plays the ending in the driver from `mkending.py`'s `root` (as it does, A every 3 s through state 2) and takes wide frames of the credits at 600, 1800, 4200 and 7200 frames in, at 16:9 (`_w43`) and 3:2 (`_w16`). About 12 min. Default OUTDIR `~/por-work/end/credits` |
 
 All run in WSL with `python3`. Strip CR first if an editor added it (`sed -i 's/\r$//'`).
@@ -97,6 +102,9 @@ Pokes through the driver take hex: write `0x` on every number (`poke 0x021119DC 
 hex too, so a decimal value pokes junk.
 
 ## endtest.py
+
+(The lists below are 0.16-0.22's. Since 0.54 the tab and CARDS parts run against the Link's stand-in only, and the sizes
+are the six in the file.)
 
 A local server serves the ROM and the current RAM dump to the real page. Its `window.Native` is a stand-in with
 `devUsed()`. The test polls through `__test.poll()` after each new dump.

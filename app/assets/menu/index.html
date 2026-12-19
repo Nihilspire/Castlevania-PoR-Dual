@@ -10,6 +10,8 @@ html,body{margin:0;height:100%;background:#0a0920;color:#f2f0ff;
 #wrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1}
 h1{margin:0;font-size:7vh;letter-spacing:.12em;color:#e8c15a;text-shadow:0 .3vh 0 #2a0c18,0 0 1.6vh rgba(10,6,24,.9)}
 h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight:normal;text-shadow:0 .25vh 0 #10081e}
+/* 0.58: where a page under SETTINGS is, in DUAL's place */
+h2.at{letter-spacing:.24em}
 .list{display:flex;flex-direction:column;gap:1.2vh;min-width:42vh}
 .it{padding:1.3vh 3vh;border:.3vh solid #5b4fb8;background:rgba(14,10,36,.84);font-size:3.2vh;letter-spacing:.08em;text-align:center;cursor:pointer}
 .list.dense{gap:.7vh}
@@ -71,6 +73,28 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
 .ac:not(.won) img.ai{filter:grayscale(1) brightness(.6)}
 .ac.won .ai{border-color:#e8c15a}
 .ahead .t1 img{width:5.4vh;height:5.4vh;vertical-align:-1vh;margin-right:1.4vh;border:.25vh solid #e8c15a}
+/* SIGNED CARDS (0.54): one signed THE END card at a time, its numbers as the panel's card showed them, the signature */
+.sc{box-sizing:border-box;width:min(150vh,94vw);padding:1.6vh 2.4vh 2vh;border:.3vh solid #e8c15a;background:rgba(10,8,28,.92)}
+.sc .sh{text-align:center;font-size:3.4vh;letter-spacing:.1em;color:#e8c15a}
+.sc .sp{text-align:center;font-size:2.1vh;letter-spacing:.06em;color:#c8bcff;margin:.2vh 0 1vh}
+.sc .sp i{font-style:normal;color:#f08070}
+.sc .sg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(5,auto);grid-auto-flow:column;column-gap:3vh}
+.sc .st{padding:.5vh 0 .7vh}
+.sc .st div{display:flex;justify-content:space-between;gap:1vh;font-size:2.1vh;color:#b4aedc;white-space:nowrap}
+.sc .st div span{overflow:hidden;text-overflow:ellipsis}
+.sc .st b{font-weight:normal;color:#f2f0ff}
+.sc .st.full b{color:#e8c15a}
+.sc .st .bar{height:.5vh;margin-top:.4vh;background:#2a2450}
+.sc .st .bar i{display:block;height:100%;background:#b4a6ff}
+.sc .st.full .bar i{background:#e8c15a}
+.sc .sb{display:flex;align-items:center;gap:2.4vh;margin-top:1vh}
+.sc canvas{flex:1;min-width:0;height:23vh;background:rgba(5,4,16,.9);border:.25vh solid #5b4fb8}
+.sc .sr{flex:none;display:flex;flex-direction:column;align-items:center;gap:2vh}
+.sc .sd{text-align:center;font-size:2.6vh;color:#f2f0ff}
+.sc .sd div{color:#b4a6ff;font-size:2.4vh;margin-top:.5vh}
+/* 0.58: DELETE, red while it asks */
+.it.del{min-width:14vh;padding:1.3vh 2vh;font-size:2.6vh}
+.it.arm{background:#7a2030;border-color:#e0605a;color:#fff}
 </style></head>
 <body><div id="wrap"></div><div id="foot"></div>
 <script src="scene.js"></script>
@@ -85,15 +109,25 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
   function loadBinds(){ try { binds = JSON.parse(H.binds()) || []; } catch(e) { binds = []; } }
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function keysOf(b){ return b.keys && b.keys.length ? b.keys.join(' · ') : 'NONE'; }
+  // The pages under SETTINGS (0.58): where B and BACK go from each, and the row there that opened it.
+  var UP = {settings: ['main', ''], picture: ['settings', 'PICTURE'], play: ['settings', 'GAMEPLAY'], panel: ['settings', 'LINK PANEL'],
+    buttons: ['settings', 'CONTROLLER BUTTONS'], ra: ['settings', 'RETROACHIEVEMENTS'], save: ['settings', 'SAVE FILE']};
+  // The line under the title there, so a page says where it is (DUAL elsewhere).
+  var TITLES = {settings: 'SETTINGS', picture: 'SETTINGS · PICTURE', play: 'SETTINGS · GAMEPLAY', panel: 'SETTINGS · LINK PANEL',
+    buttons: 'SETTINGS · CONTROLLER BUTTONS', ra: 'SETTINGS · RETROACHIEVEMENTS', save: 'SETTINGS · SAVE FILE'};
+  /** What a row that opens page p does. */
+  function go(p){ return function(){ page = p; sel = 0; msg = ''; render(); }; }
+  /** Picks this page's row that starts so; without one, the first (or, given one, the row that was at that place). */
+  function pick(row, was){
+    var a = items(); sel = Math.min(was || 0, a.length - 1);
+    for (var i = 0; row && i < a.length; i++) if (a[i][0].indexOf(row) === 0) { sel = i; break; }
+  }
+  /** Up from a page under SETTINGS, onto the row that opened it. */
+  function goUp(){ var u = UP[page]; unwarn(); msg = ''; page = u[0]; pick(u[1]); render(); }
   function openButtons(){ loadBinds(); waiting = -1; msg = ''; page = 'buttons'; sel = 0; render(); }
   function stopWaiting(){ if (waiting >= 0) { waiting = -1; if (H.cancelRebind) H.cancelRebind(); } }
   /** Back to SETTINGS, on its CONTROLLER BUTTONS row. */
-  function leaveButtons(){
-    stopWaiting(); msg = ''; page = 'settings';
-    var a = items(); sel = 0;
-    for (var i = 0; i < a.length; i++) if (a[i][0] === 'CONTROLLER BUTTONS') sel = i;
-    render();
-  }
+  function leaveButtons(){ stopWaiting(); goUp(); }
   /** The buttons page's rows: the functions, then BACK TO DEFAULTS and BACK. */
   function buttonsAct(){
     var n = binds.length;
@@ -143,26 +177,46 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
   }
   function items(){
     if (page === 'main') {
-      var a = [];
-      if (info.started) { a.push(['RESUME', function(){ H.resume(); }]); if (!info.dominus) a.push(['LINK PANEL', function(){ H.panel(); }]); }
-      else {
-        // 0.37: CONTINUE made before SAVE FILE changed the save holds the old one (states keep the battery save)
-        if (info.canContinue) a.push(['CONTINUE', function(){ H.start(true); }, false, info.continueOld ? OLD_CONTINUE : '']);
-        a.push(['START GAME', function(){ H.start(false); }, !info.rom]);
+      var a = [], states = ['SAVE STATES', function(){ page = 'states'; slotSel = 0; slotBtn = info.started ? 0 : 1; render(); }];
+      if (info.started) {
+        // the pause menu
+        a.push(['RESUME', function(){ H.resume(); }]);
+        if (!info.dominus) a.push(['LINK PANEL', function(){ H.panel(); }]);
+        a.push(states);
+        if (raSet()) a.push(['ACHIEVEMENTS', openAch]);   // 0.29: while a set is loaded
+        if (info.cards > 0 && H.cards) a.push(['SIGNED CARDS', openCards]);   // 0.54: once a THE END card is signed
+        a.push(['SETTINGS', go('settings')]);
+        a.push(['QUIT TO TITLE', function(){ H.quit(); }]);
+        return a;
       }
-      a.push(['SAVE STATES', function(){ page = 'states'; slotSel = 0; slotBtn = info.started ? 0 : 1; render(); }]);
-      if (raSet()) a.push(['ACHIEVEMENTS', openAch]);   // 0.29: while a set is loaded
-      // 0.37: the game's own save, beside CHANGE ROM (the launcher's other file picker)
-      if (!info.started && H.importSave) a.push(['SAVE FILE', function(){ page = 'save'; sel = 0; msg = ''; render(); }]);
-      if (!info.started) a.push([info.rom ? 'CHANGE ROM' : 'PICK ROM', function(){ H.pickRom(); }]);
-      a.push(['SETTINGS', function(){ page = 'settings'; sel = 0; render(); }]);
-      if (info.started) a.push(['QUIT TO TITLE', function(){ H.quit(); }]);
-      else a.push(['EXIT', function(){ H.exitApp(); }]);
+      // the launcher: these six (0.58; the user: "Launcher Main Menu screen now is too clutered. Should have (Continue, Start
+      // Game, Save States, Change ROM, Settings, and Exit). The other options should be nestled in under setting")
+      // 0.37: CONTINUE made before SAVE FILE changed the save holds the old one (states keep the battery save)
+      if (info.canContinue) a.push(['CONTINUE', function(){ H.start(true); }, false, info.continueOld ? OLD_CONTINUE : '']);
+      a.push(['START GAME', function(){ H.start(false); }, !info.rom]);
+      a.push(states);
+      a.push([info.rom ? 'CHANGE ROM' : 'PICK ROM', function(){ H.pickRom(); }]);
+      a.push(['SETTINGS', go('settings')]);
+      a.push(['EXIT', function(){ H.exitApp(); }]);
       return a;
     }
     if (page === 'settings') {
-      // SCREENS: ORIGINAL the DS's own (map on top, the game below, 4:3), SWAPPED (the game on top, 4:3),
-      // WIDE (the game on top at 16:9), DOMINUS (one display: the game left, the panel top right, the map
+      // 0.58, the user: "Settings we can clean up to be in catergories, like PICTURE having BORDERS and SCREEN LAYOUT nestled
+      // under it". A new setting goes on one of these pages, not here: SETTINGS has 8 rows at most.
+      var s = [['PICTURE', go('picture')], ['GAMEPLAY', go('play')], ['LINK PANEL', go('panel')]];
+      if (H.binds) s.push(['CONTROLLER BUTTONS', openButtons]);
+      // RETROACHIEVEMENTS (0.28): its own page (on / off, log in and out, what's loaded; ACHIEVEMENTS while a set is)
+      if (info.ra && H.raOn) s.push(['RETROACHIEVEMENTS: ' + (info.ra.on ? 'ON' : 'OFF'), go('ra')]);
+      // the launcher's own: the game's save (0.37: never while a game runs), and the signed cards, which the pause menu has
+      // on its first page (0.54: once a THE END card is signed)
+      if (!info.started && H.importSave) s.push(['SAVE FILE', go('save')]);
+      if (!info.started && info.cards > 0 && H.cards) s.push(['SIGNED CARDS', openCards]);
+      s.push(['BACK', goUp]);
+      return s;
+    }
+    if (page === 'picture') {
+      // SCREEN LAYOUT (SCREENS until 0.57): ORIGINAL the DS's own (map on top, the game below, 4:3), SWAPPED (the game on
+      // top, 4:3), WIDE (the game on top at 16:9), DOMINUS (one display: the game left, the panel top right, the map
       // below it), WIDE SINGLE SCREEN (one display: the game at 16:9, the panel in a drawer; R2 shows the
       // map instead of the game). R2 swaps the DS screens in play: in WIDE, DOMINUS and WIDE SINGLE SCREEN
       // that shows here; picking a mode here clears it. BORDERS only matter in the two WIDE modes.
@@ -172,26 +226,24 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
       // 960 x 640 one, 4:3 on the Duo's lower display); the row says which
       if ((mode === 2 || mode === 4) && info.wideShape) name += ' ' + info.wideShape;
       if (info.swap) name += mode === 2 ? ', GAME BELOW' : mode === 3 ? ', MAP LEFT' : ', MAP SHOWN';
-      var s = [['SCREENS: ' + name, function(){ H.setInt('screenMode', (mode + 1) % 5); I(); render(); }]];
-      if (mode === 2 || mode === 4) s.push(['BORDERS: ' + ['GILDED FRAME', 'STONE', 'ROOM MIRRORED'][info.borderMode || 0], function(){ H.setInt('borderMode', ((info.borderMode || 0) + 1) % 3); I(); render(); }]);
-      s.push(['SMOOTH PICTURE: ' + (info.smooth ? 'ON' : 'OFF'), function(){ H.set('smooth', !info.smooth); I(); render(); }]);
-      // LINK PANEL (0.38): the panel's own settings on a page of their own (TAB SIZE, HIGHLIGHT LAST KILL, HELD DROPS
-      // IN GREEN were rows here from 0.26 and 0.34; at 10 rows SETTINGS had to close up, see 'dense')
-      s.push(['LINK PANEL', function(){ page = 'panel'; sel = 0; render(); }]);
+      var v = [['SCREEN LAYOUT: ' + name, function(){ H.setInt('screenMode', (mode + 1) % 5); I(); render(); }]];
+      if (mode === 2 || mode === 4) v.push(['BORDERS: ' + ['GILDED FRAME', 'STONE', 'ROOM MIRRORED'][info.borderMode || 0], function(){ H.setInt('borderMode', ((info.borderMode || 0) + 1) % 3); I(); render(); }]);
+      v.push(['SMOOTH PICTURE: ' + (info.smooth ? 'ON' : 'OFF'), function(){ H.set('smooth', !info.smooth); I(); render(); }]);
+      v.push(['BACK', goUp]);
+      return v;
+    }
+    if (page === 'play') {
       // BOSS HELP (0.38, the user: "When in a boss room, can we have the boss HP bar pop up and a tip on how to defeat
       // them"): the bosses' HP bars over the game and the panel's BOSS page with a tip; the bars alone; neither
       var bh = Math.max(0, Math.min(2, info.bossHelp || 0));
-      s.push(['BOSS HELP: ' + ['HP BAR AND HINTS', 'HP BAR ONLY', 'OFF'][bh], function(){ H.setInt('bossHelp', (bh + 1) % 3); I(); render(); }]);
+      var g = [['BOSS HELP: ' + ['HP BAR AND HINTS', 'HP BAR ONLY', 'OFF'][bh], function(){ H.setInt('bossHelp', (bh + 1) % 3); I(); render(); }]];
       // REWIND (0.24): hold its combo (L3 & X) or key to go back; off, nothing is kept (and no time spent)
-      s.push(['REWIND: ' + (info.rewind === false ? 'OFF' : 'ON'), function(){ H.set('rewind', info.rewind === false); I(); render(); }]);
-      // RETROACHIEVEMENTS (0.28): its own page (on / off, log in and out, what's loaded)
-      if (info.ra && H.raOn) s.push(['RETROACHIEVEMENTS: ' + (info.ra.on ? 'ON' : 'OFF'), function(){ page = 'ra'; sel = 0; msg = ''; render(); }]);
-      if (H.binds) s.push(['CONTROLLER BUTTONS', openButtons]);
-      s.push(['BACK', function(){ page = 'main'; sel = 0; render(); }]);
-      return s;
+      g.push(['REWIND: ' + (info.rewind === false ? 'OFF' : 'ON'), function(){ H.set('rewind', info.rewind === false); I(); render(); }]);
+      g.push(['BACK', goUp]);
+      return g;
     }
     if (page === 'panel') {
-      // LINK PANEL (0.38): the slide-out panel's settings, from SETTINGS
+      // LINK PANEL (0.38): the slide-out panel's settings
       var p = [];
       // TAB SIZE (0.26, as Shantae's LINK BUTTONS): the Link panel's MASTERY / QUESTS / DROPS / TALK tabs taller
       var ts = Math.max(0, Math.min(2, info.tabSize || 0));
@@ -200,7 +252,7 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
       p.push(['HIGHLIGHT LAST KILL: ' + (info.followKills === false ? 'OFF' : 'ON'), function(){ H.set('followKills', info.followKills === false); I(); render(); }]);
       // HELD DROPS IN GREEN (0.34, the user's ask; ON unless turned off): DROPS shows a drop you hold or wear in green
       p.push(['HELD DROPS IN GREEN: ' + (info.markHeld === false ? 'OFF' : 'ON'), function(){ H.set('markHeld', info.markHeld === false); I(); render(); }]);
-      p.push(['BACK', leavePanel]);
+      p.push(['BACK', goUp]);
       return p;
     }
     if (page === 'ra') {
@@ -211,7 +263,7 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
       if (r.user) a.push(['LOG OUT', function(){ H.raLogout(); }]);
       else a.push(['LOG IN', function(){ msg = ''; H.raLogin(); }, r.state === 'busy']);
       if (raSet()) a.push(['ACHIEVEMENTS', openAch]);   // 0.29
-      a.push(['BACK', leaveRa]);
+      a.push(['BACK', goUp]);
       return a;
     }
     if (page === 'save') {
@@ -225,7 +277,7 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
       if (sf.back) s.push(['PUT BACK THE SAVE CHANGED ' + esc(sf.back), function(){ msg = ''; H.putBackSave(); }, false,
         'PRESS AGAIN TO PUT BACK THE SAVE CHANGED ' + esc(sf.back) + (sf.backGames ? ' (' + esc(sf.backGames) + ')' : '') +
         ' · THE ONE IN USE IS KEPT']);
-      s.push(['BACK', leaveSave]);
+      s.push(['BACK', goUp]);
       return s;
     }
     return [];
@@ -242,16 +294,9 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
                    : 'NO SAVE FILE YET: START GAME MAKES ONE, OR IMPORT ONE',
       'IMPORT TAKES A .SAV, .DSV OR .DUC OF THE USA OR EUROPE GAME · THE SAVE IT REPLACES IS KEPT'];
   }
-  /** Back to the main menu, on its SAVE FILE row. */
-  function leaveSave(){
-    unwarn(); msg = ''; page = 'main';
-    var a = items(); sel = 0;
-    for (var i = 0; i < a.length; i++) if (a[i][0] === 'SAVE FILE') sel = i;
-    render();
-  }
   // ACHIEVEMENTS (0.29; the user: "We need a way to check the whole list of achivements on device as well"): the
   // loaded set's every achievement (Host.raList, Ra.achievementsJson), grouped as rc_client groups it for a player.
-  // From the main menu (launcher and pause) and SETTINGS > RETROACHIEVEMENTS while a set is loaded.
+  // From the pause menu and SETTINGS > RETROACHIEVEMENTS while a set is loaded (the launcher's own row went in 0.58).
   var ach = null, achSel = 0, achFrom = 'main', achScroll = false;
   var BUCKETS = {6: 'ACTIVE CHALLENGES', 5: 'RECENTLY UNLOCKED', 7: 'ALMOST THERE', 8: 'UNLOCKED, NOT SENT YET',
     1: 'LOCKED', 4: 'UNOFFICIAL', 3: 'NOT CHECKED BY THIS APP', 2: 'UNLOCKED'};
@@ -264,12 +309,7 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
   function achN(){ return ach ? ach.list.length : 0; }
   function openAch(){ achFrom = page; page = 'ach'; achSel = 0; msg = ''; loadAch(); achScroll = true; render(); }
   /** Back where it was opened, on its ACHIEVEMENTS row. */
-  function leaveAch(){
-    page = achFrom; msg = '';
-    var a = items(); sel = 0;
-    for (var i = 0; i < a.length; i++) if (a[i][0] === 'ACHIEVEMENTS') sel = i;
-    render();
-  }
+  function leaveAch(){ page = achFrom; msg = ''; pick('ACHIEVEMENTS'); render(); }
   /** The first row of each group. */
   function achGroups(){
     var g = [];
@@ -353,19 +393,90 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
     if (top < al.scrollTop) al.scrollTop = top;
     else if (bot > al.scrollTop + al.clientHeight) al.scrollTop = bot - al.clientHeight + 4;
   }
-  /** Back to SETTINGS, on its LINK PANEL row (0.38). */
-  function leavePanel(){
-    msg = ''; page = 'settings';
-    var a = items(); sel = 0;
-    for (var i = 0; i < a.length; i++) if (a[i][0] === 'LINK PANEL') sel = i;
-    render();
+  // SIGNED CARDS (0.54; the user: "signed cards should be able to be viewed in launcher menu, not as a tab"): the THE END
+  // cards signed on the panel, newest first, one at a time, to look at only. The panel's page sends them ready to draw
+  // (assets/link/app.js cardView: the words and numbers it shows, and the ink in shares of the width it was written on).
+  // 0.58 (the user: "Have a way to delete signed cards"): DELETE beside the signature, pressed twice. Up picks it, down BACK.
+  var cards = [], cardAt = 0, cardsFrom = 'main', cardsRow = 0, cardDel = false, cardArm = null, cardArmAt = 0, cardArmTimer = 0;
+  function loadCards(){ try { cards = JSON.parse(H.cards()) || []; } catch(e) { cards = []; } if (!Array.isArray(cards)) cards = []; }
+  function openCards(){ cardsFrom = page; cardsRow = sel; page = 'cards'; cardAt = 0; cardDel = false; msg = ''; disarmCard(); loadCards(); render(); }
+  function disarmCard(){ cardArm = null; clearTimeout(cardArmTimer); }
+  /** Back where it was opened (the pause menu, the launcher's SETTINGS), on its SIGNED CARDS row (gone with the last card:
+   *  the row now in its place). */
+  function leaveCards(){ disarmCard(); page = cardsFrom; msg = ''; pick('SIGNED CARDS', cardsRow); render(); }
+  function cardStep(d){
+    var n = Math.max(0, Math.min(cards.length - 1, cardAt + d));
+    if (n !== cardAt) { cardAt = n; msg = ''; disarmCard(); render(); }
   }
-  /** Back to SETTINGS, on its RETROACHIEVEMENTS row. */
-  function leaveRa(){
-    msg = ''; page = 'settings';
-    var a = items(); sel = 0;
-    for (var i = 0; i < a.length; i++) if (a[i][0].indexOf('RETROACHIEVEMENTS') === 0) sel = i;
-    render();
+  /** DELETE: the first press asks (SURE?, 3 s), the second deletes that card. A double tap isn't an answer. */
+  function deleteCard(){
+    var c = cards[cardAt], now = Date.now();
+    if (!c || !H.dropCard) return;
+    cardDel = true;
+    if (cardArm !== c.at) {
+      disarmCard(); cardArm = c.at; cardArmAt = now; msg = '';
+      cardArmTimer = setTimeout(function(){ disarmCard(); if (page === 'cards') render(); }, 3000);
+      render(); return;
+    }
+    if (now - cardArmAt < 350) return;
+    disarmCard(); cardDel = false;   // BACK picked again: a third press mustn't start on the next card
+    msg = H.dropCard(String(c.at)) ? 'CARD DELETED' : 'COULD NOT DELETE IT';
+    loadCards(); render();
+  }
+  /** Left / right: the card before / after; up / down: DELETE / BACK; A: the one picked; B: back (or not deleting). */
+  function cardsPad(k){
+    if (k === 'left') cardStep(-1);
+    else if (k === 'right') cardStep(1);
+    else if (k === 'up' || k === 'down') { cardDel = k === 'up' && cards.length > 0 && !!H.dropCard; disarmCard(); render(); }
+    else if (k === 'ok') { if (cardDel) deleteCard(); else leaveCards(); }
+    else if (k === 'back') { if (cardArm !== null) { disarmCard(); render(); } else leaveCards(); }
+  }
+  function cardsHtml(){
+    var n = cards.length; cardAt = Math.max(0, Math.min(cardAt, n - 1));
+    var c = cards[cardAt], html = '<div class="ahead"><div class="t1">SIGNED CARDS</div>' +
+      (n ? '<div class="t2">' + (cardAt + 1) + ' OF ' + n + (n > 1 && !cardAt ? ' · THE NEWEST' : '') + '</div>' : '') + '</div>';
+    if (c) {
+      var cell = function(t){
+        var v = +t[2];
+        return '<div class="st' + (v >= 1 ? ' full' : '') + '"><div><span>' + esc(t[0]) + '</span><b>' + esc(t[1]) + '</b></div>' +
+          (v >= 0 ? '<div class="bar"><i style="width:' + Math.min(100, v * 100).toFixed(1) + '%"></i></div>' : '') + '</div>';
+      };
+      var d = new Date(+c.at || 0), p2 = function(v){ return ('0' + v).slice(-2); };
+      html += '<div class="sc"><div class="sh">' + esc(c.head || 'THE END') + '</div><div class="sp">' +
+        esc(String(c.party || '').replace(/ {2,}/g, ' · ')) + (c.dev ? ' · <i>DEV GOD MODE / PHASE USED</i>' : '') + '</div>' +
+        '<div class="sg">' + (c.tiles || []).slice(0, 10).map(cell).join('') + (c.maps || []).slice(0, 10).map(cell).join('') + '</div>' +
+        '<div class="sb"><canvas id="ink"></canvas><div class="sr"><div class="sd">' + d.getFullYear() + '.' + p2(d.getMonth() + 1) + '.' + p2(d.getDate()) +
+        '<div>' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + '</div></div>' +
+        (H.dropCard ? '<div class="it del' + (cardDel ? ' sel' : '') + (cardArm !== null ? ' arm' : '') + '" data-c="del">' +
+          (cardArm !== null ? 'SURE?' : 'DELETE') + '</div>' : '') + '</div></div></div>';
+    }
+    html += '<div class="list row">' +
+      (n > 1 ? '<div class="it' + (cardAt ? '' : ' off') + '" data-c="-1">&lt; NEWER</div>' : '') +
+      '<div class="it' + (cardDel ? '' : ' sel') + '" data-c="0">BACK</div>' +
+      (n > 1 ? '<div class="it' + (cardAt < n - 1 ? '' : ' off') + '" data-c="1">OLDER &gt;</div>' : '') + '</div>';
+    html += '<div id="msg">' + (cardArm !== null ? 'PRESS AGAIN TO DELETE THIS CARD FOR GOOD'
+      : esc(msg || (n ? (n > 1 ? 'LEFT / RIGHT: ANOTHER CARD · ' : '') + (!H.dropCard ? '' : cardDel ? 'A: DELETE THIS CARD · ' : 'UP: DELETE · ') + 'B: BACK'
+        : 'NO SIGNED CARDS YET'))) + '</div>';
+    return html;
+  }
+  /** The signature, as large as fits its box in its own proportions, centred (as app.js drawInk). */
+  function drawCardInk(){
+    var cv = document.getElementById('ink'), c = cards[cardAt];
+    if (!cv || !c) return;
+    var dpr = window.devicePixelRatio || 1, w = cv.width = Math.round(cv.clientWidth * dpr), h = cv.height = Math.round(cv.clientHeight * dpr);
+    var g = cv.getContext('2d'), s = Array.isArray(c.s) ? c.s : [], xs = [], ys = [];
+    s.forEach(function(st){ st.forEach(function(p){ xs.push(p[0]); ys.push(p[1]); }); });
+    if (!xs.length) return;
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), m = h * .08;
+    var k = Math.min((w - 2 * m) / Math.max(.004, x1 - x0), (h - 2 * m) / Math.max(.004, y1 - y0), (w - 2 * m) * 1.6);
+    var ox = w / 2 - (x0 + x1) / 2 * k, oy = h / 2 - (y0 + y1) / 2 * k;
+    g.strokeStyle = '#f2f0ff'; g.lineCap = g.lineJoin = 'round'; g.lineWidth = Math.max(2, h * .022);
+    s.forEach(function(st){
+      g.beginPath();
+      st.forEach(function(p, i){ if (i) g.lineTo(ox + p[0] * k, oy + p[1] * k); else g.moveTo(ox + p[0] * k, oy + p[1] * k); });
+      if (st.length === 1) g.lineTo(ox + st[0][0] * k + .5, oy + st[0][1] * k);
+      g.stroke();
+    });
   }
   /** The RETROACHIEVEMENTS page's lines under its rows: who's logged in, the set, what's sent. */
   function raLines(){
@@ -386,10 +497,13 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
   }
   function render(){
     I();
-    var html = page === 'ach' ? '' : '<h1>PORTRAIT OF RUIN</h1><h2>DUAL</h2>';
+    var html = page === 'ach' || page === 'cards' ? '' : '<h1>PORTRAIT OF RUIN</h1>' +
+      (TITLES[page] ? '<h2 class="at">' + TITLES[page] + '</h2>' : '<h2>DUAL</h2>');
     var al0 = document.getElementById('alist'), keep = al0 ? al0.scrollTop : 0;
     if (page === 'ach') {
       html += achHtml();
+    } else if (page === 'cards') {
+      html += cardsHtml();
     } else if (page === 'states') {
       html += '<div class="slots">';
       (info.slots || []).forEach(function(s, i){
@@ -423,7 +537,7 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
     } else {
       var a = items();
       if (sel >= a.length) sel = a.length - 1;
-      // 0.34: past 8 rows (SETTINGS with HIGHLIGHT LAST KILL and HELD DROPS IN GREEN) the rows close up to fit
+      // 0.34: past 8 rows the rows close up to fit (none has more since 0.58's pages, the DEV build's apart)
       html += '<div class="list' + (a.length > 8 ? ' dense' : '') + '">' + a.map(function(it, i){ return '<div class="it' + (i === sel ? ' sel' : '') + (it[2] ? ' off' : '') + '" data-i="' + i + '">' + it[0] + '</div>'; }).join('') + '</div>';
       // 0.27: USA or Europe; the launcher says which is in
       if (page === 'ra') html += '<div id="msg">' + (msg ? esc(msg) + '<br>' : '') + raLines().join('<br>') + '</div>';
@@ -433,6 +547,14 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
     }
     wrap.innerHTML = html;
     foot.textContent = 'v' + info.version + ' · SeedlessDS core (GPL-3.0, from DraStic) · ' + (info.second ? 'TWO SCREENS' : 'ONE SCREEN');
+    if (page === 'cards') {
+      drawCardInk();
+      Array.prototype.forEach.call(document.querySelectorAll('.it'), function(el){ el.onclick = function(){
+        var d = el.dataset.c;
+        if (d === 'del') deleteCard(); else if (+d) cardStep(+d); else leaveCards();
+      }; });
+      return;
+    }
     Array.prototype.forEach.call(document.querySelectorAll('.it, .bd'), function(el){ el.onclick = function(){ sel = +el.dataset.i; act(); }; });
     Array.prototype.forEach.call(document.querySelectorAll('.b span'), function(el){ el.onclick = function(){ slotSel = +el.dataset.i; slotBtn = +el.dataset.b; act(); }; });
     if (page === 'ach') {
@@ -486,17 +608,18 @@ h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight
     }
     if (page === 'buttons') { buttonsPad(k); return; }
     if (page === 'ach') { achPad(k); return; }
+    if (page === 'cards') { cardsPad(k); return; }
     var a = items();
     if (k !== 'ok') unwarn();
     if (k === 'up') sel = (sel + a.length - 1) % a.length;
     else if (k === 'down') sel = (sel + 1) % a.length;
     else if (k === 'ok') { act(); return; }
-    else if (k === 'back') { if (page === 'ra') { leaveRa(); return; } if (page === 'save') { leaveSave(); return; } if (page === 'panel') { leavePanel(); return; } if (page !== 'main') { page = 'main'; sel = 0; } else if (info.started) { H.resume(); return; } }
+    else if (k === 'back') { if (UP[page]) { goUp(); return; } if (info.started) { H.resume(); return; } }
     render();
   };
   window.say = function(m){ msg = m; render(); };
-  window.refresh = function(){ if (page === 'ach') loadAch(); render(); };   // 0.29: the list read again
-  window.show = function(){ stopWaiting(); unwarn(); page = 'main'; sel = 0; msg = ''; arm = null; render(); if (window.sceneWake) sceneWake(); };
+  window.refresh = function(){ if (page === 'ach') loadAch(); if (page === 'cards') { disarmCard(); loadCards(); } render(); };   // 0.29: the list read again
+  window.show = function(){ stopWaiting(); unwarn(); disarmCard(); page = 'main'; sel = 0; msg = ''; arm = null; render(); if (window.sceneWake) sceneWake(); };
   window.sleep = function(){ if (window.sceneSleep) sceneSleep(); };   // the app hides the menu (play)
   render();
 })();

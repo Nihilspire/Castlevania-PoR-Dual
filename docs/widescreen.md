@@ -2,6 +2,139 @@
 
 Measured on the desktop driver (2026-11-30). Pictures: `..\Renders\dev\wide*.png` (game art, local only).
 
+## 0.55 (Dec 19): the sub-weapon box in the other modes
+
+The user: "The box around the SUBWEAPON in ritcher mode breaks in WIDE rooms". Richter, Maria and Old Axe Armor have a box
+under the HP bar for the sub-weapon: 3D quads like the portrait's (a 16 x 16 icon and four 8 x 8 corners, x 4-26, y
+18-38), which neither the main game nor the Sisters have. 0.48 moves the HUD's rows 0-33 only: `hud_run` (`wide3d.c`)
+took the top corners, refused the icon and the bottom corners for reaching below them, and the middle wasn't composed
+again under row 33.
+
+- `hud_run` answers 2 for a run in the HUD's first 40 columns, from row 12 down to row 44 at most (`POR_HUD_BOX_COLS`,
+  `POR_HUD_BOX_ROWS`), and the frame's `hud3d` is 2 then.
+- `POR_HUD_ROWS_OF(hud3d)` is 44 in such a frame, 34 in any other: the third shadow's polygons, the bands drawn, the
+  lines handed out (`workers.c`) and the rows composed again (`line.c`).
+
+**Checked:** the main game's scan at 16:9 and 3:2 is 0.54's, 3,709 of 3,709 pictures each. Richter's mode in every room at 16:9 (3,709 pictures) and the first two areas at 3:2, Old Axe Armor's and the Sisters' in the same two areas: the HUD and the box whole in all of them (the few the checker marked are screen shakes, where the game moves the HUD by a pixel); against 0.54 only the box's old and new places changed (rows 21-37). The Europe ROM with
+Richter and Maria. Old Axe Armor's and Richter's pictures: `..\Renders\alt-modes` (game art, local only).
+
+## 0.54 (Dec 18): the opening movie
+
+The user: "Opening anime cutscene shows bad data on side of teh 4:3 picture. It should stretch here, it should have
+borders". The film (game state `0x0A`, the attract movie after the logos) is display mode 2: engine A shows a bank of
+video memory as it is, no layers, no 3D. Those lines come through `gpu2d/line.c` `por_wide_plain` (every path that isn't
+drawn from layers), which from the start carried the line's edge pixel out to both sides: a smear of the film's last
+column. Outside play (game state not 2) with room edges on it now draws the border, as `wide_compose_line` does beside
+any other page: style 4 (ROOM MIRRORED) gives stone, the engine's master brightness fades the border with the picture.
+
+**Black moments.** A page's border shows only if the frame before was lit (so the black between screens has no frame),
+but a film has black cuts: the border would blink. `por_wide_note_film` / `por_wide_film` (`wide.c`): once a run of film
+frames has shown anything the border stays until the frames come from layers again.
+
+In play nothing changes (state 2 keeps the carried edge there: one-frame cases such as a screen capture).
+
+**Checked** with `tests/edges/movie.sh`: 601 moments over two plays of the film (USA, 43 a side, gilded), 0.53's driver
+against this one: the DS screens and the film's own 256 columns identical in all, the border beside every lit frame, cuts
+and fades included; black sides only in the fade between the title and the film. Then 15 moments each at 16, 26, 32 and
+43 a side in the four styles, and on the Europe ROM. The whole ending, from Dracula's fall through the epilogue and the
+credits to the title, never goes through these lines (logged), and the room scan at 16:9 and 3:2 is 0.53's, 3,709 of
+3,709 pictures each. Desktop switches: `POR_WIDE_PLAIN=1` logs which
+frames do (state, display mode), `POR_WIDE_OLDPLAIN=1` is the old way.
+
+## 0.53 (Dec 18): Dark Academy's walls by a doorway, Forgotten City's moon, the rooms of paintings, 3D things
+
+The user: "A couple of 3d background errors. In the reverse painting (Dark academy) some of the interior rooms with 3d,
+like slam against the edge when near a doorway. In forgotten city, the moon sifts strangely when near the end of a wide
+room". Then: "The backdrop in the Reverse portrait rooms with all the painitngs (seen after a boss in a reverse
+painting ) is also messed up and slides. idk if newest fixed that as well", and "That's also the Whip's memory boss
+fight background". All in `gpu3d/wide3d.c`; the DS screens are never touched. Pictures `..\Renders\walls-moon-0.53` (game art,
+local only). Reproduced with `tests/roomend/walk.sh` from the rooms' own ends (a frame a picture).
+
+**The walls.** Dark Academy's walls are scenery in perspective, moved at a room's end by K (0.11, 0.20). K had to be
+learnt, which needs the camera to move 8 px, and a room is entered at its end, where the camera doesn't move until the
+player is half a screen in. So in the first such room of a run the walls slid with the game's camera as you walked away
+from the door, then jumped into place in one frame when K came (8:0:3 from its left door: 17 px at frame 58; 8:0:7 from
+its right door: 23 px at frame 54), and a black strip stood by the door until then (0.20's known leftover). K isn't a
+thing to learn: each such scenery is a special object (entity type 2) whose code sets its model's x to a start minus
+the camera times a constant. `k_objects` holds the six there are, `k_object` finds the one in the room's own entity
+list (metadata +0x14), each frame:
+
+| Object (Europe +0x20) | Where | K, clip x per camera px |
+|---|---|---|
+| 0x61 | City of Haze 1:0:0, 1:0:1, 1:0:2 (the houses) | 64.28 |
+| 0x63 | Forest of Doom 7:0:5 (the trees) | 211.32 |
+| 0x64 | Forest of Doom 7:1:4-9, 18, 19 | 245.27 |
+| 0x65 | Dark Academy 8:2, 18 rooms | 245.27 |
+| 0x67 | Master's Keep 0:9:3 (the bridge) | 41.57 |
+| 0x94 | Dark Academy 8:0:3, 5, 6, 7 | 245.27 |
+
+Not by the sector and room bytes (0x02111A32 / 33): those are a warp's and don't follow doors, so the first version of
+this fix, keyed by them, was right after a warp and wrong after any door. **Test a per-room rule by walking through
+doors, not only by warping.** Sandy Grave's and Forgotten City's pyramids (0x62, 0x8B) turn with the camera but stay in
+place: K 0, as before. `persp_learn` is left for anything the survey didn't see; what it learns is now taken up only
+while the view isn't moved, so it can't jump.
+
+**The moon.** Forgotten City's sky is one screen-wide quad with the moon and stars as quads of the same texture just in
+front (0.15), all fixed to the screen. 0.15 took a quad for a piece of the sky if it stood within w/32 (128) of it. But
+that sky sinks back as you stay in the room (z 2960 on entering, 3083 after 5 seconds, 3850 after 150) while the moon
+stays at 2946 and the stars at 2924-2944: after 4-5 seconds the stars, then the moon, no longer counted and moved with
+the room at its ends, up to 43 px, even with the player standing still (4:0:26: at 4.3 s). A piece is now known by the
+sky's w, texture and polygon attributes, at any depth.
+
+**The rooms of paintings** (0:11:0, 2:2:22, 4:1:7, 6:0:6, 8:0:8) **and the Whip's Memory fight** (0:11:1): the backdrop
+is flat 3D, one special object (0x5F, Europe 0x7F, create 0x02069534) that makes a live object per piece, each with a
+rate of its own against the camera. All of it is tagged 1 like things standing in the room, so at a room's end the app
+moved it by the whole shift: up to 38 px too far for the curtain, 27 for the branches, and the far floor 43. It slid as
+you walked, and stopped short of the picture's edge with a black strip beside it.
+
+| Piece | Update routine (USA, Europe) | Moves per camera px |
+|---|---|---|
+| Curtain, 288 px wide, centre 128 + 16 - camera / 8 | 0x020694CC, 0x0206A2B8 | 1/8 (0x20 at the slot's +0xD0) |
+| Branches, 384 px wide, centre 128 + 48 - camera * 3/8 | the same | 3/8 (0x60) |
+| Floor, 5 rows of 40 see-through quads, lines at y 146, 148, 152, 158, 166, 176 | 0x0206846C, 0x02069258 | 0, .2, .4, .6, .8, 1: a line each |
+| Black behind it all, the DS screen's size | 0x020693A0, 0x0206A18C | 0 |
+| Two mist sprites, the paintings | | 1, as before |
+
+`pr_read` looks for the live objects (slots 0x81-0xEF of 0x020FC500, by update routine) every frame, so it needs no
+list of rooms: the fight's room has no 0x5F in its entity list and is found all the same. `pr_piece` then knows each
+quad by the object's polygon ID (dynamic, +0x20) and its place, and each piece moves by its own rate, the floor's a
+vertex at a time. Past the pieces' own ends (the DS never shows them) `pr_mirror` draws the curtain and the branches
+again mirrored there, and the black quad is mirrored like a screen-wide backdrop. **Do the sum the game's way:** the
+curtain's rate takes the fractional camera (0x021119FC, 20.12) but it's drawn against the whole-pixel one (0x02111A08);
+the first version used one camera for both and the curtain shook by a pixel at a room's end. The survey of flat 3D
+scenery in all 806 rooms (each quad's steady rate against the camera) found no other room with this fault: the rest
+is fixed to the screen, moves with the room, or is Sandy Grave's dunes (1/4), which already stand still at a room's end.
+
+**3D things standing in a room** (found with the survey; 0.41 had noted the first as "found, not fixed"): the giant
+and flying swords of the Nest of Evil's knights (9:0:24, 9:0:33), the stone enemy's flame in City of Haze 1:2:16 and
+Forest of Doom's gravestones (7:0:5, 7:0:9) are in perspective and tagged 0 like scenery, so at a room's end they
+stayed put, or moved by a K learnt from the sword's own swing, while the room and the enemy holding them moved.
+They stand at the room's own depth (w 6827-11400; the nearest scenery is Forgotten City's pyramid at 15816):
+`persp_near` (w under 12800) moves them with the room, and they're no longer samples for K.
+
+**The survey**: every one of the 806 rooms with a scratch core that logged each perspective run's w, tag and K. 56 rooms
+have such runs, 38 of them two screens wide or more; each is in the table above, near, or a pyramid.
+
+Desktop switches: `POR_WIDE_PERSPK=1` says where K came from (`object`, `learnt`, `room`, `sector`, `none`),
+`POR_WIDE_NOKTABLE=1` learns K as 0.20-0.52 did, `POR_WIDE_OLDSKY=1` is 0.15's depth test, `POR_WIDE_PR=1` logs where
+each of the painting backdrop's pictures is drawn against the sum (`off 0`), `POR_WIDE_OLDPR=1` moves it as 0.52 did.
+
+Checked on the PC, 0.52's driver against 0.53's:
+- 11 walks from a room's end at 16:9, every frame (8:0:3, 8:0:7, 8:2:12, 7:1:6, 7:0:5, 7:0:9, 1:0:1, 1:2:16, 0:9:3,
+  4:0:2, 9:0:33): every DS picture identical (5,240), the wide pictures changed only while the view is moved.
+- The walls followed frame by frame in 8:0:3, 8:0:7 and 8:2:12: 0 or 1 px against the room at both ends.
+- 4:0:2 and 4:0:26 at their left ends, standing still for 15 seconds: the moon where it was at the start.
+- The painting rooms, all five, one of them both ways, and the Whip's Memory fight, 250 frames each: every DS picture
+  identical (1,750); every picture of the backdrop on its sum in every frame (`off 0`); no black strip. What changes
+  from one frame to the next while the camera moves at a room's end (rows 17-125): the fight a median of 12,717 px in
+  0.52, 0 now; the painting rooms 7,100-10,350, now 1,655-1,984 (the paintings' own shimmer, the mist, the player). The
+  same on the Europe ROM. The 11 walks above drawn again after it: 7,860 pictures, 0 different.
+- Through doors, not warps, 10 runs (and 4 on the Europe ROM): K from the object in every room entered that has one
+  (all of Dark Academy's and Forest of Doom 7:1's on the way), and nothing left to learn in the others.
+- The Europe ROM: 7 of the walks, the DS pictures identical, the same frames changed as on the USA one.
+- `tests/edges/offcheck.sh`: 88 of 88 DS pictures, 12 of 12 wide pictures at shift 0.
+- The room scan at all four widths: `docs/roomscan.md` "0.53".
+
 ## 0.51 (Dec 18): the Treant's thump and the dark rooms at a room's end (Forest of Doom)
 
 The user, with two Duo screenshots: "This two maps have issues. I believe its the forest of doom. First one with the

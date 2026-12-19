@@ -25,6 +25,7 @@ import base64
 import datetime
 import io
 import json
+import math
 import os
 import re
 import sys
@@ -131,6 +132,20 @@ BASE = {'version': version, 'rom': True, 'romExact': True, 'romRegion': 'EUROPE'
 FIRST = dict(BASE, rom=False, romExact=False, romRegion='', canContinue=False,
              slots=[{'n': n, 'used': False, 'date': 'EMPTY'} for n in range(1, 5)])
 PAUSE = dict(BASE, started=True, ra=RA_ON)
+# SIGNED CARDS (0.54): two made-up cards as app.js cardView hands them over (numbers, maps, the signature's strokes)
+MAPS = ["Dracula's Castle", 'City of Haze', '13th Street', 'Sandy Grave', 'Forgotten City', 'Nation of Fools', 'Burnt Paradise',
+        'Forest of Doom', 'Dark Academy', 'Nest of Evil']
+def a_card(at, head, hard, share, nums, waves):
+    t = [['TIME', nums[0], -1], ['MAP', '%.2f%%' % (share * 1000), share], ['QUESTS', '%d/37' % round(37 * share), share],
+         ['BOSSES', '%d/16' % round(16 * share), share], ['MASTERED', '%d/23' % round(23 * share), share],
+         ['ENEMIES', '%d/155' % round(155 * share), share], ['LEVEL', nums[1], -1], ['KILLS', nums[2], -1], ['EXP', nums[3], -1],
+         ['GOLD', nums[4], -1]]
+    line = [[0.12 + i * 0.0076, 0.4 + 0.13 * math.sin(i / waves) * math.exp(-i / 90.0) - i * 0.0006] for i in range(100)]
+    return {'at': at, 'v': version, 'head': head, 'party': 'JONATHAN & CHARLOTTE   ' + hard, 'dev': False, 'tiles': t,
+            'maps': [[m, '%.2f%%' % (share * 100), share] for m in MAPS], 's': [line, [[0.1, 0.62], [0.88, 0.56]]]}
+CARDS = [a_card(1797653018271, 'DRACULA DEFEATED', 'HARD', 1.0, ('24:07:40', '50', '12,548', '396,855', '10,253'), 4.0),
+         a_card(1795300000000, 'DRACULA DEFEATED', 'NORMAL', 0.81, ('13:22:05', '41', '5,310', '182,440', '61,020'), 6.0)]
+SIGNED = dict(BASE, ra=RA_ON, cards=len(CARDS))
 # CONTROLLER BUTTONS: the rows as Keymap.describe gives them on the Duo, the defaults (tests/menutest.py's)
 BINDS = [{'name': n, 'keys': ks} for n, ks in (
     ('UP', ['D-PAD UP']), ('DOWN', ['D-PAD DOWN']), ('LEFT', ['D-PAD LEFT']), ('RIGHT', ['D-PAD RIGHT']), ('A', ['A']),
@@ -145,6 +160,7 @@ HOST = """
 (function(){
   var s = 20261209; Math.random = function(){ s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
   window.__info = %s; window.__thumbs = %s; window.__ach = %s; window.__binds = %s; window.__calls = [];
+  window.__cards = %s;
   function I(){ var i = window.__info; i.dominus = i.screenMode === 3; i.wideSingle = i.screenMode === 4; }
   window.Host = {
     info: function(){ return JSON.stringify(window.__info); },
@@ -159,7 +175,11 @@ HOST = """
     resetBinds: function(){ __calls.push('reset'); },
     raOn: function(v){ __calls.push('raOn ' + v); }, raLogin: function(){ __calls.push('raLogin'); },
     raLogout: function(){ __calls.push('raLogout'); },
-    raList: function(){ return JSON.stringify(window.__ach); }
+    raList: function(){ return JSON.stringify(window.__ach); },
+    importSave: function(){ __calls.push('importSave'); }, exportSave: function(){ __calls.push('exportSave'); },
+    putBackSave: function(){ __calls.push('putBackSave'); },
+    cards: function(){ return JSON.stringify(window.__cards); },
+    dropCard: function(at){ var n = __cards.length; __cards = __cards.filter(function(c){ return String(c.at) !== at; }); return __cards.length < n; }
   };
 })();
 """
@@ -199,8 +219,16 @@ PAGES = [
      'running), LOAD picked.', BASE, [('to', 'SAVE STATES'), ('pad', 'ok')], 'SLOT 4 · EMPTY'),
     ('04 launcher, SAVE STATES, LOAD asks again', 'LOAD pressed once on slot 1: SURE?, press again to load.',
      BASE, [('to', 'SAVE STATES'), ('pad', 'ok'), ('pad', 'ok')], 'PRESS AGAIN TO LOAD SLOT 1'),
-    ('05 SETTINGS', 'SETTINGS as the app starts: SCREENS WIDE with its BORDERS row, every setting at its default.',
-     BASE, SETTINGS, 'HELD DROPS IN GREEN: ON'),
+    ('05 SETTINGS', 'SETTINGS as the app starts (0.58: in pages), no card signed yet.',
+     BASE, SETTINGS, 'CONTROLLER BUTTONS'),
+    ('05a SETTINGS, PICTURE', 'PICTURE: SCREEN LAYOUT at WIDE, with its BORDERS row, SMOOTH PICTURE.',
+     dict(BASE, wideShape='16:9'), SETTINGS + [('to', 'PICTURE'), ('pad', 'ok')], 'BORDERS: GILDED FRAME'),
+    ('05b SETTINGS, GAMEPLAY', 'GAMEPLAY: BOSS HELP and REWIND.',
+     BASE, SETTINGS + [('to', 'GAMEPLAY'), ('pad', 'ok')], 'BOSS HELP: HP BAR AND HINTS'),
+    ('05c SETTINGS, LINK PANEL', 'LINK PANEL: TAB SIZE and the two DROPS settings.',
+     BASE, SETTINGS + [('to', 'LINK PANEL'), ('pad', 'ok')], 'TAB SIZE: NORMAL'),
+    ('05d SETTINGS, SAVE FILE', 'SAVE FILE, the launcher only: IMPORT and EXPORT.',
+     dict(BASE, saveFile={'has': True, 'date': 'DEC 8 22:40', 'games': 'A GAME IN SLOT 1'}), SETTINGS + [('to', 'SAVE FILE'), ('pad', 'ok')], 'IN USE: CHANGED DEC 8 22:40'),
     ('06 SETTINGS, CONTROLLER BUTTONS', 'CONTROLLER BUTTONS: the functions in two columns, the COMBOS column, the '
      'default keys.', BASE, SETTINGS + [('to', 'CONTROLLER BUTTONS'), ('pad', 'ok')], 'BACK TO DEFAULTS'),
     ('07 SETTINGS, CONTROLLER BUTTONS, waiting for a key', 'QUICK SAVE picked: its row waits for the new button.',
@@ -220,6 +248,12 @@ PAGES = [
     ('13 pause menu, SETTINGS, RETROACHIEVEMENTS, on', 'SETTINGS > RETROACHIEVEMENTS on: logged in (as the '
      'stand-in PLAYER), the set loaded, what is sent.',
      PAUSE, SETTINGS + [('to', 'RETROACHIEVEMENTS'), ('pad', 'ok')], 'LOGGED IN AS PLAYER'),
+    ('14 SETTINGS, a card signed', 'The launcher\'s SETTINGS at its fullest: a THE END card signed and RetroAchievements on.',
+     SIGNED, SETTINGS + [('to', 'SIGNED CARDS')], 'SIGNED CARDS'),
+    ('15 SETTINGS, SIGNED CARDS', 'SIGNED CARDS: the newest card, the run\'s numbers, the ten maps, the signature (made up) and DELETE.',
+     SIGNED, SETTINGS + [('to', 'SIGNED CARDS'), ('pad', 'ok')], '1 OF 2'),
+    ('16 SETTINGS, SIGNED CARDS, DELETE asks again', 'DELETE pressed once: SURE?, press again to delete the card.',
+     SIGNED, SETTINGS + [('to', 'SIGNED CARDS'), ('pad', 'ok'), ('pad', 'up'), ('pad', 'ok')], 'PRESS AGAIN TO DELETE THIS CARD'),
 ]
 if A.only:
     PAGES = [p for p in PAGES if A.only.lower() in p[0].lower()]
@@ -237,7 +271,7 @@ with sync_playwright() as p:
         pg = b.new_page(viewport={'width': W, 'height': H}, device_scale_factor=1)
         pg.on('pageerror', lambda e: errors.append('page error: ' + str(e)))
         pg.on('console', lambda m: m.type == 'error' and errors.append('console: ' + m.text))
-        pg.add_init_script(HOST % (json.dumps(info), json.dumps(THUMBS), json.dumps(ACH), json.dumps(BINDS)))
+        pg.add_init_script(HOST % (json.dumps(info), json.dumps(THUMBS), json.dumps(ACH), json.dumps(BINDS), json.dumps(CARDS)))
         t0 = datetime.datetime(2026, 12, 9, 20, 0)
         pg.clock.install(time=t0)
         pg.clock.pause_at(t0 + datetime.timedelta(seconds=1))   # paused before the page: no frame on real time
@@ -288,7 +322,8 @@ if not A.only:
         f.write('\nStand-ins, not the user\'s: the Europe ROM, three save states with made-up dates (their pictures '
                 'are frames of the 0.34 showcase GIFs), RetroAchievements logged in as PLAYER with RA\'s public set '
                 '9407 and the showcase reels\' made-up unlocks. Not here: the app\'s own LOG IN box (an Android '
-                'dialog, not the page), other SCREENS modes\' SETTINGS rows, a failed or running login.\n\n'
+                'dialog, not the page), other SCREEN LAYOUTs\' PICTURE rows, a failed or running login. The signed '
+                'cards\' numbers and signatures are made up.\n\n'
                 'The save state pictures are game art and the badges are RetroAchievements\': local only, never in '
                 'chat, on a page or in a repo.\n')
 

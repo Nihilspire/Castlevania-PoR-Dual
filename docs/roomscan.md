@@ -415,6 +415,30 @@ run again at all four widths against the last ones (tags `j43` / `i43`, `j16` / 
   over). The jolt log has 543 lines in 12 rooms; in the other six (7:0:1 by 2, 0:1:21, 9:0:8, 9:0:15, 2:2:3, 7:1:17)
   no pixel changed. So the correction never fires in ordinary walking or panning.
 
+## 0.53 (Dec 18): 3D scenery's rate from the game's code, the sky's pieces, the rooms of paintings, 3D things
+
+`wide3d.c` `k_object`, `persp_near` and the sky's pieces at any depth (`docs/widescreen.md` "0.53"). The scan run again
+at all four widths against 0.51's (tags `k43` / `j43` and so on), with `-E POR_WIDE_PERSPK=1`:
+
+- **16:9**: every game screen identical; **44 of 3,709 wide pictures changed**, all at a moved room end and all in rooms
+  with such scenery. Eight by a lot (25,007-41,039 px): the first shot at the left end of 7:1:5, 7:1:7, 7:1:18, 8:0:3,
+  8:2:2, 8:2:4, 8:2:15 and 1:0:1, where 0.52 had no rate yet. Fourteen by 404-4,708 px: the 3D things of 9:0:24,
+  9:0:33, 7:0:5 and 1:2:16. Twenty-two by 1-44 px: the rate exact instead of learnt (245.266 against 245.27).
+- **Against the game's own screen** (`endcmp.py`, 2,057 room-end shots): 25 closer, 1 further (7:0:5's left end, 28,144
+  -> 28,147: noise), the rest the same. The walls' rooms by 2,700-5,100 px each.
+- **The rate's source** in all 806 rooms: the object in the 35 rooms that have one, learnt in none.
+- **The other widths**: every game screen identical at each; 17 of 3,709 changed at 3:2, 54 at 16:10, 52 at 5:3, the
+  same rooms and the same kinds (more one-pixel ones where a wall's edge falls on the picture's last column).
+- **After the painting rooms' backdrop was added** the four scans again (`k*`; those numbers above are the ones before
+  it): against them exactly 25 pictures changed at each width, the five shots of each of the five painting rooms
+  (0:11:0, 2:2:22, 4:1:7, 6:0:6, 8:0:8); every game screen identical. In all, against 0.51: 69, 42, 79 and 77 of 3,709
+  at 16:9, 3:2, 16:10 and 5:3. With the view not moved (shift 0) only the sides change, where the curtain used to stop.
+  `endcmp.py` calls 20 of the 25 further from the game's own screen, as it must: 0.52 moved the backdrop with the
+  room, which is that screen shifted; the game slides it there, and the wide picture now holds it still.
+- **What the scan can't see:** a room's walls sliding between two shots (it pans, then shoots), a moon that lets go
+  after 4 seconds (it shoots within 2), and anything that depends on coming in by a door (it warps). Those were
+  checked by walks (`tests/roomend/README.md` "0.53").
+
 ## Other checks
 
 - **Middle and stop**: no shot in either run. The middle is the game's own screen at shift 0, and the
