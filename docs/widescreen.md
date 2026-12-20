@@ -2,6 +2,34 @@
 
 Measured on the desktop driver (2026-11-30). Pictures: `..\Renders\dev\wide*.png` (game art, local only).
 
+## 0.62 (Dec 20): rings, lines and the charging gauge at a room's end
+
+Found with the Eye for Decay's rings (`tests/rings/README.md` has the main fault, quads with no thickness). The game's routines that
+draw effects without a texture (ring, arc, line; USA `0x020069E0`, `0x020066D0`, `0x02006C94`) place their quads by the game's camera, as things in
+the room, but tag them 0 (polygon attributes `0x80C0`) like the HUD. Two faults came of it in WIDE:
+
+- at a room's end they stayed put with the HUD, up to 43 px off what they mark;
+- a piece passing through the HUD's corner was taken for the HUD (`hud_run`) and moved over with it, which cut Charlotte's green wave.
+
+`effect_run` (`wide3d.c`) knows them: attributes `0x80C0` in the low half, separate quads, w 4096, no texture, z -3400 or behind. `hud_run`
+leaves them and `por_wide3d_commit` moves them with the room. Two traps, both caught by the every-frame scan:
+
+- **the texture setting can come from the batch before** (`run_texture_param`): "none given in this batch" read as "no texture" moved the
+  partner's portrait frame;
+- **the menu layer has plain quads too:** the talk box's backing (polygon ID 20, alpha 16), the black of a fade, the fill of the gauge over a
+  caster (ID 11). They stand at z -4096 to -3800, the room's effects at -2800 and behind, so depth tells them apart.
+
+**The gauge over Charlotte as she charges a spell** is the one thing of the menu layer that stands in the room: five 8 x 8 quads of the common
+sprites (attributes `001f80c0`, texture `2e403800` on both ROMs, z -3986 to -3980), the fill (polygon ID 11, no texture, z -4089 and -4096) and,
+once full, the flash round it (ID 11 with alpha 0, z -4096). Tagged 0, it stayed up to 43 px off her head at a room's end. `effect_run` takes
+these too, by attributes and texture, at the menu layer's depth. Nothing else in 806 rooms, 24 fights and every cast has them
+(`POR_WIDE_GAUGE=1` logs every plain or gauge quad of the menu layer and what it was taken for).
+
+**Checked:** `rings.py place` (the rings' centre on the wall at three room ends and mid-room, USA and Europe; 0.61 fails), and
+`stripscan.py` at 16:9 against 0.61: 1,107 of 228,154 frames changed, in 17 rooms, each looked at: only lines,
+sparks and splashes; `offcheck.sh` 88 of 88; 24 boss fights and every spell and sub-weapon against 0.61. Then, with the gauge: README "0.62".
+Desktop switches: `POR_LINES=1` logs each thin quad drawn, `POR_NO_LINES=1` and `POR_WIDE_OLDRINGS=1` are the old ways.
+
 ## 0.55 (Dec 19): the sub-weapon box in the other modes
 
 The user: "The box around the SUBWEAPON in ritcher mode breaks in WIDE rooms". Richter, Maria and Old Axe Armor have a box

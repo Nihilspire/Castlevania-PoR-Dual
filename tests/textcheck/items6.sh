@@ -13,7 +13,7 @@ open('/home/nihilspire/por-work/dumps/shop1000.bin', 'wb').write(ram)
 EOF
 mkdir -p ~/por-work/quest14
 for ram in shop shop1000; do
-for spec in "1100x960" "768x696 --minscale=3 --fixed=1" "768x1080 --minscale=3" "1651x1080"; do
+for spec in "1100x960" "768x540 --minscale=3 --fixed=1" "768x1080 --minscale=3" "1651x1080"; do
   set -- $spec; sz=$1; shift
   echo "== $ram $sz $*"
   python3 tests/linktest.py ~/por-work/rom.nds $D/$ram.bin ~/por-work/quest14/${ram}_$sz --size=$sz "$@" --tabs=drops \
@@ -21,4 +21,4 @@ for spec in "1100x960" "768x696 --minscale=3 --fixed=1" "768x1080 --minscale=3" 
 done; done
 S=${SCRATCH:-/tmp}
 python3 ~/por-work/show/pair2.py $S/shopview.png ~/por-work/quest14/shop_1100x960_drops.png ~/por-work/quest14/shop1000_1100x960_drops.png
-python3 ~/por-work/show/pair2.py $S/shopview3.png ~/por-work/quest14/shop_768x696_drops.png ~/por-work/quest14/shop1000_768x1080_drops.png
+python3 ~/por-work/show/pair2.py $S/shopview3.png ~/por-work/quest14/shop_768x540_drops.png ~/por-work/quest14/shop1000_768x1080_drops.png

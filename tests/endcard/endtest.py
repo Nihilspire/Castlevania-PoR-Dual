@@ -504,7 +504,7 @@ def bad(b):
 
 
 SHAPES = [((1100, 960), 0, False, 'lower display'), ((1651, 1080), 0, False, 'ORIGINAL top display'),
-          ((768, 696), 3, True, 'DOMINUS column'), ((768, 1080), 3, False, 'WIDE SINGLE SCREEN drawer'),
+          ((768, 540), 3, True, 'DOMINUS column'), ((768, 1080), 3, False, 'WIDE SINGLE SCREEN drawer'),
           ((512, 640), 2, False, 'Konkr drawer'), ((1024, 1440), 4, False, '1440p drawer')]
 
 
@@ -551,13 +551,13 @@ FULL = {'lower display': (1280, 960), 'ORIGINAL top display': (1920, 1080), 'DOM
 # MainActivity's layouts: name, the panel, the display, minScale, fixed, density (px per dp)
 PADS = [('Duo WIDE, lower display', (1100, 960), (1280, 960), 0, False, 2.0),
         ('Duo ORIGINAL, top display', (1651, 1080), (1920, 1080), 0, False, 2.31),
-        ('Duo DOMINUS', (768, 696), (1920, 1080), 3, True, 2.31),
+        ('Duo DOMINUS', (768, 540), (1920, 1080), 3, True, 2.31),
         ('Duo WIDE SINGLE SCREEN', (768, 1080), (1920, 1080), 3, False, 2.31),
         ('Konkr WIDE SINGLE SCREEN', (512, 640), (960, 640), 2, False, 1.5),
-        ('Konkr DOMINUS', (384, 448), (960, 640), 2, True, 1.5),
+        ('Konkr DOMINUS', (384, 320), (960, 640), 2, True, 1.5),
         ('Konkr WIDE, the panel beside the game', (275, 640), (960, 640), 0, False, 1.5),
         ('Pocket S WIDE SINGLE SCREEN', (1024, 1440), (2560, 1440), 4, False, 3.0),
-        ('Pocket S DOMINUS', (1024, 1056), (2560, 1440), 4, True, 3.0)]
+        ('Pocket S DOMINUS', (1024, 720), (2560, 1440), 4, True, 3.0)]
 
 
 def pads(b):

@@ -83,7 +83,7 @@ port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 # konkr: WIDE SINGLE SCREEN's drawer on a one-display 960 x 640 handheld (0.40: panelScale() 2, the drawer 512 px)
-VIEWS = {'low': (1100, 960, 0, False), 'dom': (768, 696, 3, True), 'drawer': (768, 1080, 3, False),
+VIEWS = {'low': (1100, 960, 0, False), 'dom': (768, 540, 3, True), 'drawer': (768, 1080, 3, False),
          'konkr': (512, 640, 2, False)}
 modes = [m for _, m in c['layout']]
 need = sorted({clips.view_of(m) for m in modes} | ({'low'} if c.get('device') != 'konkr' else set()))

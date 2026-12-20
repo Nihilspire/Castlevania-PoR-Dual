@@ -7,7 +7,7 @@ cd "$P"
 O=${POR_WORK:-$HOME/por-work}/talk
 fail=0
 for d in k3 room rand; do
-  for spec in "1100x960" "1651x1080" "768x696 --minscale=3 --fixed=1" "768x1080 --minscale=3"; do
+  for spec in "1100x960" "1651x1080" "768x540 --minscale=3 --fixed=1" "768x1080 --minscale=3"; do
     set -- $spec
     sz=$1; shift
     echo "== $d $sz $*"

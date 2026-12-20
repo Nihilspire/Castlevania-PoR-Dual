@@ -8,7 +8,7 @@ D=~/por-work/dumps
 python3 ~/por-work/show/mkpartial.py $D/newgame_entrance.bin $D/partial.bin > /dev/null
 python3 ~/por-work/show/mkshop.py $D/partial.bin $D/shop.bin
 mkdir -p ~/por-work/quest14
-for spec in "1100x960" "768x696 --minscale=3 --fixed=1" "768x1080 --minscale=3" "1651x1080"; do
+for spec in "1100x960" "768x540 --minscale=3 --fixed=1" "768x1080 --minscale=3" "1651x1080"; do
   set -- $spec; sz=$1; shift
   echo "== shop $sz $*"
   python3 tests/linktest.py ~/por-work/rom.nds $D/shop.bin ~/por-work/quest14/shop_$sz --size=$sz "$@" --tabs=quests,drops --quest=24 \
@@ -18,5 +18,5 @@ echo "== not in a shop (partial)"
 python3 tests/linktest.py ~/por-work/rom.nds $D/partial.bin ~/por-work/quest14/play --size=1100x960 --tabs=quests --quest=24 \
    --eval="'panel opened: ' + window.__panel" 2>&1 | grep -E '^(eval|ok|PAGE)'
 S=${SCRATCH:-/tmp}
-python3 ~/por-work/show/pair2.py $S/quest14.png ~/por-work/quest14/shop_1100x960_quests.png ~/por-work/quest14/shop_768x696_quests.png
+python3 ~/por-work/show/pair2.py $S/quest14.png ~/por-work/quest14/shop_1100x960_quests.png ~/por-work/quest14/shop_768x540_quests.png
 cp ~/por-work/quest14/shop_1100x960_drops.png $S/quest14_drops.png

@@ -53,7 +53,7 @@ import java.util.Locale;
 /** Portrait of Ruin Dual: the game (the DS lower screen, where it's played) on this display, the DS upper screen
  *  (map and status) with the Link page sliding over it on the second display. */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.59";
+    static final String VERSION = "0.62";
     static final int PICK_ROM = 7, PICK_SAVE = 8, MAKE_SAVE = 9;   // 0.37: SAVE FILE's IMPORT and EXPORT
     static final int SLOT_AUTO = 8, SLOT_QUICK = 7;   // core state slots; the player's are 1-4
     /** SCREENS (0.6, the user's three): ORIGINAL as on the DS (the map on the top display, the game on the
@@ -61,8 +61,10 @@ public class MainActivity extends Activity {
      *  0.36 at its display's shape, wideFit: 16:9 on the Duo, 3:2 on a 960 x 640 screen).
      *  Portrait of Ruin is played on the DS's lower screen.
      *  DOMINUS (0.9 as SINGLE SCREEN, named for the Dominus Collection's layout the user asked for):
-     *  everything on the main display, the game on the left at 4:3, the Link panel always open at the top
-     *  right (L2 does nothing), the DS's other screen (map and status) below it; a second display stays black.
+     *  everything on the main display, the game on the left at 4:3, the DS's other screen (the map) at the top right
+     *  and the Link panel, always open, at the bottom right (0.61, as the official collection has its three; the panel
+     *  was above the map till then; L2 does nothing); with the panel off the game's status page there, the one SELECT
+     *  swaps the map for (StatusPage). A second display stays black.
      *  R2 swaps the DS screens (0.10, the user's): ORIGINAL and SWAPPED into each other; in WIDE and DOMINUS
      *  the `swap` pref (WIDE: the game on the lower display, at its shape since 0.36, the map on top; DOMINUS: the map large
      *  on the left, the game in its place). Picking a mode in SETTINGS clears `swap`.
@@ -161,6 +163,32 @@ public class MainActivity extends Activity {
     boolean oneDisplay() { return dominus() || wideSingle(); }
     boolean wideRender() { int m = screenMode(); return m == SCREEN_WIDE || m == SCREEN_WIDE_SINGLE; }
 
+    /** SETTINGS > LINK PANEL > LINK PANEL (0.60, the user: "Let's have an option to disable the link panel. If disabled,
+     *  the slide out panel is the second screen"; ON by default). Off: WIDE SINGLE SCREEN's drawer holds the DS screen that
+     *  isn't filling the display (sideScreen), DOMINUS has the game's status page in the panel's place (0.61, statusOn),
+     *  and the layouts that show both DS screens anyway have no drawer and no tab. The page is asked for nothing and told
+     *  nothing meanwhile (LinkBridge), but for the status page, which it draws. */
+    boolean linkOn() { return prefs.getBoolean("linkOn", true); }
+    /** The game's status page beside its map (0.61, StatusPage): DOMINUS with the LINK panel off. */
+    final StatusPage status = new StatusPage();
+    boolean statusMode() { return dominus() && !linkOn(); }
+    /** It's up: there is one to show (a game, not in the other modes). The panel's page draws it in the panel's place. */
+    boolean statusOn() { return statusMode() && running && status.shown; }
+
+    /** The DS screen in WIDE SINGLE SCREEN's drawer with the LINK panel off: the map, or with R2's swap the game; else null. */
+    ScreenView sideScreen() { return !wideSingle() || linkOn() ? null : swapped() ? game : map; }
+    /** Nothing slides in: DOMINUS, where all is always shown, and with the LINK panel off every layout but WIDE SINGLE SCREEN. */
+    boolean noDrawer() { return dominus() || !linkOn() && !wideSingle(); }
+    /** The gilt edge round the DS screen in the drawer, in px (the Duo 4, the Konkr 3, the Pocket S 5). */
+    int sideFrame() { return panelScale() + 1; }
+    /** Where that drawer is on a w x h display: a 4:3 picture pw wide (as wide as the panel: the DS screen at 3x on the
+     *  Duo, 2x on the Konkr, 4x on the Pocket S) in an edge f px wide, at the right, halfway down; t: 0 shut to 1 open. */
+    static int[] sideRect(int w, int h, int pw, int f, float t) {
+        pw = Math.min(pw, Math.min(w - 2 * f, (h - 2 * f) * 4 / 3));
+        int bw = pw + 2 * f, bh = pw * 3 / 4 + 2 * f, x = (int) (w - bw * t), y = (h - bh) / 2;
+        return new int[] { x, y, x + bw, y + bh };
+    }
+
     /** R2: the DS screens trade places (in WIDE SINGLE SCREEN the map takes the game's place). */
     void swapScreens() {
         int m = screenMode();
@@ -203,7 +231,7 @@ public class MainActivity extends Activity {
 
     /** The page's SAVE asks for the small box, its tap for the whole drawer again (LinkBridge.panelCompact). */
     void setPanelCompact(boolean on) {
-        if (on && !(wideSingle() && panelOpen)) on = false;
+        if (on && !(linkOn() && wideSingle() && panelOpen)) on = false;
         if (panelCompact == on && !panelFull) return;
         panelCompact = on;
         panelFull = false;   // 0.57: SAVE on the pad goes straight to the box
@@ -222,7 +250,7 @@ public class MainActivity extends Activity {
 
     /** The page's pad opens and folds (LinkBridge.panelFull). */
     void setPanelFull(boolean on) {
-        if (on && (menuOpen || !(dominus() || panelOpen))) on = false;
+        if (on && (menuOpen || !linkOn() || !(dominus() || panelOpen))) on = false;
         if (panelFull == on) return;
         panelFull = on;
         if (on) panelCompact = false;
@@ -245,18 +273,26 @@ public class MainActivity extends Activity {
     /** BACK and PAUSE MENU: the signing pad folds first (0.57), then the panel shuts, then the menu opens. */
     void stepBack() { if (panelFull) dropFull(); else if (panelOpen) setPanel(false); else openMenu(); }
 
-    /** DOMINUS on a w x h window: { game, panel, map } as left, top, right, bottom. The game gets 60% of
-     *  the width at most (4:3, as tall as fits: 1152 x 864 of the Duo's 1920 x 1080, 4.5x; 0.9-0.10 gave it
-     *  two thirds, 5x, and the panel a column too narrow to read at 3x), the column on its right the rest;
-     *  the map at its bottom at a whole multiple of 192 rows up to 36% of the height (384, 2x, there), the
-     *  panel above it (768 x 696: a 256 x 232 page at 3x). Swapped, the game and the map trade rectangles.
-     *  WIDE SINGLE SCREEN's drawer is this column, or PANEL_COLS of the panel's columns if wider (0.40). */
+    /** DOMINUS on a w x h window: { game, panel, map } as left, top, right, bottom (0.61; the user: "Here is how the
+     *  official DOMINUS layouts. You can see MAP is upper right and half the size of the gap to the right of the GAME
+     *  window. In our DOMINUS, Move link panel to bottom right"). The game gets 60% of the width at most (4:3, as tall as
+     *  fits: 1152 x 864 of the Duo's 1920 x 1080, 4.5x; 0.9-0.10 gave it two thirds, 5x, and the panel a column too narrow
+     *  to read at 3x), the column on its right the rest: the map in its upper half (720 x 540 there), the panel in the
+     *  lower (768 x 540: a 256 x 180 page at 3x; the page has a layout for one so short). Swapped, the game and the map
+     *  trade rectangles. WIDE SINGLE SCREEN's drawer is this column, or PANEL_COLS of the panel's columns if wider (0.40). */
     static int[][] dominusRects(int w, int h) {
         int gw = Math.min(h * 4 / 3, w * 3 / 5);
-        int cw = w - gw;
-        int fit = Math.min(cw * 3 / 4, h * 36 / 100);
-        int mh = fit >= 192 ? (fit / 192) * 192 : fit;
-        return new int[][] { { 0, 0, gw, h }, { gw, 0, w, h - mh }, { gw, h - mh, w, h } };
+        return new int[][] { { 0, 0, gw, h }, { gw, h / 2, w, h }, { gw, 0, w, h / 2 } };
+    }
+
+    /** DOMINUS with the LINK panel off, as the official collection has it (0.61): the game on two thirds of the width, the
+     *  map and the status page a quarter of its size each beside it, the three edge to edge and centred on the display
+     *  (the Duo: 1280 x 960, 5x, and 640 x 480 twice, 2.5x). No status page (the other modes, or no game): the map alone,
+     *  halfway down. */
+    static int[][] dominusThree(int w, int h, boolean page) {
+        int bh = Math.min(h, w / 2), bw = bh * 2, x = (w - bw) / 2, y = (h - bh) / 2, gw = bh * 4 / 3, half = bh / 2;
+        int my = page ? y : y + (bh - half) / 2;
+        return new int[][] { { x, y, x + gw, y + bh }, { x + gw, y + half, x + bw, y + bh }, { x + gw, my, x + bw, my + half } };
     }
 
     /** BORDERS beside one-screen rooms and full-screen pages (0.4, the user's pick from renders to come):
@@ -437,8 +473,8 @@ public class MainActivity extends Activity {
     /** Puts the game and the map on their displays for SCREENS. The Link panel and its tab always go with the
      *  map, so the panel never covers the game; the menu stays over the top display. DOMINUS puts all
      *  three on the top display (Pane.onLayout places them) and leaves lowPane empty: on a second display
-     *  black, beside the game on one display hidden; WIDE SINGLE SCREEN the same, the panel and map in
-     *  the drawer. */
+     *  black, beside the game on one display hidden; WIDE SINGLE SCREEN the same, the panel (or with it off the
+     *  other DS screen) in the drawer. */
     void arrangeViews() {
         boolean one = oneDisplay();
         boolean below = gameBelow();
@@ -456,7 +492,12 @@ public class MainActivity extends Activity {
             info.addView(link, at);
             info.addView(tab, at + 1);
         }
-        if (dominus() && panelOpen) { panelOpen = false; panelT = 0; if (slide != null) slide.cancel(); }
+        ScreenView side = sideScreen(), full = side == game ? map : game;
+        if (side != null && topPane.indexOfChild(side) < topPane.indexOfChild(full)) {   // 0.60: the drawer's over the other
+            topPane.removeView(side);
+            topPane.addView(side, topPane.indexOfChild(full) + 1);
+        }
+        if (noDrawer() && panelOpen) { panelOpen = false; panelT = 0; if (slide != null) slide.cancel(); }
         if (!wideSingle()) dropCompact();   // 0.44: the small box is WIDE SINGLE SCREEN's alone
         if (panelFull && !dominus() && !panelOpen) dropFull();
         sizePanel();                        // 0.57: the pad up as a display or the mode changes
@@ -499,11 +540,15 @@ public class MainActivity extends Activity {
                     int x = (int) (w - s[0] * panelT), y = (h - s[1]) / 2;
                     return new int[] { x, y, x + s[0], y + s[1] };
                 }
-                int dw = Math.min(w, Math.max(r[1][2] - r[1][0], PANEL_COLS * panelScale())), x = (int) (w - dw * panelT);
+                int dw = Math.min(w, Math.max(r[1][2] - r[1][0], PANEL_COLS * panelScale()));
+                ScreenView side = sideScreen();
+                if (side != null && v == side) return sideRect(w, h, dw, sideFrame(), panelT);   // 0.60: the LINK panel off
+                int x = side != null ? w : (int) (w - dw * panelT);
                 if (v == link) return new int[] { x, 0, x + dw, h };
                 return new int[] { 0, 0, w, h };
             }
             boolean sw = swapped();
+            if (!linkOn()) r = dominusThree(w, h, statusOn());   // 0.61
             if (v == game) return r[sw ? 2 : 0];
             if (v == link) return r[1];
             if (v == map) return r[sw ? 0 : 2];
@@ -511,18 +556,23 @@ public class MainActivity extends Activity {
         }
         @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
             int w = r - l, h = b - t;
+            boolean on = linkOn();
+            ScreenView side = this == topPane ? sideScreen() : null;
+            for (ScreenView s : new ScreenView[] { game, map })
+                if (s.getParent() == this) { s.frame = s == side ? sideFrame() : 0; s.solid = s == side; }
             if (split()) {
                 for (int i = 0; i < getChildCount(); i++) {
                     View v = getChildAt(i);
                     if (v == tab) { tab.setVisibility(View.INVISIBLE); tab.layout(0, 0, 0, 0); continue; }
                     int[] q = rectOf(v, w, h);
                     v.layout(q[0], q[1], q[2], q[3]);
-                    if (v == link || v == map || v == game) v.setVisibility(View.VISIBLE);
+                    if (v == link) link.setVisibility(on || statusOn() ? View.VISIBLE : View.INVISIBLE);
+                    else if (v == map || v == game) v.setVisibility(View.VISIBLE);
                 }
                 return;
             }
             if (drawer()) {
-                int[] lq = rectOf(link, w, h);
+                int[] lq = rectOf(side != null ? side : link, w, h);   // what slides in
                 boolean sw = swapped();
                 for (int i = 0; i < getChildCount(); i++) {
                     View v = getChildAt(i);
@@ -534,7 +584,8 @@ public class MainActivity extends Activity {
                     }
                     int[] q = rectOf(v, w, h);
                     v.layout(q[0], q[1], q[2], q[3]);
-                    if (v == link) link.setVisibility(panelT > 0f ? View.VISIBLE : View.INVISIBLE);
+                    if (v == link) link.setVisibility(on && panelT > 0f ? View.VISIBLE : View.INVISIBLE);
+                    else if (v == side) side.setVisibility(panelT > 0f ? View.VISIBLE : View.INVISIBLE);
                     else if (v == game) game.setVisibility(sw ? View.INVISIBLE : View.VISIBLE);
                     else if (v == map) map.setVisibility(sw ? View.VISIBLE : View.INVISIBLE);
                 }
@@ -548,10 +599,10 @@ public class MainActivity extends Activity {
                 View v = getChildAt(i);
                 if (v == link) {
                     link.layout(panelFull ? 0 : x, 0, panelFull ? w : x + pw, h);
-                    link.setVisibility(panelT > 0f ? View.VISIBLE : View.INVISIBLE);
+                    link.setVisibility(on && panelT > 0f ? View.VISIBLE : View.INVISIBLE);
                 } else if (v == tab) {
                     tab.place(x, h);
-                    tab.setVisibility(started && !menuOpen && !panelFull ? View.VISIBLE : View.INVISIBLE);
+                    tab.setVisibility(on && started && !menuOpen && !panelFull ? View.VISIBLE : View.INVISIBLE);
                     tab.invalidate();
                 } else {
                     v.layout(0, 0, w, h);
@@ -676,7 +727,7 @@ public class MainActivity extends Activity {
 
     void setPanel(boolean open) {
         if (!started && open) return;
-        if (dominus()) return;   // always shown there; L2 does nothing
+        if (noDrawer()) return;   // DOMINUS: always shown there, L2 does nothing; 0.60: nor with the LINK panel off
         if (open && panelFull) return;   // 0.57: open already, its signing pad up
         if (!open && (panelCompact || panelFull)) {
             // 0.44: the small box goes at once (a slide would grow it to the whole drawer first), and the card with it;
@@ -698,7 +749,7 @@ public class MainActivity extends Activity {
             public void onAnimationUpdate(ValueAnimator a) { panelT = (Float) a.getAnimatedValue(); infoPane().requestLayout(); }
         });
         slide.start();
-        evalLink("window.onPanel&&onPanel(" + open + ")");
+        if (linkOn()) evalLink("window.onPanel&&onPanel(" + open + ")");   // 0.60: else the drawer is a DS screen
     }
 
     // ------------------------------------------------------------------ the core
@@ -710,7 +761,7 @@ public class MainActivity extends Activity {
             if (!running) return;
             if (rwKey || rwCombo) rewindMsg();
             boolean cur = cursorFrame();   // 0.56: the Sisters by pad
-            Native.input(menuOpen ? 0 : (keyBits | axisBits), cur || touchDown && !menuOpen, cur ? cursor.tx : touchX, cur ? cursor.ty : touchY);
+            Native.input(menuOpen ? 0 : statusFrame(keyBits | axisBits), cur || touchDown && !menuOpen, cur ? cursor.tx : touchX, cur ? cursor.ty : touchY);
             Native.frame(gameBuf, mapBuf, info);
             int w = info[0];
             // 0.55: a game just started (START GAME, CONTINUE, a state loaded) has no picture until the core's first
@@ -726,6 +777,17 @@ public class MainActivity extends Activity {
             planFrame();
         }
     };
+
+    /** DOMINUS with the LINK panel off (0.61): the keys for the game this frame, SELECT kept from it while both its upper
+     *  pages are up, and the layout made again as the status page comes and goes. */
+    int statusFrame(int keys) {
+        if (!statusMode()) { status.clear(); return keys; }
+        boolean was = status.shown;
+        keys = status.frame(statusRam, keys);
+        if (status.shown != was) { topPane.requestLayout(); evalLink("window.relayout&&relayout()"); }
+        return keys;
+    }
+    final StatusPage.Ram statusRam = new StatusPage.Ram() { public byte[] read(int a, int n) { return Native.ram(a, n); } };
 
     // ------------------------------------------------------------------ the other modes (0.56)
 
@@ -764,9 +826,13 @@ public class MainActivity extends Activity {
     float stickX, stickY;
     boolean cursorSaid;
 
+    /** SETTINGS > GAMEPLAY > SISTERS ON CONTROLLER (0.60, the user: "Also have controller Sisters a toggle in settings, on by
+     *  default"). Off: no cursor and no touch from R, only the finger's. */
+    boolean sisterPad() { return prefs.getBoolean("sisterPad", true); }
+
     /** One frame of it; whether it has the touch. A finger on the screen comes first. */
     boolean cursorFrame() {
-        boolean on = run.sisters() && !menuOpen && !touchDown;
+        boolean on = run.sisters() && !menuOpen && !touchDown && sisterPad();
         long now = android.os.SystemClock.uptimeMillis();
         cursor.step(now, on, run.lead, stickX, stickY, (keyBits & Ds.R) != 0);
         game.setCursor(cursor.alpha(now), cursor.x, cursor.y, cursor.lead, cursor.down);
@@ -856,7 +922,9 @@ public class MainActivity extends Activity {
         String[] lines = null;
         boolean held = false, got = false;
         synchronized (plan) {
-            if (plan.g >= 0 && planName.length() > 0 && !altMode) {   // 0.56: not in the other modes (nothing drops there)
+            // 0.56: not in the other modes (nothing drops there); 0.60: nor with the LINK panel off, where STOP is (the
+            // target stays and its kills still count)
+            if (plan.g >= 0 && planName.length() > 0 && !altMode && linkOn()) {
                 int h = Math.max(0, plan.heldNow >= 0 ? plan.heldNow : plan.held);
                 held = h > 0;
                 got = plan.got >= 0 && h > plan.held;
@@ -921,7 +989,7 @@ public class MainActivity extends Activity {
         if (boss.frame(bossRam)) bossJson = boss.json();
         game.setBosses(boss.keys, boss.hp, boss.max, boss.names());
         // a fight starts in WIDE SINGLE SCREEN: the panel is a drawer over the game, so it doesn't open itself there
-        if (!was && boss.keys.length > 0 && help == BOSS_ALL && wideSingle() && !panelOpen) game.showOsd("BOSS HINT IN THE LINK PANEL");
+        if (!was && boss.keys.length > 0 && help == BOSS_ALL && wideSingle() && !panelOpen && linkOn()) game.showOsd("BOSS HINT IN THE LINK PANEL");
     }
 
     /** No bosses: a new game, a ROM changed, BOSS HELP turned off. */
@@ -946,6 +1014,7 @@ public class MainActivity extends Activity {
             plan.begin();
         }
         synchronized (run) { run.begin(bossShift); }   // 0.56
+        status.shift = bossShift; status.clear();      // 0.61
         altMode = cursorSaid = false;
         applySettings();        // REWIND's setting too (Native.rewind); the core frees the last game's history
         // RetroAchievements (0.28): logged in and the set for this ROM asked for; START GAME starts its progress
@@ -976,6 +1045,7 @@ public class MainActivity extends Activity {
         Native.rewind(rewindOn(), REWIND_EVERY, REWIND_MB);
         holdRewind();
         if (topPane != null) arrangeViews();
+        planPush();   // 0.60: the pin goes with the LINK panel
     }
 
     static final int REWIND_EVERY = 2, REWIND_MB = 64;
@@ -1016,7 +1086,7 @@ public class MainActivity extends Activity {
         evalMenu("window.sleep&&sleep()");   // the launcher's night scene stops animating while hidden
         infoPane().requestLayout();
         if (running) { Native.pause(false); ra.resumed(); }
-        if (dominus()) evalLink("window.onPanel&&onPanel(true)");
+        if (dominus() && linkOn()) evalLink("window.onPanel&&onPanel(true)");
     }
 
     // ------------------------------------------------------------------ input
@@ -1660,6 +1730,8 @@ public class MainActivity extends Activity {
                 o.put("followKills", followKills());   // 0.34
                 o.put("markHeld", markHeld());         // 0.34
                 o.put("bossHelp", bossHelp());         // 0.38
+                o.put("linkOn", linkOn());             // 0.60
+                o.put("sisterPad", sisterPad());       // 0.60
                 o.put("second", presentation != null);
                 o.put("dominus", dominus());
                 o.put("wideSingle", wideSingle());
@@ -1735,13 +1807,16 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String rom(int off, int len) { return romB64(off, len); }
         @JavascriptInterface public boolean romReady() { return romOk(); }
-        @JavascriptInterface public boolean playing() { return running && !menuOpen; }
+        /** 0.60: never with the LINK panel off, so the page reads nothing then and asks for nothing. */
+        @JavascriptInterface public boolean playing() { return running && !menuOpen && linkOn(); }
         @JavascriptInterface public boolean dual() { return true; }
         @JavascriptInterface public String version() { return VERSION; }
-        @JavascriptInterface public void panel(final boolean open) { ui.post(new Runnable() { public void run() { setPanel(open); } }); }
+        @JavascriptInterface public void panel(final boolean open) { ui.post(new Runnable() { public void run() { if (linkOn()) setPanel(open); } }); }
         /** The page's smallest pixel scale: 3 in DOMINUS and the WIDE SINGLE SCREEN drawer (a 768-px column on
          *  the Duo's 1920 x 1080, ~400 ppi like its lower display, where the panel draws at 3x by width). */
         @JavascriptInterface public int minScale() { return oneDisplay() ? panelScale() : 0; }
+        /** The game's status page instead of the panel (0.61): 0 no, 1 as it is, 2 smoothed (as the DS screens beside it). */
+        @JavascriptInterface public int statusPage() { return !statusOn() ? 0 : game.smooth ? 2 : 1; }
         /** The panel can't be shut (DOMINUS): no back button in its text box. */
         @JavascriptInterface public boolean fixed() { return dominus(); }
         /** SETTINGS > TAB SIZE (0.26): 0 NORMAL, 1 LARGE, 2 LARGER. */
@@ -1752,14 +1827,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean markHeld() { return MainActivity.this.markHeld(); }
         /** BOSS HP (0.38): the bosses fought now, [{"id":138,"n":0,"hp":450,"max":600},...] (BossWatch.json), or []
          *  unless SETTINGS > BOSS HELP has the tips. */
-        @JavascriptInterface public String boss() { return bossHelp() == BOSS_ALL ? bossJson : "[]"; }
+        @JavascriptInterface public String boss() { return bossHelp() == BOSS_ALL && linkOn() ? bossJson : "[]"; }
         /** The BOSS page may open the panel itself as a fight starts: not where it's a drawer over the game (WIDE
          *  SINGLE SCREEN: an OSD says the tip is there instead). */
         @JavascriptInterface public boolean bossOpens() { return !wideSingle(); }
         /** The panel open now (0.38): a fight opening it shuts it again only if it opened it. */
-        @JavascriptInterface public boolean panelOpen() { return panelOpen; }
+        @JavascriptInterface public boolean panelOpen() { return panelOpen && linkOn(); }
         /** The panel is a drawer over the game, open (0.44, WIDE SINGLE SCREEN): THE END's SAVE shrinks it. */
-        @JavascriptInterface public boolean panelOn() { return wideSingle() && panelOpen; }
+        @JavascriptInterface public boolean panelOn() { return wideSingle() && panelOpen && linkOn(); }
         /** THE END's small box (0.44): on after SAVE, off when it's tapped or the card closes. */
         @JavascriptInterface public void panelCompact(final boolean on) { ui.post(new Runnable() { public void run() { setPanelCompact(on); } }); }
         /** THE END's signing pad (0.57): the panel over its whole display while it's up. */
@@ -1774,8 +1849,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean devUsed() { return devUsed; }
         /** The other modes' run (0.56), as RunWatch has it (RunWatch.json), or null in the main game. */
         @JavascriptInterface public String run() { synchronized (run) { return run.json(); } }
-        /** A pad with a right stick is there: RUN says how it plays the Sisters. */
-        @JavascriptInterface public boolean rightStick() { return MainActivity.this.rightStick(); }
+        /** A pad with a right stick is there (and SISTERS ON CONTROLLER is on, 0.60): RUN says how it plays the Sisters. */
+        @JavascriptInterface public boolean rightStick() { return sisterPad() && MainActivity.this.rightStick(); }
         /** PLANNER (0.47): the target's count, as the app counts it on the frames (TargetWatch). */
         @JavascriptInterface public String plan() { return planJson(); }
         /** PLANNER: a new target (its count from 0; over the game at once), from TRACK on DROPS' enemy page, or none

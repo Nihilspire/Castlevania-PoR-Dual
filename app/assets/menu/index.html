@@ -106,7 +106,11 @@ h2.at{letter-spacing:.24em}
   // CONTROLLER BUTTONS (0.21): the functions and their keys from the app; the row waiting for a key, or -1
   var binds = [], waiting = -1;
   function I(){ try { info = JSON.parse(H.info()); } catch(e) { info = {}; } }
-  function loadBinds(){ try { binds = JSON.parse(H.binds()) || []; } catch(e) { binds = []; } }
+  function loadBinds(){
+    try { binds = JSON.parse(H.binds()) || []; } catch(e) { binds = []; }
+    // 0.60: with the LINK panel off its button brings in the second screen
+    if (info.linkOn === false) binds.forEach(function(b){ if (b.name === 'LINK PANEL') b.name = 'SECOND SCREEN'; });
+  }
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function keysOf(b){ return b.keys && b.keys.length ? b.keys.join(' · ') : 'NONE'; }
   // The pages under SETTINGS (0.58): where B and BACK go from each, and the row there that opened it.
@@ -181,7 +185,9 @@ h2.at{letter-spacing:.24em}
       if (info.started) {
         // the pause menu
         a.push(['RESUME', function(){ H.resume(); }]);
-        if (!info.dominus) a.push(['LINK PANEL', function(){ H.panel(); }]);
+        // 0.60: with the LINK panel off, WIDE SINGLE SCREEN's drawer is the DS's second screen; elsewhere there is none
+        if (info.linkOn === false) { if (info.wideSingle) a.push(['SECOND SCREEN', function(){ H.panel(); }]); }
+        else if (!info.dominus) a.push(['LINK PANEL', function(){ H.panel(); }]);
         a.push(states);
         if (raSet()) a.push(['ACHIEVEMENTS', openAch]);   // 0.29: while a set is loaded
         if (info.cards > 0 && H.cards) a.push(['SIGNED CARDS', openCards]);   // 0.54: once a THE END card is signed
@@ -236,22 +242,29 @@ h2.at{letter-spacing:.24em}
       // BOSS HELP (0.38, the user: "When in a boss room, can we have the boss HP bar pop up and a tip on how to defeat
       // them"): the bosses' HP bars over the game and the panel's BOSS page with a tip; the bars alone; neither
       var bh = Math.max(0, Math.min(2, info.bossHelp || 0));
-      var g = [['BOSS HELP: ' + ['HP BAR AND HINTS', 'HP BAR ONLY', 'OFF'][bh], function(){ H.setInt('bossHelp', (bh + 1) % 3); I(); render(); }]];
+      // 0.60: the hints are the LINK panel's, so with it off there's the bars or nothing
+      var nl = info.linkOn === false;
+      var g = [['BOSS HELP: ' + [nl ? 'HP BAR ONLY' : 'HP BAR AND HINTS', 'HP BAR ONLY', 'OFF'][bh],
+        function(){ H.setInt('bossHelp', nl ? (bh === 2 ? 0 : 2) : (bh + 1) % 3); I(); render(); }]];
       // REWIND (0.24): hold its combo (L3 & X) or key to go back; off, nothing is kept (and no time spent)
       g.push(['REWIND: ' + (info.rewind === false ? 'OFF' : 'ON'), function(){ H.set('rewind', info.rewind === false); I(); render(); }]);
+      // SISTERS ON CONTROLLER (0.60, the user's ask; ON unless turned off): the cursor on the right stick and R's touch (0.56)
+      g.push(['SISTERS ON CONTROLLER: ' + (info.sisterPad === false ? 'OFF' : 'ON'), function(){ H.set('sisterPad', info.sisterPad === false); I(); render(); }]);
       g.push(['BACK', goUp]);
       return g;
     }
     if (page === 'panel') {
-      // LINK PANEL (0.38): the slide-out panel's settings
-      var p = [];
+      // LINK PANEL (0.38): the slide-out panel's settings. 0.60 (the user: "Let's have an option to disable the link panel. If
+      // disabled, the slide out panel is the second screen"): the panel itself ON or OFF; off, the rest wait for it
+      var lo = info.linkOn === false;
+      var p = [['LINK PANEL: ' + (lo ? 'OFF' : 'ON'), function(){ H.set('linkOn', lo); I(); render(); }]];
       // TAB SIZE (0.26, as Shantae's LINK BUTTONS): the Link panel's MASTERY / QUESTS / DROPS / TALK tabs taller
       var ts = Math.max(0, Math.min(2, info.tabSize || 0));
-      p.push(['TAB SIZE: ' + ['NORMAL', 'LARGE', 'LARGER'][ts], function(){ H.setInt('tabSize', (ts + 1) % 3); I(); render(); }]);
+      p.push(['TAB SIZE: ' + ['NORMAL', 'LARGE', 'LARGER'][ts], function(){ H.setInt('tabSize', (ts + 1) % 3); I(); render(); }, lo]);
       // HIGHLIGHT LAST KILL (0.34, the user's ask; ON unless turned off): the panel's DROPS picks the enemy just killed
-      p.push(['HIGHLIGHT LAST KILL: ' + (info.followKills === false ? 'OFF' : 'ON'), function(){ H.set('followKills', info.followKills === false); I(); render(); }]);
+      p.push(['HIGHLIGHT LAST KILL: ' + (info.followKills === false ? 'OFF' : 'ON'), function(){ H.set('followKills', info.followKills === false); I(); render(); }, lo]);
       // HELD DROPS IN GREEN (0.34, the user's ask; ON unless turned off): DROPS shows a drop you hold or wear in green
-      p.push(['HELD DROPS IN GREEN: ' + (info.markHeld === false ? 'OFF' : 'ON'), function(){ H.set('markHeld', info.markHeld === false); I(); render(); }]);
+      p.push(['HELD DROPS IN GREEN: ' + (info.markHeld === false ? 'OFF' : 'ON'), function(){ H.set('markHeld', info.markHeld === false); I(); render(); }, lo]);
       p.push(['BACK', goUp]);
       return p;
     }
@@ -542,6 +555,9 @@ h2.at{letter-spacing:.24em}
       // 0.27: USA or Europe; the launcher says which is in
       if (page === 'ra') html += '<div id="msg">' + (msg ? esc(msg) + '<br>' : '') + raLines().join('<br>') + '</div>';
       else if (page === 'save') html += '<div id="msg">' + (msg ? esc(msg) + '<br>' : '') + saveLines().join('<br>') + '</div>';
+      else if (page === 'panel') html += '<div id="msg">' + (info.linkOn !== false ? ''   // 0.60: what there is instead
+        : info.wideSingle ? 'THE TAB SLIDES IN THE SECOND SCREEN INSTEAD'
+        : info.dominus ? 'THE GAME\'S STATUS PAGE IS SHOWN IN ITS PLACE' : 'NO PANEL AND NO TAB: BOTH SCREENS ARE ALWAYS SHOWN') + '</div>';
       else html += '<div id="msg">' + (msg || (!info.rom ? 'PICK YOUR OWN PORTRAIT OF RUIN (USA OR EUROPE) .NDS FILE'
         : !info.started && info.romRegion ? 'ROM: ' + esc(info.romRegion) : '')) + '</div>';
     }

@@ -40,11 +40,11 @@ PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'app
 # WIDE / SWAPPED's lower display (1280 x 960, 2.0), ORIGINAL's top display (1920 x 1080, 2.31), DOMINUS's column,
 # the WIDE SINGLE SCREEN drawer (both 3x on the top display); 0.50 (docs/touch-targets.md): the one-screen devices,
 # the Konkr's 960 x 640 at 1.5 (the drawer 512 px and DOMINUS 384 x 448, both 2x) and the Pocket S's 2560 x 1440 at
-# 3.0 (the drawer 1024 px and DOMINUS 1024 x 1056, both 4x since 0.50's panelScale cap)
+# 3.0 (the drawer 1024 px and DOMINUS 1024 x 720, both 4x since 0.50's panelScale cap)
 LAYOUTS = [('lower display', 1100, 960, 2.0, 0, False), ('top display', 1651, 1080, 2.30625, 0, False),
-           ('DOMINUS', 768, 696, 2.30625, 3, True), ('drawer', 768, 1080, 2.30625, 3, False),
-           ('Konkr drawer', 512, 640, 1.5, 2, False), ('Konkr DOMINUS', 384, 448, 1.5, 2, True),
-           ('Pocket S drawer', 1024, 1440, 3.0, 4, False), ('Pocket S DOMINUS', 1024, 1056, 3.0, 4, True)]
+           ('DOMINUS', 768, 540, 2.30625, 3, True), ('drawer', 768, 1080, 2.30625, 3, False),
+           ('Konkr drawer', 512, 640, 1.5, 2, False), ('Konkr DOMINUS', 384, 320, 1.5, 2, True),
+           ('Pocket S drawer', 1024, 1440, 3.0, 4, False), ('Pocket S DOMINUS', 1024, 720, 3.0, 4, True)]
 LAYOUTS = [l for l in LAYOUTS if not os.environ.get('LAYOUTS') or l[0] in os.environ['LAYOUTS'].split(';')]
 TAB_H = [20, 26, 32]
 

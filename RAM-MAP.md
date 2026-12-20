@@ -28,6 +28,7 @@ new game (Entrance), and checked against what the game shows or the ROM's own ta
 | 0x02111CB8 + 2i | u16 | Sub-weapon i's SP: `& 0x1FFF` SP, `& 0x8000` mastered | DSVEdit; seen: all 23 mastered at 1000%, 0 at new game |
 | 0x02111D76 + 2i | u16 | Kills of enemy i | DSVEdit; seen (Zombie 189, Bat 80 at 1000%) |
 | 0x02111EAC + i | u8 | Quest i: 01 offered, 02 accepted, 04 ready, 08 done | DSVEdit; seen all 37 done at 1000% |
+| 0x02111BA0-AB | bits | Breakable walls already broken (with other room marks); cleared, all 36 walls stand again (special object 0x3B) | Dec 20: `tests/rings` |
 | 0x0211217C | u16 x7 | Jonathan's equipment: weapon, sub-weapon, body, head, legs, accessory 1, 2 (local indexes, 0 none) | DSVEdit; seen sub-weapon 0x0C (Cross) at 1000%, all 0 but weapon and body at new game |
 | 0x02111FE0 | u16 | Jonathan's LCK with gear | Action Replay codes (research notes); seen 78 at 1000%, 3 at new game |
 | 0x02112030 | u16 | Charlotte's LCK with gear | Derived offset; seen 86 at 1000% |
@@ -112,6 +113,12 @@ Code (overlay 0, for the DEV build's GOD and PHASE, `docs/roomscan.md`): ApplyDa
 (`sub r2,r2,r4`). Found from DSVEdit's notes on CalcDamageToPlayer's callers.
 
 The panel uses the higher of the two LCKs for drop chances (the controlled character isn't read yet).
+
+## The upper screen's page (0.61, DOMINUS with the LINK panel off)
+
+`0x02111F4C` u8 the page the game remembers (0 map, 1 status), `0x0211AB30` / `31` the page shown / wanted, `0x02111F4D` the last enemy hit
+(0x9B none), `0x0211174C` & 0x80103140 SELECT not taken, `0x02111F51` the mode (only 0 has a status page). How it was established, and the
+page's own numbers: `../research/select-page.md`; read by `StatusPage.java` and `status.js`.
 
 ## Bosses (0.38, BOSS HP)
 

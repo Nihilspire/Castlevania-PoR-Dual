@@ -1252,10 +1252,10 @@ index cf8fc86..dfb141f 100644
      }
  
 diff --git a/src/gpu/gpu2d/line.c b/src/gpu/gpu2d/line.c
-index 34e6e50..6ce8c58 100644
+index 34e6e50..a322d7d 100644
 --- a/src/gpu/gpu2d/line.c
 +++ b/src/gpu/gpu2d/line.c
-@@ -632,6 +632,492 @@ static __attribute__((noinline)) void output_vram_row_rgba4(uint8_t *dst,
+@@ -632,6 +632,516 @@ static __attribute__((noinline)) void output_vram_row_rgba4(uint8_t *dst,
  }
  #endif
  
@@ -1309,6 +1309,30 @@ index 34e6e50..6ce8c58 100644
 +    fwrite(e->palette, 1, 0x400, f);
 +    fwrite(e->oam, 1, 0x400, f);
 +    fwrite(e->vram_window, 1, 0x80000, f);
++    fclose(f);
++}
++/* Desktop driver `vdumpb PATH` (0.61): the same of the upper screen (engine B), with its 128 KiB of BG VRAM and the
++ * 128 KiB of its sprites', for the status page's pieces. */
++char por_vdumpb_path[512];
++static void por_vdumpb(const gpu2d_engine_t *e)
++{
++    FILE *f = fopen(por_vdumpb_path, "wb");
++    por_vdumpb_path[0] = 0;
++    if (!f) return;
++    uint32_t hdr[32] = { 0x32445650u /* PVD2 */, e->dispcnt, e->screen_base, e->char_base, e->master_bright,
++                         e->bldcnt, e->bldalpha, e->bldy };
++    for (int i = 0; i < 4; i++) {
++        hdr[8 + i * 5 + 0] = e->bg[i].bgcnt;
++        hdr[8 + i * 5 + 1] = e->bg[i].hofs | (uint32_t)e->bg[i].vofs << 16;
++        hdr[8 + i * 5 + 2] = e->bg[i].screen_base;
++        hdr[8 + i * 5 + 3] = e->bg[i].char_base;
++        hdr[8 + i * 5 + 4] = (uint32_t)((const uint8_t *)e->bg[i].vram_window - (const uint8_t *)e->vram_window);
++    }
++    fwrite(hdr, 4, 32, f);
++    fwrite(e->palette, 1, 0x400, f);
++    fwrite(e->oam, 1, 0x400, f);
++    fwrite(e->vram_window + 0x200000, 1, 0x20000, f);
++    fwrite(e->vram_window + 0x600000, 1, 0x20000, f);
 +    fclose(f);
 +}
 +#endif
@@ -1748,7 +1772,18 @@ index 34e6e50..6ce8c58 100644
  void gpu2d_line_finish_work(uint8_t *shadow, recon_b2_job *t)
  {
      memcpy(shadow, t->obj0, sizeof t->obj0);
-@@ -922,6 +1408,10 @@ void gpu2d_line_render_full(uint8_t *ctx, uint8_t *dst, uint32_t line, gpu_outpu
+@@ -670,6 +1180,10 @@ void gpu2d_line_finish_work(uint8_t *shadow, recon_b2_job *t)
+ 
+ void gpu2d_line_render_full(uint8_t *ctx, uint8_t *dst, uint32_t line, gpu_output_t *cap) {
+ 
++#ifdef POR_HOST
++    if (por_vdumpb_path[0] && line == 191 && ((const gpu2d_engine_t *)ctx)->index == 1)
++        por_vdumpb((const gpu2d_engine_t *)ctx);
++#endif
+     uint32_t bpp = video_out_pixel_size();
+     gpu_t *root = ((const gpu2d_engine_t *)ctx)->gpu;
+     uint32_t disp = ((const gpu2d_engine_t *)ctx)->dispcnt;
+@@ -922,6 +1436,10 @@ void gpu2d_line_render_full(uint8_t *ctx, uint8_t *dst, uint32_t line, gpu_outpu
          ((fn_chk)fortify_memcpy)(cop, dst, (uint64_t)pix * bpp, cop_size);
  
      output_row(ctx, dst, pl, g, wr, ef, bpp, doubled, half_of_row(ctx, bpp, wr));
@@ -2111,18 +2146,132 @@ index 9c67758..23482fa 100644
          ctx->polygon_count = 0;
          ctx->swap_pending = 0;
 diff --git a/src/gpu/gpu3d/poly.c b/src/gpu/gpu3d/poly.c
-index 4dac132..e1626d3 100644
+index 4dac132..e6ad78e 100644
 --- a/src/gpu/gpu3d/poly.c
 +++ b/src/gpu/gpu3d/poly.c
-@@ -209,6 +209,7 @@ static uint32_t clip(uint32_t bcnt, uint32_t n)
+@@ -2,6 +2,8 @@
+ #include "hires_runtime.h"
+ #include "blob_symbols.h"
+ #include <string.h>
++#include <stdio.h>
++#include <stdlib.h>
+ #include "gpu3d.h"
+ #include "core/nds_state.h"
+ #include "core_internals.h"
+@@ -207,8 +209,107 @@ static uint32_t clip(uint32_t bcnt, uint32_t n)
+     return n;
+ }
  
++/* A quad with no thickness: its corners fall on two points, two on each. The DS draws such a quad
++ * as a line one pixel wide; here its spans came out empty and nothing was drawn (Portrait of Ruin's
++ * Eye for Decay: the rings at a breakable wall are 32 such quads each). It gets one DS pixel of
++ * thickness across its longer direction. Left as they are: a quad with all four corners on one
++ * point, and one lying along the picture's edge (a quad just outside, flattened by the clipper).
++ * Returns 1 if the quad was one. */
++static int thicken_line(gpu3d_bank_vertex_t *v, uint32_t scale)
++{
++    gpu3d_bank_vertex_t *a0 = &v[0], *a1 = &v[1], *b0 = &v[3], *b1 = &v[2];
++    const int32_t right = (int32_t)(256u * scale), bottom = (int32_t)(192u * scale);
++    int32_t dx, dy, low, limit;
++    uint16_t *p[4];
++
++    if (v[0].x == v[3].x && v[0].y == v[3].y && v[1].x == v[2].x && v[1].y == v[2].y) {
++        a1 = &v[3];
++        b0 = &v[1];
++    } else if (v[0].x != v[1].x || v[0].y != v[1].y || v[2].x != v[3].x || v[2].y != v[3].y) {
++        return 0;
++    }
++    dx = (int32_t)b0->x - a0->x;
++    dy = (int32_t)b0->y - a0->y;
++    if (dx == 0 && (dy == 0 || a0->x == 0 || a0->x >= right))
++        return 0;
++    if (dy == 0 && (a0->y == 0 || a0->y >= bottom))
++        return 0;
++    if (dx < 0) dx = -dx;
++    if (dy < 0) dy = -dy;
++    if (dx >= dy) {
++        p[0] = &a0->y; p[1] = &a1->y; p[2] = &b0->y; p[3] = &b1->y;
++        limit = bottom;
++    } else {
++        p[0] = &a0->x; p[1] = &a1->x; p[2] = &b0->x; p[3] = &b1->x;
++        limit = right;
++    }
++    for (int i = 0; i < 4; i += 2) {
++        low = (int32_t)*p[i] - (int32_t)(scale / 2u);
++        if (low > limit - (int32_t)scale) low = limit - (int32_t)scale;
++        if (low < 0) low = 0;
++        *p[i] = (uint16_t)low;
++        *p[i + 1] = (uint16_t)(low + (int32_t)scale);
++    }
++    return 1;
++}
++
++/* The batch's plain-coloured quads (no texture) with corners of their own, from `from` on in the
++ * list: vertex_count is 4 there for a separate quad or a clipped one, with bit 6 set for a strip's,
++ * which shares its corners with the next. */
++static void thicken_lines(gpu3d_vertex_bank_t *bank, const gpu3d_polygon_list_t *list, uint32_t from,
++                          uint32_t scale)
++{
++#ifdef POR_HOST
++    static int old_way = -1, log_lines;
++    if (old_way < 0) {
++        log_lines = getenv("POR_LINES") != NULL;        /* log each line drawn */
++        old_way = getenv("POR_NO_LINES") != NULL;       /* as before: not drawn */
++    }
++    if (old_way) return;
++#endif
++    for (uint32_t i = from; i < list->count; i++) {
++        const gpu3d_polygon_t *e = &list->polygon[i];
++        if (e->vertex_count != 4u || ((e->texture_param >> 26) & 7u) != 0
++            || e->first_vertex + 4u > bank->count)
++            continue;
++        if (thicken_line(&bank->vertex[e->first_vertex], scale)) {
++#ifdef POR_HOST
++            const gpu3d_bank_vertex_t *v = &bank->vertex[e->first_vertex];
++            if (log_lines)
++                fprintf(stderr, "line %u,%u %u,%u %u,%u %u,%u z %u col %04x tex %08x attr %08x\n",
++                        v[0].x, v[0].y, v[1].x, v[1].y, v[2].x, v[2].y, v[3].x, v[3].y, v[0].z,
++                        v[0].color, e->texture_param, e->polygon_attr);
++#endif
++        }
++    }
++}
++
++/* The flash round the gauge over a caster's head once a spell is fully charged: a plain quad with alpha 0, which the DS
++ * draws as its outline alone; here nothing was drawn. The gauge's fill, drawn after it, covers all but that outline,
++ * so the quad is drawn whole, a step behind the fill. Only this quad: the game gives alpha 0 to parts of its 3D models
++ * too, so it can't be a rule for all of them. */
++static void gauge_outline(gpu3d_t *ctx)
++{
++#ifdef POR_HOST
++    static int old_way = -1;
++    if (old_way < 0) old_way = getenv("POR_NO_LINES") != NULL;
++    if (old_way) return;
++#endif
++    for (uint32_t r = 0; r < ctx->primitive_run_count; r++) {
++        gpu3d_primitive_run_t *run = &ctx->primitive_run[r];
++        uint32_t a = run->first_vertex;
++        uint32_t b = r + 1 < ctx->primitive_run_count ? ctx->primitive_run[r + 1].first_vertex : ctx->vertex_count;
++        if (run->polygon_attr != 0x0b0080c0u || run->type != 1 || b != a + 4u || b > ctx->vertex_count) continue;
++        if (ctx->vertex[a].w != 4096 || ctx->vertex[a].z != -4096) continue;
++        run->polygon_attr |= 0x1f0000u;
++        for (; a < b; a++) ctx->vertex[a].z += 16;
++    }
++}
++
  void gpu3d_poly_commit_pending_batch(gpu3d_t *ctx)
  {
 +    { extern void por_wide3d_commit(gpu3d_t *ctx); por_wide3d_commit(ctx); }
++    gauge_outline(ctx);
      {
  
      unsigned char frame[N_FLAGS * 3 + N_LIST * 8];
-@@ -229,6 +230,26 @@ void gpu3d_poly_commit_pending_batch(gpu3d_t *ctx)
+@@ -226,9 +327,31 @@ void gpu3d_poly_commit_pending_batch(gpu3d_t *ctx)
+     uint32_t nvert = ctx->vertex_count;
+     uint32_t last_count = 0;
+     uint32_t nlist, emitted, sel, i;
++    const uint32_t opaque_from = ctx->opaque[ctx->bank].count;
++    const uint32_t translucent_from = ctx->translucent[ctx->bank].count;
  
      ctx->primitive_run[nreg].first_vertex = (unsigned char)nvert;
  
@@ -2149,6 +2298,16 @@ index 4dac132..e1626d3 100644
      for (i = 0; i < nreg; i++) {
          gpu3d_primitive_run_t *reg = &ctx->primitive_run[i];
          uint32_t sig  = ctx->primitive_run[i + 1].first_vertex;
+@@ -484,6 +607,9 @@ void gpu3d_poly_commit_pending_batch(gpu3d_t *ctx)
+                 bv->z = (uint16_t)ctx->screen_z[k];
+                 bv->w = (int32_t)ctx->screen_w[k];
+             }
++            thicken_lines(bank, &ctx->opaque[sel], opaque_from, sel2 != 0 ? recon_scale_geometry : 1u);
++            thicken_lines(bank, &ctx->translucent[sel], translucent_from,
++                          sel2 != 0 ? recon_scale_geometry : 1u);
+         }
+     }
+ 
 diff --git a/src/gpu/gpu3d/raster/bands.c b/src/gpu/gpu3d/raster/bands.c
 index 7e11d31..a9bd5d6 100644
 --- a/src/gpu/gpu3d/raster/bands.c
@@ -2426,10 +2585,10 @@ index d16a40b..9e5521d 100644
          uint32_t idx = p2 << 8;
 diff --git a/src/gpu/gpu3d/wide3d.c b/src/gpu/gpu3d/wide3d.c
 new file mode 100644
-index 0000000..1aebb5a
+index 0000000..38e08ee
 --- /dev/null
 +++ b/src/gpu/gpu3d/wide3d.c
-@@ -0,0 +1,1170 @@
+@@ -0,0 +1,1213 @@
 +/* Portrait of Ruin Dual: the 3D layer for the wide picture.
 + *
 + * The DS clips 3D to its 256-pixel screen and the rasterizer keeps x in 16
@@ -2670,6 +2829,48 @@ index 0000000..1aebb5a
 +#endif
 +}
 +
++/* 0.62: an effect drawn in plain colour: a ring, an arc or a line (the game's 0x020069E0, 0x020066D0 and 0x02006C94,
++ * its routines that draw without a texture: polygon attributes 0x80C0, separate quads). They are objects of the
++ * room, placed by the game's camera, but tagged 0 as the HUD is: until 0.62 they stayed put at a room's end, up to 43
++ * px off what they mark (the Eye for Decay's rings off their wall), and one passing behind the HUD's corner would
++ * move over with the HUD. The texture setting may come from the batch before (run_texture_param): a piece of the
++ * partner's portrait that starts a batch has none of its own. Depth tells them from the menu layer's own plain quads,
++ * which stay with the screen: the HUD, the talk box's backing and the black of a fade stand at -4096 to -3800 (w 4096),
++ * the room's effects at -2800 and behind.
++ * One thing of the menu layer stands in the room all the same: the gauge over a caster's head as she charges a spell,
++ * five 8 x 8 pieces of the common sprites (GAUGE_TEX), the red fill and, once full, the flash round it (polygon ID 11,
++ * no texture; poly.c gauge_outline draws the flash). It too stayed put at a room's end, beside her, from 0.4 on, and
++ * went with the HUD when she stood high in the picture from 0.48 on. */
++#define EFFECT_NEAREST (-3400)
++#define GAUGE_TEX 0x2e403800u
++static int effect_run(const gpu3d_t *ctx, uint32_t r, uint32_t n)
++{
++    uint32_t a = ctx->primitive_run[r].first_vertex;
++    uint32_t attr = ctx->primitive_run[r].polygon_attr;
++    if ((attr & 0xffffu) != 0x80c0u || ctx->primitive_run[r].type != 1) return 0;
++    if (a >= n || ctx->vertex[a].w != 4096) return 0;
++#ifdef POR_HOST
++    static int old = -1;
++    if (old < 0) old = getenv("POR_WIDE_OLDRINGS") != NULL;
++    if (old) return 0;
++#endif
++    uint32_t tp = ctx->run_texture_param;
++    for (uint32_t t = 0; t < ctx->texture_run_count && t < GPU3D_TEXTURE_RUNS; t++)
++        if (ctx->texture_run[t].first_vertex <= a) tp = ctx->texture_run[t].texture_param;
++    int plain = ((tp >> 26) & 7u) == 0;
++    if (ctx->vertex[a].z >= EFFECT_NEAREST) return plain;
++    int gauge = plain ? (attr & 0xff00ffffu) == 0x0b0080c0u : attr == 0x001f80c0u && tp == GAUGE_TEX;
++#ifdef POR_HOST
++    static int log = -1;
++    if (log < 0) log = getenv("POR_WIDE_GAUGE") != NULL;   /* each run of the menu layer, the gauge's marked */
++    if (log)
++        fprintf(stderr, "menurun %s attr %08x tex %08x z %d x %d..%d y %d..%d\n", gauge ? "gauge" : "other", attr, tp,
++                ctx->vertex[a].z, 128 + ctx->vertex[a].x / 32, a + 2 < n ? 128 + ctx->vertex[a + 2].x / 32 : 0,
++                96 - ctx->vertex[a].y * 3 / 128, a + 2 < n ? 96 - ctx->vertex[a + 2].y * 3 / 128 : 0);
++#endif
++    return gauge;
++}
++
 +/* 0.48: a run of the HUD drawn in 3D: tagged 0 (the HUD's tag, see move_for), every vertex screen-fixed (w 4096)
 + * and inside the HUD's corner of the DS screen, 16 px of slack each way but the bottom. In play that is the
 + * partner's portrait and its frame (nine quads at x 154-182, y -3 to 28 in the Forest of Doom); City of Haze's
@@ -2679,7 +2880,7 @@ index 0000000..1aebb5a
 + * first columns and reaching below its rows. */
 +static int hud_run(const gpu3d_t *ctx, uint32_t r, uint32_t nreg, uint32_t n)
 +{
-+    if (ctx->primitive_run[r].polygon_attr & 3u) return 0;
++    if ((ctx->primitive_run[r].polygon_attr & 3u) || effect_run(ctx, r, n)) return 0;
 +    uint32_t a = ctx->primitive_run[r].first_vertex;
 +    uint32_t b = r + 1 < nreg ? ctx->primitive_run[r + 1].first_vertex : n;
 +    if (b > n) b = n;
@@ -3382,7 +3583,8 @@ index 0000000..1aebb5a
 +    /* per run: backdrops (screen-fixed skies) don't move with the room, and
 +     * each side shows the one on its screen edge mirrored at it; scenery in
 +     * perspective moves as the camera would (x - K * shift, clip units);
-+     * 3D things standing in the room move with it (nr, persp_near) */
++     * 3D things standing in the room move with it (nr, persp_near), and
++     * the plain-coloured effects (0.62, effect_run) */
 +    static uint8_t bd[GPU3D_PRIMITIVE_RUNS], pv[GPU3D_PRIMITIVE_RUNS], nr[GPU3D_PRIMITIVE_RUNS];
 +    int any_bd = 0, any_pv = 0;
 +    int use_k = shift != 0 && persp_k != 0;
@@ -3405,7 +3607,7 @@ index 0000000..1aebb5a
 +            if (li >= 0) bd[r] = layer_bd[li];
 +        }
 +        any_bd |= bd[r];
-+        nr[r] = (uint8_t)(shift != 0 && a < n && persp_near(ctx->vertex[a].w));
++        nr[r] = (uint8_t)(shift != 0 && a < n && (persp_near(ctx->vertex[a].w) || effect_run(ctx, r, n)));
 +        pv[r] = (uint8_t)(use_k && a < n && ctx->vertex[a].w != 4096 && !nr[r]);
 +        any_pv |= pv[r];
 +    }

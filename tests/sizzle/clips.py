@@ -17,7 +17,7 @@ A clip:
                    ('drag', f0, f1, x0, y0, x1, y1)  a finger drawn across it
                    ('tab', f)                  the pull tab tapped (the app's setPanel(!open))
                    ('l2', f)                   L2 (the same, no finger)
-                 the view is 'low' (lower display, 1100 x 960), 'dom' (DOMINUS, 768 x 696, fixed) or
+                 the view is 'low' (lower display, 1100 x 960), 'dom' (DOMINUS, 768 x 540, fixed) or
                  'drawer' (WIDE SINGLE SCREEN, 768 x 1080), by the layout at that frame
   who            'J' Jonathan or 'C' Charlotte: the save comes up with Charlotte controlled; for Jonathan the
                  game's own switch button (X in this save) is pressed before filming starts

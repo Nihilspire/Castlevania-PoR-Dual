@@ -36,7 +36,7 @@ for kind, base, n in blocks:
     check('1000%% save: %s kinds held' % kind, 0 <= direct - page <= 3, 'page %d, block %d' % (page, direct))
 sys.exit(0 if ok else 1)
 PY
-for spec in "1100x960" "768x696 --minscale=3 --fixed=1" "768x1080 --minscale=3" "1651x1080"; do
+for spec in "1100x960" "768x540 --minscale=3 --fixed=1" "768x1080 --minscale=3" "1651x1080"; do
   set -- $spec; sz=$1; shift
   echo "== shop $sz $*"
   python3 tests/linktest.py ~/por-work/rom.nds $O/shop.bin $O/shop_$sz --size=$sz "$@" --tabs=drops --textcheck=1 \

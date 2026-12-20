@@ -5,7 +5,7 @@ own shape, no smoothing, the app's default):
   wide      top: the 16:9 game; lower: the map, the panel sliding in from the right (86% wide), the tab
   swapped   top: the game 4:3; lower: as wide
   original  top: the map (the tab on its edge); lower: the game 4:3
-  dominus   top: game 4:3 left (1152 wide), the panel top right, the map 2x below it; lower: black
+  dominus   top: game 4:3 left (1152 wide), the map top right, the panel below it (0.61); lower: black
   wideswap  R2 in WIDE: top: the map (the tab on its edge); lower: the 16:9 game
   domswap   R2 in DOMINUS: as dominus with the game and the map in each other's places
   single    top: the 16:9 game, the drawer (DOMINUS's column) sliding in with its tab; lower: black
@@ -571,8 +571,8 @@ for f in range(NF):
         top.paste(fit(mp if sw else game43, 1152, TH), (0, 0))
         p = panel_png('dom', f)
         if p is not None:
-            top.paste(p, (1152, 0))
-        top.paste(fit(game43 if sw else mp, 768, 384), (1152, 696))
+            top.paste(p, (1152, 540))   # 0.61: the panel under the map, half the column each
+        top.paste(fit(game43 if sw else mp, 768, 540), (1152, 0))
         low, px, pdisp = Image.new('RGB', (LW, LH)), 1152, 'top'
         if p is not None and full_at(f):   # 0.57: the signing pad over the whole display
             top, px = p.resize((TW, TH)) if p.size != (TW, TH) else p, 0

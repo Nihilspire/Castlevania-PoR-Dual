@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.59
+# Portrait of Ruin Dual 0.62
 
 *Castlevania: Portrait of Ruin* (Nintendo DS, USA or Europe) companion application: A guide panel slides out over the screen with information taken from the running game's RAM addresses. It shows what the game keeps to itself or allows for easier access to the information:
 Sub-weapon mastery, what each of Wind's quests needs and where to find it, and every enemy's drops with your real chance of getting them, a dialogue log and some more improvements (Like widescreen support).
@@ -60,7 +60,8 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 - **Pages for the extra modes:** Richter & Maria's, the Sisters' and Old Axe Armor's modes have no quests, drops or TALK,
   so the panel switches to **RUN** (the game's clock, your best time, and each boss's time ahead or behind it),
   **ENEMIES** and **MAP**. Boss Rush gets a RUN page with a time for each fight.
-- **The Sisters' mode on a controller:** the right stick moves a cursor over the game, and R1 touches the screen there.
+- **The Sisters' mode on a controller:** the right stick moves a cursor over the game, and R1 touches the screen there. It can
+  be turned off in SETTINGS > GAMEPLAY.
 - **Save states:** Four slots, each with a picture, plus a quick save and CONTINUE.
 - **Save file import and export:** bring your save over from another emulator or a flash cart, or take it out to one.
 - **Rewind, fast forward and combos:** hold L3 and X to rewind up to about a minute, L3 and R1 for fast forward, L3
@@ -84,7 +85,7 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 - **For RetroAchievements:** the Europe ROM, an internet connection and a RetroAchievements.org account.
 
 ## Install
-1. Download `Portrait.of.Ruin.Dual.0.59.apk` from the Assets of
+1. Download `Portrait.of.Ruin.Dual.0.62.apk` from the Assets of
    [the latest release](https://github.com/Nihilspire/Castlevania-PoR-Dual/releases/latest).
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
@@ -106,7 +107,7 @@ drawn as large as the screen's height allows (2x on a 960 x 640 screen, 3x on a 
 | **ORIGINAL** | The map on upper screen and game on lower, with the panel slide out button | The game, 4:3, as on the DS (this game is played on the DS's lower screen) |
 | **SWAPPED** | The game, 4:3 | The map on lower screen and game on upper, with the panel slide out button |
 | **WIDE** | The game widened to the screen's shape (16:9 on the Duo), puts game screen on top one | The map and status, with the panel |
-| **DOMINUS** | All on one screen: the game on the left at 4:3, the panel always open at the top right, the map below it | Formatted like the Castlevania Dominus Collection |
+| **DOMINUS** | All on one screen: the game on the left at 4:3, the map at the top right, the panel always open below it | Formatted like the Castlevania Dominus Collection |
 | **WIDE SINGLE SCREEN** | All on one screen: the game widened to fill it (16:9, or 3:2 on a 3:2 screen); L2 slides the panel in from the right | R2 swaps the current displayed screen|
 
 **R2 swaps the screens** while you play: ORIGINAL and SWAPPED turn into each other; WIDE puts the game on the second
@@ -118,7 +119,7 @@ game's place. Press R2 again to go back. The row shows the shape WIDE picked, e.
 |---|---|
 | D-pad, left stick | D-pad |
 | A, B, X, Y, L1, R1, Start, Select | The DS buttons of the same names |
-| L2 | Slide the panel in or out (in DOMINUS it's always out) |
+| L2 | Slide the panel in or out (in DOMINUS it's always out). With the panel turned off: the second screen, in WIDE SINGLE SCREEN |
 | R2 | Swap the screens |
 | L3 / R3 | Quick save / quick load |
 | Right stick and R1, in the Sisters' mode only | Move the cursor, and touch the screen there (hold R1 to draw with the stick as Stella) |
@@ -167,7 +168,13 @@ of each course.
 - **GAMEPLAY:**
   - **BOSS HELP:** HP BAR AND HINTS (default), HP BAR ONLY (the bars over the game, the panel left alone), or OFF.
   - **REWIND:** ON or OFF. Default ON. Off, nothing is kept for rewinding.
+  - **SISTERS ON CONTROLLER:** ON or OFF. Default ON. The right stick's cursor and R1's touch in the Sisters' mode. Off, only
+    the touch screen plays them.
 - **LINK PANEL:**
+  - **LINK PANEL:** ON or OFF. Default ON. Off, there is no panel. In WIDE SINGLE SCREEN the tab slides in the DS's second
+    screen (the map) instead, in DOMINUS the game's status page (the one SELECT shows) takes the panel's place, and the
+    other layouts just show both screens. The boss hints, the tracked drop and THE END's card come with the panel, so they're off too; the boss HP bars
+    stay.
   - **TAB SIZE:** NORMAL, LARGE or LARGER: how tall the panel's MASTERY / QUESTS / DROPS / TALK tabs are. Default
     NORMAL.
   - **HIGHLIGHT LAST KILL:** ON or OFF. Default ON. DROPS picks the card of the enemy you just killed and scrolls to
@@ -200,7 +207,7 @@ of each course.
 - **USA and Europe:** the game's own save is shared, so a USA save file carries on in the Europe game. Save states
   belong to one or the other: changing the ROM to the other region puts the current states away and brings back that
   region's.
-- Pause menu: RESUME, LINK PANEL (not in DOMINUS, where the panel is always open), SAVE STATES, SIGNED CARDS (once
+- Pause menu: RESUME, LINK PANEL (not in DOMINUS, where the panel is always open; SECOND SCREEN when the panel is off), SAVE STATES, SIGNED CARDS (once
   you've signed one), SETTINGS, QUIT TO TITLE.
 
 ## RetroAchievements
@@ -241,7 +248,7 @@ SETTINGS > RETROACHIEVEMENTS: turn it ON, then LOG IN with your RetroAchievement
 
 ## Source and licence
 Portrait of Ruin Dual is free software under the GNU General Public License, version 3 or later (`LICENSE`). The
-source for this version is this repository, and `Portrait.of.Ruin.Dual.0.59.source.zip` beside the APK.
+source for this version is this repository, and `Portrait.of.Ruin.Dual.0.62.source.zip` beside the APK.
 `DEVELOPMENT.md` says how to build it.
 
 ## Credits

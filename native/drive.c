@@ -16,6 +16,7 @@
  *   shot prefix           prefix_top.ppm and prefix_bot.ppm (256x192 each)
  *   wshot file.ppm        the wide main-engine picture, if wide is on
  *   dump file             main RAM, 4 MiB (0x02000000-0x023FFFFF)
+ *   vdump file / vdumpb file   a screen's video memory and registers, the play screen's / the upper one's (0.32, 0.61; core, POR_HOST)
  *   save N / load N       state slot N (0-9) in User/
  *   asave N               state slot N asked for as the app asks (nds_state_save), not waited on
  *   stshot N prefix       slot N's picture as the app shows it: prefix_top.ppm, prefix_bot.ppm (0.33)
@@ -579,6 +580,11 @@ int main(int argc, char **argv)
             /* the play screen's registers, palette, OAM and BG VRAM at the end of the next frame */
             extern char por_vdump_path[512];
             snprintf(por_vdump_path, sizeof por_vdump_path, "%s", a1);
+            if (!run_frames(2)) break;
+        } else if (!strcmp(cmd, "vdumpb")) {
+            /* 0.61: the same of the upper screen, with its sprites' tiles */
+            extern char por_vdumpb_path[512];
+            snprintf(por_vdumpb_path, sizeof por_vdumpb_path, "%s", a1);
             if (!run_frames(2)) break;
         } else if (!strcmp(cmd, "edges")) {
             por_wide_set_edges(atoi(a1));

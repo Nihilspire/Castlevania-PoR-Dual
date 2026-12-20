@@ -9,7 +9,7 @@
  * One canvas, drawn at a whole number of screen pixels per page pixel, in the game's 8 px font. */
 (function () {
   'use strict';
-  var VERSION = '0.59';
+  var VERSION = '0.62';
   var N = window.Native, POR = window.POR, ART = window.ART;
   var cv = document.getElementById('c'), cx = cv.getContext('2d');
   var W = 360, H = 270, S = 1;
@@ -715,7 +715,7 @@
     if (end.view === 'hall' && !hall.length) end.view = 'card';
     if (viewing) end.hallAt = Math.max(0, Math.min(end.hallAt, hall.length - 1));
     var entry = viewing ? hall[end.hallAt] : null, c = viewing ? entry.c : end.snap || {};
-    var strokes = viewing ? inkOf(entry) : end.sig, compact = W < 300 || H < 280;
+    var strokes = viewing ? inkOf(entry) : end.sig, compact = W < 300 || H < 280, short = H < 220;   // short (0.61): DOMINUS's half column
     // the header: the game's title plate, the ending, the party and mode, a DEV mark
     if (state.art) ART.plate(cx, 4, 2, W - 8, viewing ? 'SIGNED CARD ' + (end.hallAt + 1) + ' OF ' + hall.length : 'THE END');
     else txt('THE END', W / 2, 6, C.gold, 'center');
@@ -725,7 +725,7 @@
     if (c.dev) { txt(clip('DEV GOD MODE / PHASE USED', W - 8), W / 2, y, C.red, 'center'); y += 10; }
     // the bottom band: the signature field, the date and time beside it, the buttons under both
     var btnH = 16, by = H - 2 - btnH;
-    var sigH = H < 280 ? 56 : Math.max(60, Math.min(84, Math.floor(H * 0.25))), sy = by - 4 - sigH;   // a tall drawer gets the big field
+    var sigH = short ? 40 : H < 280 ? 56 : Math.max(60, Math.min(84, Math.floor(H * 0.25))), sy = by - 4 - sigH;   // a tall drawer gets the big field
     var d = new Date(c.at || Date.now());
     var dS = d.getFullYear() + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + ('0' + d.getDate()).slice(-2);
     var tS = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
@@ -742,10 +742,10 @@
     if (!viewing) hits.push({ x: sx, y: sy, w: sw, h: sigH, press: true, name: 'sign', act: openPad });
     // the tiles (or the maps one by one) in the menus' frame between the header and the band
     var fy = y + 1, fh = Math.floor((sy - 3 - fy) / 8) * 8, fw = Math.floor((W - 4) / 8) * 8, fx = Math.floor((W - fw) / 2);
-    if (state.art && fh >= 64) ART.frame(cx, fx, fy, fw, fh);
+    var framed = state.art && fh >= 64 && !short;
+    if (framed) ART.frame(cx, fx, fy, fw, fh);
     else { cx.strokeStyle = css(C.faint); cx.strokeRect(fx + 0.5, fy + 0.5, fw - 1, fh - 1); }
     // inside the frame as the pages have it (its corner curls take the first 18 px)
-    var framed = state.art && fh >= 64;
     var b = framed ? { x: fx + 18, y: fy + 16, w: fw - 36, h: fh - 32 } : { x: fx + 6, y: fy + 4, w: fw - 12, h: fh - 8 };
     if (end.view === 'areas') drawAreas(b, c); else drawTiles(b, c);
     // the buttons
@@ -781,7 +781,7 @@
   }
   function drawTiles(b, c) {
     var tiles = tilesOf(c);
-    if (b.h < 5 * 22) tiles = tiles.slice(0, 8);   // no room for the fifth row
+    if (b.h < 5 * 22) tiles = tiles.slice(0, Math.min(8, Math.max(2, Math.floor(b.h / 16)) * 2));   // no room for the fifth row (0.61: nor for the fourth, with DEV's line)
     var cols = 2, gap = 8, cw = Math.floor((b.w - gap) / cols), rows = Math.ceil(tiles.length / cols);
     var rh = Math.max(16, Math.min(32, Math.floor(b.h / rows))), top = b.y + Math.max(0, Math.floor((b.h - rows * rh) / 2));   // centred in a tall frame
     tiles.forEach(function (t, i) {
@@ -794,13 +794,13 @@
     });
   }
   function drawAreas(b, c, here) {
-    var cols = 2, gap = 8, cw = Math.floor((b.w - gap) / cols), rows = 5, rh = Math.max(13, Math.min(30, Math.floor(b.h / rows)));
+    var cols = 2, gap = 8, cw = Math.floor((b.w - gap) / cols), rows = 5, rh = Math.max(12, Math.min(30, Math.floor(b.h / rows)));
     MAPS.forEach(function (m, a) {
       var x = b.x + Math.floor(a / rows) * (cw + gap), y = b.y + (a % rows) * rh, v = c.maps ? c.maps[a] : 0, full = v >= 1000;
       var room = cw - tw('100.00%') - 6, name = tw(m[0]) <= room ? m[0] : MAP_SHORT[a];   // a narrow page: the short name
       txt(clip(name, room), x, y + 1, here === a ? C.gold : C.silver);
       txt(pct(v), x + cw, y + 1, full ? C.gold : C.white, 'right');
-      bar(x, y + 11, cw, 2, v / 1000, full ? C.gold : C.silver);
+      if (rh > 12) bar(x, y + 11, cw, 2, v / 1000, full ? C.gold : C.silver);   // 0.61: on the shortest page the numbers alone
     });
   }
   /** A kept card as the launcher's SIGNED CARDS page draws it (0.54): the words and numbers this page shows, so the two
@@ -1088,15 +1088,20 @@
     var hx = x + 69, hw = w - 71;
     // header: number, name, kills
     cx.fillStyle = css(cc.header); cx.fillRect(hx, y + 2, hw, 10);
-    var kl = 'KILLED ' + kills, nw = hw - tw(kl) - 46;
-    txt('NO.' + (e.id + 1), hx + 3, y + 3, C.white);
-    txt(clip(e.name, nw), hx + 38, y + 3, C.white);
-    txt(kl, hx + hw - 3, y + 3, kills ? C.white : C.silver, 'right');
+    // 0.61: the narrowest column (the Konkr's DOMINUS) has room for the name alone; the rest is on the enemy's own page
+    var tight = hw < 120, kl = 'KILLED ' + kills, nw = hw - tw(kl) - 46;
+    if (tight) txt(clip(e.name, hw - 6), hx + 3, y + 3, C.white);
+    else {
+      txt('NO.' + (e.id + 1), hx + 3, y + 3, C.white);
+      txt(clip(e.name, nw), hx + 38, y + 3, C.white);
+      txt(kl, hx + hw - 3, y + 3, kills ? C.white : C.silver, 'right');
+    }
     // HP, EXP, SP
     var sx = hx + 3, sy = y + 15;
     [['HP', e.hp], ['EXP', e.exp], ['SP', e.sp]].forEach(function (p) {
+      if (tight && sx + tw(p[0] + ' ' + p[1]) > hx + hw - 2) return;
       sx += txt(p[0] + ' ', sx, sy, C.silver);
-      sx += txt(String(p[1]), sx, sy, C.white) + 10;
+      sx += txt(String(p[1]), sx, sy, C.white) + (tight ? 5 : 10);
     });
     // the two drops on the game's drop bars, numbered as it numbers them
     [[e.drop1, e.chance1], [e.drop2, e.chance2]].forEach(function (d, i) {
@@ -1943,7 +1948,37 @@
     cx.fillStyle = g; cx.fillRect(0, 0, W, H);
   }
 
+  // ---- the game's status page in the panel's place (0.61, DOMINUS with LINK PANEL off: Native.statusPage; status.js
+  // draws it from the ROM and the game's memory). Nothing of the panel's runs meanwhile (Native.playing is false then)
+  var gamePage = { on: 0, mem: '', cv: null };
+  function statusTick() {
+    var on = 0;
+    try { on = N.statusPage && window.STATUS ? +N.statusPage() || 0 : 0; } catch (e) { on = 0; }
+    if (on !== gamePage.on) { gamePage.on = on; gamePage.mem = ''; resize(); }
+    if (!on || !state.loaded || !STATUS.ok && !STATUS.load()) return;
+    var want = STATUS.want(), mem = N.ram(POR.ramAddr(want[0]), want[1]);
+    if (!mem || mem.length < want[1] * 2 || mem === gamePage.mem) return;
+    var b = new Uint8Array(want[1]);
+    for (var i = 0; i < b.length; i++) b[i] = parseInt(mem.substr(i * 2, 2), 16);
+    var px = STATUS.image(b);
+    if (!px) return;
+    gamePage.mem = mem;
+    if (!gamePage.cv) { gamePage.cv = document.createElement('canvas'); gamePage.cv.width = STATUS.W; gamePage.cv.height = STATUS.H; }
+    gamePage.cv.getContext('2d').putImageData(new ImageData(px, STATUS.W, STATUS.H), 0, 0);
+    draw();
+  }
+  function drawStatus() {
+    hits = [];
+    var w = cv.width, h = cv.height, k = Math.min(w / STATUS.W, h / STATUS.H), dw = Math.round(STATUS.W * k), dh = Math.round(STATUS.H * k);
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+    cx.fillStyle = '#000'; cx.fillRect(0, 0, w, h);
+    cx.imageSmoothingEnabled = gamePage.on === 2;
+    if (gamePage.cv && gamePage.mem) cx.drawImage(gamePage.cv, Math.floor((w - dw) / 2), Math.floor((h - dh) / 2), dw, dh);
+    cx.setTransform(S, 0, 0, S, 0, 0);
+  }
+
   function draw() {
+    if (gamePage.on) { drawStatus(); return; }
     hits = [];
     cx.imageSmoothingEnabled = false;
     backdrop();
@@ -1994,12 +2029,18 @@
     var fixed = false;
     try { fixed = !!(N.fixed && N.fixed()); } catch (e) { fixed = false; }
     var compact = W < 300 || H < 280;
+    // 0.61: DOMINUS's panel is the lower half of its column (the Duo's 240 x 180 at 3x): no text box there, only for a
+    // shop's warning, and the box's thin edge for the page's frame, so a page has the room it had in the taller one
+    var short = H < 220, warn = shopWarning(r);
     // TALK has no text box (0.18, the user's): its frame runs to the bottom
-    var noBox = !!r && !shopping && !fighting && page === 'talk';
+    var noBox = !!r && !shopping && !fighting && page === 'talk' || short && !warn;
     var fh =Math.floor((H - fy - (noBox ? 4 : compact ? 44 : 52)) / 8) * 8, fw = Math.floor((W - 4) / 8) * 8, fx = Math.floor((W - fw) / 2);
-    if (state.art) ART.frame(cx, fx, fy, fw, fh);
+    if (state.art && short) {
+      ART.box(cx, fx, fy, fw, fh, false);
+      cx.fillStyle = css(C.fill); cx.fillRect(fx + 8, fy + 8, fw - 16, fh - 16);
+    } else if (state.art) ART.frame(cx, fx, fy, fw, fh);
     else { cx.strokeStyle = css(C.silver); cx.strokeRect(fx + 0.5, fy + 0.5, fw - 1, fh - 1); }
-    var b = { x: fx + 18, y: fy + 18, w: fw - 36, h: fh - 34 };
+    var b = short ? { x: fx + 10, y: fy + 9, w: fw - 20, h: fh - 18 } : { x: fx + 18, y: fy + 18, w: fw - 36, h: fh - 34 };
     help = '';
     if (!r) {
       txt('PORTRAIT OF RUIN', b.x + b.w / 2, b.y + b.h / 2 - 12, C.silver, 'center');
@@ -2029,7 +2070,7 @@
     var btn = state.art ? ART.box(cx, fx, by, bw, bh, !fixed) : null;
     if (!state.art) { cx.strokeStyle = css(C.silver); cx.strokeRect(fx + 0.5, by + 0.5, bw - 1, bh - 1); btn = fixed ? null : { x: fx + bw - 28, y: by + 2, w: 24, h: bh - 4 }; }
     // in a shop holding items Wind's quests still need, the text box warns instead (0.14)
-    var warn = shopWarning(r), helpCol = warn ? C.gold : C.white;
+    var helpCol = warn ? C.gold : C.white;
     if (warn) help = warn;
     wrap(help, bw - (fixed ? 24 : 52)).slice(0, Math.max(1, Math.floor((bh - 12) / 10))).forEach(function (l, i) { txt(l, fx + 12, by + 8 + i * 10, helpCol); });
     if (btn) hits.push({ x: btn.x - 4, y: btn.y - 4, w: btn.w + 8, h: btn.h + 8, act: function () { N.panel(false); } });
@@ -2114,6 +2155,7 @@
     var want = 0;
     try { want = N && N.minScale ? +N.minScale() || 0 : 0; } catch (e) { want = 0; }
     if (want > S) S = want;
+    if (gamePage.on) S = 1;   // the game's page fills its rectangle to the pixel
     W = Math.floor(pw / S); H = Math.floor(ph / S);
     cv.width = W * S; cv.height = H * S;
     cv.style.width = (W * S / dpr) + 'px'; cv.style.height = (H * S / dpr) + 'px';
@@ -2131,6 +2173,7 @@
     try {
       if (!N.romReady || !N.romReady()) { state.error = 'NO ROM YET'; draw(); return; }
       state.loaded = POR.load();
+      if (window.STATUS) { STATUS.ok = false; gamePage.mem = ''; }   // 0.61: another ROM's page is another page
       if (!state.loaded) state.error = POR.error || 'COULD NOT READ THE ROM';
       else readMapTiles();
       if (state.loaded && ART && ART.init()) {
@@ -2152,7 +2195,7 @@
     if (open) { talkPick = null; reopenEnd(); poll(); draw(); }
     else boss.auto = false;
   };
-  window.relayout = function () { resize(); };   // the app's layout changed (Native.minScale may differ)
+  window.relayout = function () { resize(); statusTick(); };   // the app's layout changed (Native.minScale may differ)
   // for tests (tests/linktest.py): pick a quest or a card as a tap would; pretend to change place
   window.__test = {
     quest: function (k) { state.quest = k; state.scroll.detail = 0; draw(); },
@@ -2244,5 +2287,6 @@
   window.addEventListener('resize', resize);
   resize();
   boot();
-  setInterval(function () { if (state.loaded && !window.__stopPoll) { poll(); if (!drag) draw(); } }, 250);
+  setInterval(function () { if (state.loaded && !window.__stopPoll && !gamePage.on) { poll(); if (!drag) draw(); } }, 250);
+  setInterval(statusTick, 100);
 })();

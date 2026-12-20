@@ -19,7 +19,7 @@ python3 tests/launcher/renderpages.py "<project>/Renders/launcher-0.35" --apk "<
   the APK name's, or `MainActivity`'s `VERSION`; `--version` overrides it.
 - **Moving between pages:** the page's own keys (`window.pad`, as `MainActivity` sends them). A row is picked by
   pressing down until it is selected.
-- **The thirteen pages** (since 0.54 two with SIGNED CARDS; since 0.58 twenty: SETTINGS' pages and DELETE's SURE? too):
+- **The thirteen pages** (since 0.54 two with SIGNED CARDS; since 0.58 twenty: SETTINGS' pages and DELETE's SURE? too; since 0.60 twenty-two: LINK PANEL: OFF and the pause menu then):
   - the launcher: first run with no ROM; with a ROM; SAVE STATES; LOAD's SURE?;
   - SETTINGS; CONTROLLER BUTTONS, idle and waiting for a key; RETROACHIEVEMENTS off;
   - the pause menu; its SAVE STATES; ACHIEVEMENTS at the top and at the UNLOCKED group; RETROACHIEVEMENTS on and

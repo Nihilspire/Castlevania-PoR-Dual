@@ -162,7 +162,7 @@ ending, and the real dump next turns it bad. A card signed and saved in between 
 **shapes:** four sizes:
 - the lower display, 1100x960;
 - ORIGINAL's top display, 1651x1080;
-- DOMINUS's column at 3x, 768x696, fixed;
+- DOMINUS's panel at 3x, 768x540 (768x696 until 0.61), fixed;
 - the WIDE SINGLE SCREEN drawer at 3x, 768x1080.
 
 At each, on the card and the MAP view:

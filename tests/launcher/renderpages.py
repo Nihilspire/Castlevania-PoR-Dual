@@ -127,7 +127,7 @@ RA_ON = {'on': True, 'user': 'PLAYER', 'points': str(ACH['points']), 'saved': 'P
 # Host.info() (MainActivity.Host.info): the Europe ROM in, CONTINUE there, WIDE, the settings as the app starts
 BASE = {'version': version, 'rom': True, 'romExact': True, 'romRegion': 'EUROPE', 'started': False, 'canContinue': True,
         'slots': SLOTS, 'screenMode': 2, 'borderMode': 0, 'smooth': False, 'rewind': True, 'tabSize': 0,
-        'followKills': True, 'markHeld': True, 'second': True, 'dominus': False, 'wideSingle': False, 'swap': False,
+        'followKills': True, 'markHeld': True, 'linkOn': True, 'sisterPad': True, 'second': True, 'dominus': False, 'wideSingle': False, 'swap': False,
         'ra': RA_OFF}
 FIRST = dict(BASE, rom=False, romExact=False, romRegion='', canContinue=False,
              slots=[{'n': n, 'used': False, 'date': 'EMPTY'} for n in range(1, 5)])
@@ -223,10 +223,13 @@ PAGES = [
      BASE, SETTINGS, 'CONTROLLER BUTTONS'),
     ('05a SETTINGS, PICTURE', 'PICTURE: SCREEN LAYOUT at WIDE, with its BORDERS row, SMOOTH PICTURE.',
      dict(BASE, wideShape='16:9'), SETTINGS + [('to', 'PICTURE'), ('pad', 'ok')], 'BORDERS: GILDED FRAME'),
-    ('05b SETTINGS, GAMEPLAY', 'GAMEPLAY: BOSS HELP and REWIND.',
+    ('05b SETTINGS, GAMEPLAY', 'GAMEPLAY: BOSS HELP, REWIND and SISTERS ON CONTROLLER.',
      BASE, SETTINGS + [('to', 'GAMEPLAY'), ('pad', 'ok')], 'BOSS HELP: HP BAR AND HINTS'),
-    ('05c SETTINGS, LINK PANEL', 'LINK PANEL: TAB SIZE and the two DROPS settings.',
+    ('05c SETTINGS, LINK PANEL', 'LINK PANEL: the panel ON or OFF, TAB SIZE and the two DROPS settings.',
      BASE, SETTINGS + [('to', 'LINK PANEL'), ('pad', 'ok')], 'TAB SIZE: NORMAL'),
+    ('05e SETTINGS, LINK PANEL, off', 'LINK PANEL: OFF in WIDE SINGLE SCREEN: the other rows greyed, the line saying what '
+     'the tab brings in.', dict(BASE, linkOn=False, screenMode=4, wideSingle=True, second=False),
+     SETTINGS + [('to', 'LINK PANEL'), ('pad', 'ok')], 'THE TAB SLIDES IN THE SECOND SCREEN INSTEAD'),
     ('05d SETTINGS, SAVE FILE', 'SAVE FILE, the launcher only: IMPORT and EXPORT.',
      dict(BASE, saveFile={'has': True, 'date': 'DEC 8 22:40', 'games': 'A GAME IN SLOT 1'}), SETTINGS + [('to', 'SAVE FILE'), ('pad', 'ok')], 'IN USE: CHANGED DEC 8 22:40'),
     ('06 SETTINGS, CONTROLLER BUTTONS', 'CONTROLLER BUTTONS: the functions in two columns, the COMBOS column, the '
@@ -238,6 +241,8 @@ PAGES = [
      BASE, SETTINGS + [('to', 'RETROACHIEVEMENTS'), ('pad', 'ok')], 'OFF: NOTHING IS SENT'),
     ('09 pause menu', 'The pause menu in a game, RetroAchievements on with the set loaded (so ACHIEVEMENTS is there).',
      PAUSE, [], 'QUIT TO TITLE'),
+    ('09b pause menu, LINK PANEL off', 'The pause menu with the LINK panel off in WIDE SINGLE SCREEN: SECOND SCREEN opens the drawer.',
+     dict(PAUSE, linkOn=False, screenMode=4, wideSingle=True, second=False), [('to', 'SECOND SCREEN')], 'SECOND SCREEN'),
     ('10 pause menu, SAVE STATES', 'SAVE STATES in a game: SAVE and LOAD on each used slot, SAVE picked.',
      PAUSE, [('to', 'SAVE STATES'), ('pad', 'ok')], 'B: BACK'),
     ('11 pause menu, ACHIEVEMENTS', 'ACHIEVEMENTS: the set\'s list at its top (RECENTLY UNLOCKED, then LOCKED, '

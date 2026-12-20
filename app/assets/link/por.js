@@ -29,13 +29,18 @@
             portraits: 0x020E03DC, legs: 0x020E1CEC, head: 0x020E1FA4, accessory: 0x020E2334,
             consumable: 0x020E2724, body: 0x020E2BA4, weapon: 0x020E3114, skillExt: 0x020E3B14, skill: 0x020E3CFC,
             players: 0x0221E7F4, skillGfx: 0x0221ED18, rirePal: 0x022C16F8, portraitPal: 0x022C5860,
-            artFrame: 0x022D7168, artBox: 0x022D7188, artCard: 0x022D72B8, ram: 0 },
+            artFrame: 0x022D7168, artBox: 0x022D7188, artCard: 0x022D72B8, ram: 0,
+            // SELECT's status page (status.js, 0.61), [overlay, address] each
+            status: { sheet1: [8, 0x022D2B24], sheet2: [8, 0x022D4B30], bgPal: [8, 0x022D6EF4], obj: [7, 0x022C9A90],
+                      objPal: 0x022C13B0, meta: [0, 0x0221B1C0], layout: 0x020C4664, textPal: 0x020BE480 } },
     ACBP: { name: 'EUROPE', ov0: 5, ov7: 25, ov8: 26, textOv: 6, text: 0x02225280, mainOv: 11, namesOv: 12, roomOv: 18,
             dna: 0x020BF2F8, mapTiles: 0x020C06A4, assets: 0x020CEE78, areaList: 0x020E2288, quests: 0x020E2C70,
             portraits: 0x020E330C, legs: 0x020E4FD4, head: 0x020E528C, accessory: 0x020E561C,
             consumable: 0x020E5A0C, body: 0x020E5E8C, weapon: 0x020E63FC, skillExt: 0x020E6DFC, skill: 0x020E6FE4,
             players: 0x022243D0, skillGfx: 0x022248F4, rirePal: 0x022C4FFC, portraitPal: 0x022CB128,
-            artFrame: 0x022DC19C, artBox: 0x022DC1BC, artCard: 0x022DC2EC, ram: 0x3520 }
+            artFrame: 0x022DC19C, artBox: 0x022DC1BC, artCard: 0x022DC2EC, ram: 0x3520,
+            status: { sheet1: [0, 0x021D16AC], sheet2: [26, 0x022D9A74], bgPal: [26, 0x022DBF28], obj: [0, 0x021D36B8],
+                      objPal: 0x022C4CB4, meta: [5, 0x022229B4], layout: 0x020C57FC, textPal: 0x020BF210 } }
   };
   var R = REGIONS.ACBE;
   /** A USA RAM address (the panel's reads, RAM-MAP.md) in this ROM's release: Europe's are 0x3520 on from the game
@@ -67,6 +72,8 @@
   }
   /** Bytes of the main code (arm9) at a RAM address, once loaded. */
   POR.arm9 = function (addr, len) { return arm9 ? a9(addr, len) : null; };
+  /** Bytes of an overlay at a RAM address (status.js, 0.61). */
+  POR.ovBytes = function (n, addr, len) { return ovRead(n, addr, len); };
 
   // ---- text (the single-byte encoding of USA's and Europe's English)
   var SPECIAL = '・¡¢£¨©®°±´¸¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýŒœˆ˜‐‗‘’‚“”„•…′″›※€™«»⁰';
@@ -450,6 +457,14 @@
     if (!gfx || !sp || !gfx.data || gfx.data.length < 8192) return null;
     return spriteFrame(sp.data, [gfx.data], u32(e, 12), frame, pick[3]);
   };
+
+  // what the status page asks of the tables (status.js, 0.61)
+  POR.textOf = function (id) { return name(id); };
+  /** The damage types of a weapon (its index, +0x14) and of a sub-weapon or spell (+0x0C): the bits of the icons. */
+  POR.weaponTypes = function (i) { var b = i >= 0 && i < 73 ? a9(R.weapon + i * 32, 32) : null; return b ? u32(b, 0x14) : 0; };
+  POR.skillTypes = function (i) { var b = i >= 0 && i < 108 ? a9(R.skill + i * 24, 24) : null; return b ? u32(b, 0x0C) : 0; };
+  /** The SP that masters a sub-weapon (0: none does). */
+  POR.skillNeed = function (i) { var b = i >= 0 && i < 81 ? a9(R.skillExt + i * 6, 6) : null; return b ? u16(b, 2) : 0; };
 
   POR.itemName = function (g) { return g >= 0 && POR.items[g] ? POR.items[g].name : ''; };
   POR.findItem = function (nm) {

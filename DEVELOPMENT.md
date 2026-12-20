@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.59
+# Portrait of Ruin Dual 0.62
 
 *Castlevania: Portrait of Ruin* (DS, USA or Europe) as a Dual: the game you play and the DS's other screen (the
 map and status), each on its own display, with a **slide-out panel** over the map of things the game
@@ -24,25 +24,37 @@ SETTINGS > PICTURE > SCREEN LAYOUT (two displays: Retroid Pocket Duo, AYN Thor):
 | **ORIGINAL** | The map and status (the DS upper screen), with the panel sliding over it | The game, 4:3, as on the DS (Portrait of Ruin is played on its lower screen) |
 | **SWAPPED** | The game, 4:3 | The map and status, with the panel |
 | **WIDE** (default with two displays) | The game widened to the display's shape (0.36; below): 16:9 on the Duo | The map and status, with the panel |
-| **DOMINUS** | All on one display, as the Dominus Collection does: the game on the left at 4:3 (1152 x 864 on the Duo), the panel always open at the top right, the map and status below it | Black |
+| **DOMINUS** | All on one display, as the Dominus Collection does: the game on the left at 4:3 (1152 x 864 on the Duo), the map and status at the top right, the panel always open below it (0.61; the other way round till then) | Black |
 | **WIDE SINGLE SCREEN** (default with one display, 0.40) | All on one display: the game widened to fill it (16:9 on the Duo, 3:2 on a 960 x 640 screen); L2 or the pull tab slides in the panel; R2 shows the map and status instead of the game | Black |
 
 **R2 swaps the screens** in play: ORIGINAL and SWAPPED turn into each other; WIDE puts the game on the lower
 display (since 0.36 at that display's shape: 4:3 on the Duo, where 0.6-0.35 kept it 16:9 with bars) and the map
 with the panel on top; DOMINUS puts the map large on the left
-and the game in its place at the bottom right; WIDE SINGLE SCREEN shows the map in the game's place.
+and the game in its place at the top right; WIDE SINGLE SCREEN shows the map in the game's place.
 Press again to go back. SETTINGS shows it ("WIDE, GAME BELOW", "DOMINUS, MAP LEFT", "WIDE SINGLE
 SCREEN, MAP SHOWN"); picking a mode there starts it unswapped.
 
 The panel always slides over the map, never over the game, but in the two one-display modes: in DOMINUS
 it doesn't slide (it's always there, and L2 and LINK PANEL do nothing), in WIDE SINGLE SCREEN it slides
 over the right of the picture, the display's height. There the panel draws at 3x, the size it has on
-the Duo's lower display; since 0.40 at the display's height / 320, at most 3x (the page is made for 320 rows), and
+the Duo's lower display; since 0.40 at the display's height / 320, at most 3x, 4x since 0.50 (the page is made for 320 rows), and
 the drawer is at least 256 of the panel's columns wide: 3x and 768 px on the Duo as before, 2x and 512 px on a
 960 x 640 screen. With no mode picked in SETTINGS the app starts in WIDE with a second display and in WIDE SINGLE
 SCREEN with one (0.40). The menu shows on the top display. On one display the game
 takes two thirds of the width with the map and panel beside it (ORIGINAL and SWAPPED are the same
 there, at 4:3). Touches on the game picture go to the DS touch screen, wherever it is.
+
+**With SETTINGS > LINK PANEL > LINK PANEL: OFF** (0.60; ON at first) there is no panel:
+- WIDE SINGLE SCREEN: L2 or the tab slides in the DS's second screen, the map and status, instead: a 4:3 picture at the right
+  edge, halfway down, in a thin gold edge (768 x 576 on the Duo, 3x; 2x on a 960 x 640 screen, 4x on a 2560 x 1440 one). With R2's
+  swap it's the game that slides in over the map. Touches on it stay on it.
+- DOMINUS (0.61): as in the Dominus Collection, the game at two thirds of the width, the map at the top right and the game's own
+  status page at the bottom right, each half the game's size (on the Duo 1280 x 960 and 640 x 480 each). It's the page SELECT turns
+  to, with the pair's stats and the last enemy hit, so SELECT does nothing in play there. The other modes have no such page: the map
+  is alone there, halfway down. (0.60: the map alone, at 3x.)
+- ORIGINAL, SWAPPED and WIDE show both DS screens anyway: no panel and no tab, and L2 does nothing.
+- What the panel brings goes with it: no boss hints (the HP bars stay), no tracked drop over the game (the target and its count are
+  kept and come back), no THE END card at an ending. Signed cards stay in the menus.
 
 ## Controls
 
@@ -50,7 +62,7 @@ there, at 4:3). Touches on the game picture go to the DS touch screen, wherever 
 |---|---|
 | D-pad, left stick | D-pad |
 | A, B, X, Y, L1, R1, Start, Select | The DS buttons of the same names (SeedlessDS's default mapping) |
-| L2 | Slide the panel in or out (nothing in DOMINUS, where it's always out) |
+| L2 | Slide the panel in or out (nothing in DOMINUS, where it's always out); with the LINK panel off, the second screen in WIDE SINGLE SCREEN (0.60) |
 | R2 | Swap the screens (above). Fast forward, R2 until 0.9, is a toggle on L3 & R1 since 0.23 |
 | L3 / R3 | Quick save / quick load (a hidden slot, not one of the four). Since 0.23 L3 saves when let go, and only if no combo was made while it was held |
 | Back, Mode | Pause menu (Back shuts the panel first if it's out) |
@@ -203,7 +215,8 @@ can be controlled with right stick, that would simulate touch when R is press?" 
 (gold for Stella, ice blue for Loretta; it fades after four seconds alone), and R touches there. Stella's blade cuts only while a touch
 moves, so a tap of R makes a short stroke for her, and holding R draws with the stick; for Loretta R holds the touch,
 long enough for her ice even on a tap. A finger on the screen works as ever and comes first. It reaches the DS screen only,
-not WIDE's extra room at the sides, which no touch does. R is whatever button CONTROLLER BUTTONS gives R.
+not WIDE's extra room at the sides, which no touch does. R is whatever button CONTROLLER BUTTONS gives R. SETTINGS > GAMEPLAY >
+SISTERS ON CONTROLLER: OFF (0.60; ON at first) leaves them to the finger alone: no ring, and R touches nothing.
 
 `RunWatch.java`, `SisterCursor.java`, `tests/altmode/README.md`.
 
@@ -305,8 +318,9 @@ SETTINGS, EXIT. Its last line says which release is in (ROM: USA or ROM: EUROPE,
 **SETTINGS**, in pages since 0.58; the line under the title says where you are, B or BACK goes one page up:
 - **PICTURE:** SCREEN LAYOUT (SCREENS until 0.57: ORIGINAL / SWAPPED / WIDE / DOMINUS / WIDE SINGLE SCREEN, the WIDE ones with
   their shape), BORDERS in the WIDE ones (GILDED FRAME / STONE / ROOM MIRRORED), SMOOTH PICTURE ON / OFF.
-- **GAMEPLAY:** BOSS HELP (HP BAR AND HINTS / HP BAR ONLY / OFF), REWIND ON / OFF.
-- **LINK PANEL:** TAB SIZE (NORMAL / LARGE / LARGER), HIGHLIGHT LAST KILL and HELD DROPS IN GREEN ON / OFF.
+- **GAMEPLAY:** BOSS HELP (HP BAR AND HINTS / HP BAR ONLY / OFF), REWIND ON / OFF, SISTERS ON CONTROLLER ON / OFF (0.60).
+- **LINK PANEL:** LINK PANEL ON / OFF (0.60), TAB SIZE (NORMAL / LARGE / LARGER), HIGHLIGHT LAST KILL and HELD DROPS IN GREEN ON /
+  OFF. With the panel off the other three are grey, and a line says what there is instead.
 - **CONTROLLER BUTTONS** (0.21).
 - **RETROACHIEVEMENTS:** ON / OFF, LOG IN / LOG OUT, ACHIEVEMENTS while a set is loaded (0.29).
 - **SAVE FILE** (0.37, from the launcher only): IMPORT SAVE FILE, EXPORT SAVE FILE, PUT BACK THE SAVE CHANGED <date>.
@@ -314,7 +328,7 @@ SETTINGS, EXIT. Its last line says which release is in (ROM: USA or ROM: EUROPE,
   a time, newest first, with every number of the run, the ten maps and the signature; left / right (or the buttons) for
   another card. **DELETE** (0.58; up, then A, or a tap) asks SURE? and deletes that card for good on the second press.
 
-**The pause menu:** RESUME, LINK PANEL (not in DOMINUS), SAVE STATES, ACHIEVEMENTS while a set is loaded, SIGNED CARDS once there is
+**The pause menu:** RESUME, LINK PANEL (not in DOMINUS; with the panel off SECOND SCREEN in WIDE SINGLE SCREEN, else no row), SAVE STATES, ACHIEVEMENTS while a set is loaded, SIGNED CARDS once there is
 one, SETTINGS, QUIT TO TITLE.
 
 ## Build
@@ -332,6 +346,12 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
 - `tools/drive.sh script.txt [root]`: the desktop driver under qemu (commands in `native/drive.c`).
 - `python3 tests/linktest.py rom.nds ram.bin outprefix`: the panel in headless Chromium with the
   real ROM and a RAM dump; fails on any page error.
+- `tests/layout/layout.sh` (0.60): the app's own screen layout code on the PC's JVM, in every SCREEN LAYOUT on the Duo, the Konkr and
+  the Pocket S: what shows, where, over what, with the LINK panel on (against an older release) and off; `README.md` there.
+- `tests/rings/rings.py` (0.62): the Eye for Decay's rings at all 36 breakable walls, USA and Europe, their place in WIDE at a room's end,
+  and the gauge over Charlotte as she charges a spell (its place, its flash). About 7 minutes. `tests/rings/README.md`.
+- `tests/status/status.sh` (0.61): the game's status page as the app draws it, against the game's own to the pixel, and SELECT in
+  DOMINUS with the LINK panel off; `README.md` there.
 - `tests/altmode/` (0.56): the other modes: the run timer and the Sisters' cursor on the PC's JVM, their pages in headless
   Chromium, the real endings, the cursor's touches given to the game; `README.md` there.
 - `tests/endcard/`: THE END card against the real ending (`mkending.py` plays it in the driver, `endtest.py`
@@ -419,6 +439,67 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
   tracked and not (`linktest.py --tabs=enemy`); `tabtap.sh` taps the drops. `tests/planner/README.md`.
 
 ## Changes
+
+### 0.62 (2026-12-20)
+The user: "Eye of Decay apparently has an issue displayin on Drastic. Check", "Eye of Decay is a headgear piece that highlights breakable walls". It had: in DraStic, and in every Dual up to 0.61.
+
+- **The Eye for Decay's rings show.** The item marks a breakable wall with three rings, white, blue and red. The game draws them as
+  four-cornered shapes with no thickness, which the DS shows as lines one pixel wide; the core, like the DraStic it's rebuilt from, drew
+  nothing. Such a shape now gets one DS pixel of thickness (`gpu3d/poly.c` `thicken_line`).
+- **The other thin lines come back with it:** the ring round Charlotte as she casts most of her spells, the trails of some sub-weapons, the
+  threads swirling round the orb a beaten boss leaves, rings in the Whip's Memory and Doppelganger fights, and
+  the red aiming lines of enemies with rifles.
+- **WIDE, at a room's end:** these rings and lines move with the room. They stood still with the HUD, up to 43 px off their wall; and one
+  passing behind the HP bar was cut there, a piece of it moved over with the HUD (`gpu3d/wide3d.c` `effect_run`).
+
+- **The gauge over Charlotte's head as she charges a spell (the user: "Yes fix charging and then build 0.62")** stays over her at a room's
+  end in WIDE; it stood up to 43 px to her side, since 0.4. And once the spell is fully charged its outline flashes red and white, as on
+  the DS: it's a shape the DS draws as an outline alone (alpha 0), which the core left out (`gpu3d/poly.c` `gauge_outline`).
+
+Core only: the app differs from 0.61's by its version. PC: all 36 breakable walls on the USA and Europe ROMs; every frame of the walk through all 806 rooms against 0.61's,
+at 16:9 (1,107 of 228,154 changed, in 17 rooms) and 3:2 (1,074, the same rooms and one frame more), only thin lines, sparks and
+splashes; 24 boss fights; every spell and sub-weapon; the gauge at both ends of a room, in the middle and high up, on both ROMs; with
+WIDE off the 88 game screens checked are unchanged; the standing suites pass. No device yet.
+
+### 0.61 (2026-12-19)
+The user, with a picture of the Dominus Collection: "Here is how the official DOMINUS layouts. You can see MAP is upper right and half the size of the gap to the right of the GAME window. In our DOMINUS, Move link panel to bottom right. If LINK is switched off, replace that with the other menu that shows in select."
+
+- **DOMINUS: the map at the top right, the LINK panel at the bottom right.** The column is split in half: on the Duo the map has 720 x
+  540 (it had 512 x 384), the panel 768 x 540 (768 x 696 till now); the Konkr 384 x 320 (384 x 448), the Pocket S 1024 x 720 (1024 x 1056).
+  The game's size is as before. `MainActivity.dominusRects`.
+- **The panel's page has a short layout** for under 220 page rows (DOMINUS alone): no help text box, but for a shop's warning, and a thin
+  frame. THE END's card keeps its field and its numbers; its AREAS page shows the numbers without their bars.
+- **LINK PANEL: OFF in DOMINUS is the collection's layout:** the game, the map above, the game's status page below (`dominusThree`).
+  - The DS draws one of the two pages at a time, so the app draws the status page itself: `status.js`, from the game's memory and the
+    ROM's own art, in the panel's view (`research/select-page.md`). The same as the game's to the pixel.
+  - `StatusPage.java` keeps the DS's own upper screen on the map: in play SELECT isn't given to the game, and if the game is on its status
+    page (a state saved there) the app presses SELECT for it. In the menus SELECT is the game's.
+- **Fixed, older:** on the Konkr's DOMINUS a long enemy name ran into KILLED on DROPS' cards: the name has the line to itself there now.
+
+App only; the library is 0.55's byte for byte. PC: `tests/status` (60 USA and 24 Europe states the same as the game's page, pixel for pixel),
+`tests/layout` (3,608 checks; with the panel on, every other layout as in 0.60, 1,030 states), the text check at DOMINUS's three new
+sizes, the standing suites. Pictures `..\Renders\dominus-0.61` (game art). **Only a device shows** the two layouts as they are drawn there,
+the panel at half the height under a finger, R2, and SELECT.
+
+### 0.60 (2026-12-19)
+The user: "Let's have an option to disable the link panel. If disabled, the slide out panel is the second screen. Also have controller Sisters a toggle in settings, on by default."
+
+- **SETTINGS > LINK PANEL > LINK PANEL: ON / OFF** (ON at first). Off, the drawer in WIDE SINGLE SCREEN is the DS's second screen; the
+  other layouts under "Screens" above. The pause menu's LINK PANEL row, and the button's on CONTROLLER BUTTONS, then read SECOND SCREEN;
+  BOSS HELP is HP BAR ONLY or OFF. `MainActivity`: pref `linkOn`, `sideScreen` (which DS screen is in the drawer), `sideRect` (where),
+  `noDrawer` (nothing slides in), `Pane`, `arrangeViews` (the drawer's screen over the other, which with R2's swap is the other way round);
+  `ScreenView.frame` (the gold edge) and `solid` (a touch on the map doesn't go through to the game under it). The panel's page still
+  runs, hidden, as it does in the menu: `Native.playing()` says no, so it reads nothing and asks for nothing (`LinkBridge`).
+- **With R2's swap the game in the drawer is 4:3,** as WIDE is when R2 puts it on the Duo's lower display: WIDE's width follows the
+  shape of the view it's in (0.36).
+- **SETTINGS > GAMEPLAY > SISTERS ON CONTROLLER: ON / OFF** (ON at first; pref `sisterPad`): 0.56's cursor on the right stick and R's
+  touch. Off, the RUN page's line about it goes too.
+
+App only; the library is 0.55's byte for byte. PC: `tests/layout/layout.sh` (new): with the panel on, 1,138 states in all five layouts on six
+screens the same as 0.59's; with it off, 3,269 checks, and ten faults put in on purpose: nine caught, the tenth shows nothing (the
+panel is laid out off the screen then as well). `menutest.py` (both settings, five layouts, five window sizes), the standing suites, pictures
+of every menu page (`..\Renders\launcher-0.60`) and of the layouts with the panel off (`..\Renders\link-off-0.60`, game art). **Only a
+device shows** the drawer sliding with the map in it, its edge, R2 with it open (the game's width changes with it), and touches on it.
 
 ### 0.59 (2026-12-19)
 Found by the Dual Playbook's session while it wrote 0.57's signing field up as a standard; the user: "Fix it", then, asked whether to

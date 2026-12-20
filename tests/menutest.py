@@ -36,6 +36,10 @@ pause menu's as they were, SETTINGS in pages (PICTURE: SCREEN LAYOUT, SCREENS un
 HELP, REWIND; LINK PANEL; CONTROLLER BUTTONS; RETROACHIEVEMENTS; the launcher's SAVE FILE and SIGNED CARDS), B and BACK one page up
 on the row that opened it, the line under the title; SIGNED CARDS' DELETE by pad and finger: asked twice, a double tap no answer,
 the question gone after 3 s or a move, the right card gone, the last one too, an app that couldn't.
+0.60: SETTINGS > LINK PANEL > LINK PANEL: ON / OFF (its first row; OFF greys the other three, which then do nothing, and a line
+under them says what there is instead in each SCREEN LAYOUT), the pause menu's LINK PANEL row then SECOND SCREEN in WIDE SINGLE
+SCREEN and gone elsewhere, BOSS HELP HP BAR ONLY or OFF, the button's name on CONTROLLER BUTTONS; GAMEPLAY > SISTERS ON
+CONTROLLER: ON / OFF.
 Fails on any page error.
   python3 tests/menutest.py"""
 import json, os, struct, sys, tempfile, zlib
@@ -62,7 +66,7 @@ PICS_JS = 'window.__pics = %s;' % json.dumps(['file://' + os.path.join(PICS, n) 
 
 STUB = """
 window.__prefs = {screenMode: 2, borderMode: 0, smooth: false, swap: false, rewind: true, tabSize: 0,
-                  followKills: true, markHeld: true, bossHelp: 0};
+                  followKills: true, markHeld: true, bossHelp: 0, linkOn: true, sisterPad: true};
 window.__started = false;
 window.__rom = true; window.__region = 'USA';   // 0.27: the release in (USA or EUROPE)
 window.Host = {
@@ -72,6 +76,7 @@ window.Host = {
         canContinue: !!window.__canContinue, continueOld: !!window.__continueOld, slots: window.__slots || [], saveFile: window.__saveFile,
         screenMode: m, borderMode: p.borderMode, smooth: p.smooth, rewind: p.rewind, tabSize: p.tabSize, second: true,
         followKills: p.followKills, markHeld: p.markHeld, bossHelp: p.bossHelp,   // 0.38: BOSS HELP
+        linkOn: p.linkOn, sisterPad: p.sisterPad,   // 0.60
         // 0.36: the WIDE modes' fitted shape (MainActivity.wideShape), only when the test sets one
         wideShape: (m === 2 || m === 4) ? window.__wideShape : undefined,
         dominus: m === 3, wideSingle: m === 4, swap: (m === 2 || m === 3 || m === 4) && p.swap, ra: window.__ra,
@@ -93,7 +98,7 @@ window.Host = {
   // SAVE FILE (0.37): the app answers with say() and refresh() once it has acted (the test calls them)
   importSave: function(){ window.__calls.push('importSave'); }, exportSave: function(){ window.__calls.push('exportSave'); },
   putBackSave: function(){ window.__calls.push('putBackSave'); },
-  busy: function(){ return false; }, thumb: function(){ return ''; }, panel: function(){}, quit: function(){}, exitApp: function(){},
+  busy: function(){ return false; }, thumb: function(){ return ''; }, panel: function(){ window.__calls.push('panel'); }, quit: function(){}, exitApp: function(){},
   // CONTROLLER BUTTONS (0.21): the app's list, as Keymap.describe gives it; calls kept for the checks
   binds: function(){ return JSON.stringify(window.__binds); },
   rebind: function(i){ window.__calls.push('rebind ' + i); },
@@ -435,6 +440,55 @@ with sync_playwright() as p:
             page.evaluate("pad('ok')")
             dk[pref]['on'] = (rows(page)[k[0]], page.evaluate("window.__prefs.%s" % pref), sel_text(page))
     print('drops settings:', {p: (v['at'], v.get('off'), v.get('on')) for p, v in dk.items()})
+
+    # 0.60: LINK PANEL > LINK PANEL: ON / OFF, and what goes with it
+    lk = {'off': {}, 'layout': {}}
+    page.evaluate("window.__prefs.screenMode = 4; window.__started = true; show(true)")
+    to_panel(page)
+    lk['on'] = (rows(page), page.evaluate("document.getElementById('msg').textContent"))
+    page.evaluate("pad('ok')")
+    lk['turned'] = (rows(page), page.evaluate("window.__prefs.linkOn"), sel_text(page))
+    was = page.evaluate("JSON.stringify(window.__prefs)")
+    for _ in range(3):                        # the greyed rows: A does nothing
+        page.evaluate("pad('down')"); page.evaluate("pad('ok')")
+    lk['grey'] = (page.eval_on_selector_all('.it.off', 'els => els.map(e => e.textContent.trim())'),
+                  page.evaluate("JSON.stringify(window.__prefs)") == was)
+    for mode in (0, 1, 2, 3, 4):
+        page.evaluate("window.__prefs.screenMode = %d; show(true)" % mode)
+        pm = rows(page)
+        to_panel(page)
+        lk['off'][mode] = (pm, page.evaluate("document.getElementById('msg').textContent"))
+        for w, h in ((1920, 1080), (960, 540), (1024, 768), (640, 480), (960, 640)):
+            page.set_viewport_size({'width': w, 'height': h})
+            lk['layout']['mode %d, %dx%d' % (mode, w, h)] = page.evaluate(LAYOUT)
+        page.set_viewport_size({'width': 960, 'height': 540})
+    page.evaluate("window.__calls = []; show(true)")
+    open_row(page, 'SECOND SCREEN')
+    lk['calls'] = page.evaluate("window.__calls")
+    page.evaluate("show(true)")
+    to_page(page, 'GAMEPLAY')
+    lk['boss'] = [rows(page)[0]]
+    for _ in range(3):
+        page.evaluate("pad('ok')"); lk['boss'].append((rows(page)[0], page.evaluate("window.__prefs.bossHelp")))
+    page.evaluate("window.__prefs.bossHelp = 1; show(true)")
+    to_page(page, 'GAMEPLAY')
+    lk['boss1'] = rows(page)[0]
+    page.evaluate("window.__prefs.bossHelp = 0; show(true)")
+    to_page(page, 'CONTROLLER BUTTONS')
+    lk['bind'] = [r[0] for r in bd_rows(page)][12:15]
+    page.evaluate("show(true)")
+    to_panel(page)
+    page.evaluate("pad('ok')")
+    lk['back_on'] = (rows(page), page.evaluate("window.__prefs.linkOn"), page.evaluate("document.getElementById('msg').textContent"))
+    # SISTERS ON CONTROLLER
+    page.evaluate("window.__prefs.screenMode = 2; window.__started = false; show(false)")
+    to_page(page, 'GAMEPLAY')
+    lk['sis'] = []
+    page.evaluate("pad('down')"); page.evaluate("pad('down')")
+    for _ in range(2):
+        page.evaluate("pad('ok')"); lk['sis'].append((sel_text(page), page.evaluate("window.__prefs.sisterPad")))
+    page.evaluate("window.__calls = []; show(false)")
+    print('link off:', {k: v for k, v in lk.items() if k != 'layout'})
 
     # CONTROLLER BUTTONS (0.21), from the launcher's SETTINGS
     cb = {}
@@ -914,14 +968,32 @@ need(cb['rw_row'] == 'REWIND' and cb['rw_right'] == 'REWIND' and cb['rw_right_se
 need(cb['rows'][17][1] == 'NONE' and cb['rows'][18][1] == 'NONE', 'FAST FORWARD and REWIND show NONE: %s' % (cb['rows'][17:19],))
 need([(r[0], r[1]) for r in cb['rows'][19:]] == [('COMBO KEY', 'L3'), ('SAVE SLOT 1', 'L3 & L1'), ('LOAD SLOT 1', 'L3 & L2'),
                                                ('FAST FORWARD', 'L3 & R1'), ('REWIND', 'L3 & X')], 'the combo rows: %s' % cb['rows'][19:])
-need(rw['rows'] == ['BOSS HELP: HP BAR AND HINTS', 'REWIND: ON', 'BACK'], 'GAMEPLAY has BOSS HELP and REWIND: ON: %s' % rw['rows'])
+need(rw['rows'] == ['BOSS HELP: HP BAR AND HINTS', 'REWIND: ON', 'SISTERS ON CONTROLLER: ON', 'BACK'], 'GAMEPLAY\'s rows: %s' % rw['rows'])
 need(rw.get('off') == ('REWIND: OFF', False) and rw.get('on') == ('REWIND: ON', True),
      'REWIND turns off and on, the pref written: %s %s' % (rw.get('off'), rw.get('on')))
-need(ts['rows'] and ts['rows'][0] == 'TAB SIZE: NORMAL', 'LINK PANEL starts with TAB SIZE: NORMAL: %s' % ts['rows'])
+need(ts['rows'][:2] == ['LINK PANEL: ON', 'TAB SIZE: NORMAL'], 'LINK PANEL starts with its own row (0.60), then TAB SIZE: NORMAL: %s' % ts['rows'])
 need('LINK PANEL' in ts['settings'] and not any(r.startswith(('TAB SIZE', 'HIGHLIGHT', 'HELD')) for r in ts['settings']),
      'SETTINGS has LINK PANEL, not its rows: %s' % ts['settings'])
 # 0.38: LINK PANEL and BOSS HELP
-need(lp['rows'] == ['TAB SIZE: NORMAL', 'HIGHLIGHT LAST KILL: ON', 'HELD DROPS IN GREEN: ON', 'BACK'], 'LINK PANEL rows: %s' % lp['rows'])
+need(lp['rows'] == ['LINK PANEL: ON', 'TAB SIZE: NORMAL', 'HIGHLIGHT LAST KILL: ON', 'HELD DROPS IN GREEN: ON', 'BACK'], 'LINK PANEL rows: %s' % lp['rows'])
+# 0.60: LINK PANEL: OFF
+PR = ['TAB SIZE: NORMAL', 'HIGHLIGHT LAST KILL: ON', 'HELD DROPS IN GREEN: ON', 'BACK']
+need(lk['on'] == (['LINK PANEL: ON'] + PR, ''), 'LINK PANEL: ON, nothing under it: %s' % (lk['on'],))
+need(lk['turned'] == (['LINK PANEL: OFF'] + PR, False, 'LINK PANEL: OFF'), 'it turns off, the pref written: %s' % (lk['turned'],))
+need(lk['grey'] == (PR[:3], True), 'the other three greyed, A on them does nothing: %s' % (lk['grey'],))
+PM = ['RESUME', 'SAVE STATES', 'SETTINGS', 'QUIT TO TITLE']
+for mode, said in {0: 'NO PANEL AND NO TAB: BOTH SCREENS ARE ALWAYS SHOWN', 1: 'NO PANEL AND NO TAB: BOTH SCREENS ARE ALWAYS SHOWN',
+                   2: 'NO PANEL AND NO TAB: BOTH SCREENS ARE ALWAYS SHOWN', 3: 'THE GAME\'S STATUS PAGE IS SHOWN IN ITS PLACE',
+                   4: 'THE TAB SLIDES IN THE SECOND SCREEN INSTEAD'}.items():
+    need(lk['off'][mode] == (PM[:1] + (['SECOND SCREEN'] if mode == 4 else []) + PM[1:], said), 'off in mode %d: %s' % (mode, lk['off'][mode]))
+for size, bad in lk['layout'].items():
+    need(not bad, 'LINK PANEL: OFF layout, %s: %s' % (size, bad[:6]))
+need(lk['calls'] == ['panel'], 'SECOND SCREEN opens the drawer: %s' % lk['calls'])
+need(lk['boss'] == ['BOSS HELP: HP BAR ONLY', ('BOSS HELP: OFF', 2), ('BOSS HELP: HP BAR ONLY', 0), ('BOSS HELP: OFF', 2)]
+     and lk['boss1'] == 'BOSS HELP: HP BAR ONLY', 'BOSS HELP without the hints: %s %s' % (lk['boss'], lk['boss1']))
+need(lk['bind'] == ['PAUSE MENU', 'SECOND SCREEN', 'SWAP SCREENS'], 'the button\'s name: %s' % lk['bind'])
+need(lk['back_on'] == (['LINK PANEL: ON'] + PR, True, ''), 'on again: %s' % (lk['back_on'],))
+need(lk['sis'] == [('SISTERS ON CONTROLLER: OFF', False), ('SISTERS ON CONTROLLER: ON', True)], 'SISTERS ON CONTROLLER turns off and on: %s' % lk['sis'])
 need(lp['back'] == (True, 'LINK PANEL') and lp['pad_back'] == (True, 'LINK PANEL'),
      'BACK and the pad\'s back return to SETTINGS on LINK PANEL: %s %s' % (lp['back'], lp['pad_back']))
 need(lp['play'][0] == 'BOSS HELP: HP BAR AND HINTS', 'BOSS HELP starts HP BAR AND HINTS: %s' % lp['play'])

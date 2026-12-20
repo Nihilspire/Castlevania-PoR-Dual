@@ -193,6 +193,11 @@ TRACK is the drop's whole bar (48 dp or more, as 0.50's). The PLANNER rows in th
     Duo's; its 48 dp band check would fail on the Pocket S at TAB SIZE NORMAL), and a `device_scale_factor` in
     `tests/boss/bosspage.py` (its HINT plate check runs at device pixel ratio 1).
 
+## 0.61: DOMINUS is shorter
+
+The panel there is 768 x 540 on the Duo, 384 x 320 on the Konkr and 1024 x 720 on the Pocket S since 0.61, at the same scale: every
+target is as large as in the DOMINUS rows above, with fewer of them in view. The text box's back button is gone there with the box.
+
 ## Not measured
 
 - Nothing on a device: finger accuracy, the WebView's own rounding of its size, the devices' fonts in the menus

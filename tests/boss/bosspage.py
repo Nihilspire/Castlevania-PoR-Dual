@@ -245,7 +245,7 @@ with sync_playwright() as p:
     # 9b. where the plate and the list go, the trio at the panel's sizes and TAB SIZEs: the plate inside the page
     # and under the list, its tap area 48 dp (CSS px) or more; the hint scrolled to when shown
     trio = [b(0x87, 3800, 3800), b(0x88, 3500, 3500), b(0x89, 3200, 3200)]
-    for (w, h, ms) in ((768, 696, 3), (768, 1080, 3), (1100, 960, 0), (1651, 1080, 0)):
+    for (w, h, ms) in ((768, 540, 3), (768, 1080, 3), (1100, 960, 0), (1651, 1080, 0)):
         for ts in (0, 2):
             pg.set_viewport_size({'width': w, 'height': h})
             pg.evaluate('window.__minScale = %d; window.__tabSize = %d; relayout()' % (ms, ts))

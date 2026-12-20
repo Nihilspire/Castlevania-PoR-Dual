@@ -6,7 +6,7 @@ cd "$P"
 D=~/por-work/dumps
 mkdir -p ~/por-work/textcheck
 fail=0
-for spec in "1100x960" "1651x1080" "768x696 --minscale=3 --fixed=1" "768x1080 --minscale=3"; do
+for spec in "1100x960" "1651x1080" "768x540 --minscale=3 --fixed=1" "768x1080 --minscale=3"; do
   set -- $spec
   sz=$1; shift
   echo "== save35480_keep $sz $* (THE END tab)"

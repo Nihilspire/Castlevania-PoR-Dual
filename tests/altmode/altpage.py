@@ -179,7 +179,7 @@ with sync_playwright() as p:
     cur['ram'] = part; pg = page(b, init='window.__link = true;')
     s = st(pg); t = texts(pg); ok(s['page'] == 'run' and s['d'] is None and 'BEATEN' in t and '0:41:07' in t and 'NO BEST YET' not in t, 'the Link\'s RUN: %s' % t[:14]); pic(pg, 'link-run'); pg.close()
     # ---- every panel's size: the clock, the tabs and the first bosses in view (the texts themselves: linktest --textcheck)
-    for size, init in (((960, 1080), ''), ((768, 1080), ''), ((512, 640), 'window.__ms = 2;'), ((384, 448), 'window.__ms = 2; window.__fixed = true;'), ((768, 432), 'window.__ms = 3; window.__fixed = true;')):
+    for size, init in (((960, 1080), ''), ((768, 1080), ''), ((512, 640), 'window.__ms = 2;'), ((384, 320), 'window.__ms = 2; window.__fixed = true;'), ((768, 432), 'window.__ms = 3; window.__fixed = true;')):
         cur['ram'] = part; pg = page(b, size, init); s = step(pg, part, d); t = texts(pg)
         ok('0:41:07' in t and '4/17' in t, 'RUN at %s' % (size,)); pic(pg, 'run-%dx%d' % size)
         for k in ('foes', 'map'): tap(pg, k); pg.wait_for_timeout(300); pic(pg, '%s-%dx%d' % ((k,) + size))

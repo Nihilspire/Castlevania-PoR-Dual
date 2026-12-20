@@ -32,6 +32,11 @@ final class ScreenView extends View {
     int hud;
     static final int HUD_ROWS = 34, HUD_COLS = 192;   // the core's gpu2d/wide.h POR_HUD_ROWS / POR_HUD_COLS
     boolean smooth;
+    /** 0.60: this screen is the drawer (MainActivity.sideScreen): a gilt edge this many px wide round the picture, and
+     *  every touch on it stays here, never going on to the game under it. */
+    int frame;
+    boolean solid;
+    private final Paint frameLine = new Paint();
     /** A short message over the top of the picture for 1.5 s (0.23: the combos, quick save and load, fast forward). */
     private volatile String osd = "";
     private volatile long osdUntil;
@@ -346,11 +351,12 @@ final class ScreenView extends View {
     }
 
     private void place() {
-        int vw = getWidth(), vh = getHeight();
-        if (srcW == 0 || vw == 0 || vh == 0) return;
+        int vw = getWidth() - 2 * frame, vh = getHeight() - 2 * frame;
+        if (srcW == 0 || vw <= 0 || vh <= 0) return;
         float s = Math.min(vw / (float) srcW, vh / (float) srcH);
         float w = srcW * s, h = srcH * s;
         dst.set((vw - w) / 2f, (vh - h) / 2f, (vw + w) / 2f, (vh + h) / 2f);
+        dst.offset(frame, frame);
         src.set(0, 0, srcW, srcH);
     }
 
@@ -359,6 +365,16 @@ final class ScreenView extends View {
         place();
         paint.setFilterBitmap(smooth);
         c.drawBitmap(bmp, src, dst, paint);
+        if (frame > 0) {                               // the pull tab's gold outside, its darker line inside
+            float a = Math.max(1f, frame * 0.6f), b = frame - a;
+            frameLine.setStyle(Paint.Style.STROKE);
+            frameLine.setColor(0xFFE2B95A);
+            frameLine.setStrokeWidth(a);
+            c.drawRect(a / 2f, a / 2f, getWidth() - a / 2f, getHeight() - a / 2f, frameLine);
+            frameLine.setColor(0xFF3A1E0E);
+            frameLine.setStrokeWidth(b);
+            c.drawRect(a + b / 2f, a + b / 2f, getWidth() - a - b / 2f, getHeight() - a - b / 2f, frameLine);
+        }
         drawCursor(c);
         drawBosses(c);
         drawPin(c);
@@ -367,7 +383,7 @@ final class ScreenView extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
-        if (touch == null || srcW == 0) return false;
+        if (touch == null || srcW == 0) return solid;
         place();
         float sy = (e.getY() - dst.top) / dst.height() * srcH;
         float px = (e.getX() - dst.left) / dst.width() * srcW;
@@ -380,7 +396,7 @@ final class ScreenView extends View {
         }
         int a = e.getActionMasked();
         boolean inside = sx >= 0 && sx < 256 && sy >= 0 && sy < 192;
-        if (a == MotionEvent.ACTION_DOWN && !inside) return false;
+        if (a == MotionEvent.ACTION_DOWN && !inside) return solid;
         boolean down = a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_MOVE;
         touch.touch(down, Math.max(0, Math.min(255, (int) sx)), Math.max(0, Math.min(191, (int) sy)));
         return true;
