@@ -14,10 +14,13 @@ as the app's Native.rom answers), and a RAM dump from the desktop driver.
                             0.39: hint hidden and shown, outprefix_boss_hint.png;
                             0.47-0.51: --tabs=...,plan: DROPS' planner view; gone in 0.52 with the view;
                             0.50: --tabs=...,enemy: every ordinary enemy's page, outprefix_enemy.png; 0.52 with a
-                            target elsewhere or one of its drops tracked, outprefix_enemy_tracked.png)
+                            target elsewhere or one of its drops tracked, outprefix_enemy_tracked.png;
+                            0.64: --textcheck also checks QUESTS' four views and DROPS' three FILTERs, each at
+                            its top and its end; every place: tests/textcheck/areas.sh)
 
 Writes outprefix_<tab>.png; with --card, outprefix_card.png (DROPS with that enemy's card picked);
-with --flip, outprefix_flip.png (DROPS mid-turn to another place's cards) and outprefix_flipped.png.
+with --flip, outprefix_flip.png and outprefix_flipped.png (DROPS just after a move to another place;
+until 0.63 the cards mid-turn).
 Fails on any page error."""
 import base64
 import http.server
@@ -75,7 +78,12 @@ mock = """
   window.__panel = null;
   window.Native = {
     rom: function(off, len){ var s = get('rom', off, len); if (!s) window.__miss = (window.__miss || 0) + 1; return s; },
-    ram: function(a, len){ return get('ram', a, len); },
+    // 0.64: window.__over {address: 'hex bytes'} laid over the dump's memory (tests/textcheck/areas.py: the place, every
+    // quest accepted, nothing held)
+    ram: function(a, len){ var s = get('ram', a, len), o = window.__over;
+      if (o && s) Object.keys(o).forEach(function(k){ var at = +k, v = o[k];
+        for (var i = 0; i < v.length / 2; i++) { var p = at + i - a; if (p >= 0 && p < len) s = s.substr(0, p * 2) + v.substr(i * 2, 2) + s.substr(p * 2 + 2); } });
+      return s; },
     romReady: function(){ return true; }, playing: function(){ return true; }, dual: function(){ return true; },
     version: function(){ return 'test'; }, panel: function(o){ window.__panel = o; },
     minScale: function(){ return %d; }, fixed: function(){ return %s; }, tabSize: function(){ return %d; },
@@ -334,10 +342,32 @@ with sync_playwright() as p:
             if t == 'quests' and pg.evaluate("!!window.__test"):
                 for k in range(37):          # every quest's detail
                     pg.evaluate("__test.quest(%d)" % k)
-                    r = pg.evaluate(TEXTCHECK)
-                    for f in r['bad']:
-                        if f not in faults:
-                            print('   quest %d: %s' % (k, f)); faults.append('quest %d: %s' % (k, f))
+                    for end in (0, 99999):   # 0.64: its page scrolls, BACK under it
+                        pg.evaluate("__test.scroll('detail', %d)" % end)
+                        r = pg.evaluate(TEXTCHECK)
+                        for f in r['bad']:
+                            if f not in faults:
+                                print('   quest %d: %s' % (k, f)); faults.append('quest %d: %s' % (k, f))
+                # 0.64: each view's list (HERE, ACTIVE, READY, ALL), at its top and its end
+                for v in ('here', 'active', 'ready', 'list'):
+                    pg.evaluate("__test.qview('%s')" % v)
+                    pg.screenshot(path='%s_quests_%s.png' % (out, v))
+                    for end in (0, 99999):
+                        pg.evaluate("__test.scroll('%s', %d)" % ('quests' if v == 'list' else 'q.' + v, end))
+                        r = pg.evaluate(TEXTCHECK)
+                        for f in r['bad']:
+                            print('   quests %s (%s): %s' % (v, 'scrolled' if end else 'top', f)); faults.append('quests %s: %s' % (v, f))
+                print('text quests: 37 pages, 4 views')
+            if t == 'drops' and pg.evaluate("!!window.__test"):
+                # 0.64: each FILTER (all, quest only, missing), the list at its top and its end
+                for fl in (0, 1, 2):
+                    pg.evaluate("__test.filter(%d)" % fl)
+                    for end in (0, 99999):
+                        pg.evaluate("__test.scroll('drops', %d)" % end)
+                        r = pg.evaluate(TEXTCHECK)
+                        for f in r['bad']:
+                            print('   drops filter %d (%s): %s' % (fl, 'scrolled' if end else 'top', f)); faults.append('drops filter %d: %s' % (fl, f))
+                pg.evaluate("__test.filter(0); __test.scroll('drops', 0)")
         if t == 'drops' and 'card' in opts and pg.evaluate("!!window.__test"):
             pg.evaluate("__test.card(%d)" % int(opts['card']))
             pg.wait_for_timeout(100)

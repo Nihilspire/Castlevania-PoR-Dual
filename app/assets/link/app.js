@@ -1,15 +1,18 @@
 /* Portrait of Ruin Dual: the slide-out panel, dressed in the game's own pause-menu art (art.js).
  * MASTERY: each owned sub-weapon's SP against what mastering it takes, and the best SP to farm here.
- * QUESTS: Wind's 37 quests, their status from the game, what each needs and where to get it.
- * DROPS: a card per enemy placed where you are (everything the game's enemy page shows, its bestiary
- * picture), with both drops at the real chance at your LCK; the cards turn over on a new area. A card tapped opens
- * its page (0.50), where a drop's TRACK button counts your kills for it (PLANNER, 0.47; on the page itself since
- * 0.52, with RESET and STOP), shown over the game while it's tracked.
+ * QUESTS: Wind's 37 quests, their status from the game, what each needs and where to get it; since 0.64 in views
+ * (HERE, ACTIVE, READY, ALL) of full-width rows, a row tapped opening the quest's page.
+ * DROPS: the enemies placed where you are, with both drops at the real chance at your LCK. Since 0.64 (Order of
+ * Ecclesia Dual 0.26's layout) one large card, the enemy picked or last killed, with TRACK on each drop, over a row
+ * for each other; FILTER for quest drops or ones you lack; a pink Q on a drop Wind's quests still need (0.14-0.63: a
+ * card per enemy, turning over on a new area). A card or row tapped opens the enemy's page (0.50), where a drop's
+ * TRACK button counts your kills for it (PLANNER, 0.47; on the page itself since 0.52, with RESET and STOP), shown
+ * over the game while it's tracked.
  * In the other modes (Richter, the Sisters, Old Axe Armor, Boss Rush), which have none of that, RUN, ENEMIES and MAP (0.56).
  * One canvas, drawn at a whole number of screen pixels per page pixel, in the game's 8 px font. */
 (function () {
   'use strict';
-  var VERSION = '0.62';
+  var VERSION = '0.64';
   var N = window.Native, POR = window.POR, ART = window.ART;
   var cv = document.getElementById('c'), cx = cv.getContext('2d');
   var W = 360, H = 270, S = 1;
@@ -28,8 +31,10 @@
   var C = {
     white: [248, 248, 248], silver: [176, 176, 184], dim: [120, 120, 136], faint: [72, 72, 88],
     gold: [232, 200, 104], red: [224, 96, 88], green: [120, 208, 136], blue: [104, 176, 255],
+    pink: [240, 136, 200],   // 0.64: Wind's quests still need it (Order of Ecclesia Dual 0.26's pink Q)
     fill: [28, 22, 44], dark: [12, 8, 20]
   };
+  var QBG = [56, 27, 62];   // a quest-needed drop's bar
 
   // Guide hints for Wind's quests (research/por-research-notes.md, from the Castlevania Wiki, Nyst's and
   // Crypt's guides). Item and enemy names are matched to the ROM's own names, so drop sources and areas
@@ -109,12 +114,19 @@
   var TABS = [['mastery', 'MASTERY'], ['quests', 'QUESTS'], ['drops', 'DROPS'], ['talk', 'TALK']];
   // the other modes' own (0.56): Richter, the Sisters, Old Axe Armor; Boss Rush has RUN alone
   var ALT_TABS = [['run', 'RUN'], ['foes', 'ENEMIES'], ['map', 'MAP']], RUSH_TABS = [['run', 'RUN']];
+  // QUESTS' views (0.64, Order of Ecclesia Dual 0.26's): quests with something to do where you are, those accepted,
+  // those the game marks ready, all 37
+  var QVIEWS = ['here', 'active', 'ready', 'list'];
   var state = {
     tab: localStorage.getItem('pd.tab') || 'mastery', altTab: localStorage.getItem('pd.altTab') || 'run',
-    scroll: { mastery: 0, quests: 0, drops: 0, detail: 0, shop: 0, talk: 0, boss: 0, enemy: 0, run: 0, foes: 0, map: 0 }, shopView: false,
-    quest: 0, dropSel: -1, lastKill: -1, ram: null, loaded: false, art: false, error: '',
+    scroll: { mastery: 0, quests: 0, 'q.here': 0, 'q.active': 0, 'q.ready': 0, drops: 0, detail: 0, shop: 0, talk: 0, boss: 0, enemy: 0,
+              run: 0, foes: 0, map: 0 }, shopView: false,
+    quest: -1,   // 0.64: the quest whose page QUESTS shows (a row tapped), -1 the list (0.14-0.63: the one beside the list)
+    qview: localStorage.getItem('pd.qview') || 'active',
+    dropSel: -1, lastKill: -1, ram: null, loaded: false, art: false, error: '',
     enemyView: -1   // 0.50: the enemy whose page DROPS shows (a card tapped), -1 the cards
   };
+  if (QVIEWS.indexOf(state.qview) < 0) state.qview = 'active';
   function numPref(k, d) { var v = parseInt(localStorage.getItem(k), 10); return isNaN(v) ? d : v; }
   // PLANNER's target (0.47) and its count: the app counts on the game's frames (TargetWatch.java, Native.plan) and
   // keeps them; these are the page's copy, and the count itself on a page without the app's (the Link). Since 0.52
@@ -358,6 +370,21 @@
       });
     });
     return out;
+  }
+  // 0.64: a quest accepted from Wind and not done (the game's bits: 1 offered, 2 accepted, 4 ready, 8 done); ready
+  function questActive(r, q) { var b = r && r.quests ? r.quests[q] : 0; return !!(b & 2) && !(b & 8); }
+  function questReady(r, q) { var b = r && r.quests ? r.quests[q] : 0; return !!(b & 4) && !(b & 8); }
+  /** The pink Q (0.64, Order of Ecclesia Dual 0.26's): {item: how many more} the accepted quests still need, one of
+   *  each item a quest names, less what you hold or wear (heldCount). */
+  function missingForQuests(r) {
+    var need = {};
+    if (!r || !r.quests) return need;
+    QUEST_HINTS.forEach(function (hi, q) {
+      if (!hi.items || !questActive(r, q)) return;
+      hi.items.forEach(function (nm) { var g = POR.findItem(nm); if (g >= 0) need[g] = (need[g] || 0) + 1; });
+    });
+    Object.keys(need).forEach(function (g) { need[g] -= heldCount(r, +g); if (need[g] <= 0) delete need[g]; });
+    return need;
   }
   /** In a shop, the held items unfinished quests need: the warning for the text box, or ''. */
   function shopWarning(r) {
@@ -882,6 +909,88 @@
   }
   function rowSel(x, y, w, h) { cx.fillStyle = css(C.silver, 0.16); cx.fillRect(x, y, w, h); }
 
+  // ---- 0.64: Order of Ecclesia Dual 0.26's layout (the user there, on its 0.26: "I like it. Message PoR and DoS
+  // sessions to follow this new layout when applicable"): icons on the tabs, QUESTS in views of full-width rows, DROPS a
+  // large card for one enemy over a row for each other, FILTER, the pink Q, a page's one action in the text box.
+  // footAction: the page's action, drawn in the text box by draw(); pageNoBox: this page has no text box (DOMINUS's
+  // short page, TALK), so the action stands at the page's foot instead
+  // bandFoot: where the tabs' tap bands end (draw()); no other area starts above it
+  var footAction = null, pageNoBox = false, questMiss = {}, dropFilter = 0, bandFoot = 0;
+  function fill(x, y, w, h, col) { cx.fillStyle = css(col); cx.fillRect(x, y, w, h); }
+  function sc(key) { return state.scroll[key] || 0; }
+  /** A plate and its tap area (area: [x, y, w, h], larger than the plate where there's free space round it), the area
+   *  cut to top..top+height as a list's rows are. on: a gold edge (the tracked drop's). */
+  function action(label, key, act, x, y, w, h, top, height, on, area) {
+    var a = area || [x, y, w, h];
+    if (state.art) ART.plate(cx, x, y, w, label, true, h);
+    else { cx.strokeStyle = css(C.silver); cx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); txt(label, x + w / 2, y + Math.floor((h - 8) / 2), C.white, 'center'); }
+    if (on) { cx.strokeStyle = css(C.gold); cx.lineWidth = 1; cx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); }
+    clipHit({ x: a[0], y: a[1], w: a[2], h: a[3], name: key, act: act }, top, height);
+  }
+  /** The page's one action: in the text box (draw), or where there's none a plate across the page's foot whose area
+   *  takes the gap above it and the frame's foot below, to the page's edge; b loses that height. */
+  function tool(b, label, key, act) {
+    if (!pageNoBox) { footAction = { label: label, key: key, act: act }; return; }
+    var h = 18, y = b.y + b.h - h;
+    action(label, key, act, b.x, y, b.w, h, b.y, H - b.y, false, [b.x - 4, y - 2, b.w + 8, H - y + 2]);
+    b.h -= h + 3;
+  }
+  function stripe(x, y, w, h, i) { cx.fillStyle = i % 2 ? 'rgba(0,0,0,0.32)' : 'rgba(255,255,255,0.07)'; cx.fillRect(x, y, w, h); }
+  // the tabs' icons, 9 pixels across (bit k: column k), by tab: a sword, a page, a gem, a speech bubble, an hourglass,
+  // a skull, a map, a star (QUESTS' and DROPS' are Ecclesia's)
+  var TAB_ICONS = {
+    mastery: [16, 56, 56, 56, 56, 56, 254, 16, 16, 56], quests: [511, 257, 381, 257, 381, 257, 285, 273, 257, 511],
+    drops: [124, 170, 273, 511, 273, 146, 84, 40, 16], talk: [254, 257, 381, 257, 285, 257, 254, 12, 4],
+    run: [511, 130, 124, 56, 16, 40, 68, 186, 511], foes: [124, 254, 511, 403, 403, 495, 254, 84, 124],
+    map: [511, 273, 273, 273, 511, 273, 277, 273, 511], end: [16, 16, 56, 511, 254, 124, 238, 198, 387]
+  };
+  /** A tab's plate with its icon before the label (gold on the page shown), the label alone where not every tab's
+   *  icon and label fit its plate: one look for the whole row (the user's, 0.19). */
+  function tabIcons(tabs, w) { return tabs.every(function (t) { return TAB_ICONS[t[0]] && w >= tw(t[1]) + 21; }); }
+  function sectionTab(key, label, x, w, on, icons) {
+    var ic = TAB_ICONS[key];
+    if (!icons || !ic) { ART.plate(cx, x, 4, w, label, true, TH); return; }
+    ART.plate(cx, x, 4, w, '', true, TH);
+    var a = x + Math.floor((w - tw(label) - 15) / 2), y = 4 + Math.floor((TH - 10) / 2);
+    ic.forEach(function (bits, j) {
+      for (var k = 0; k < 9; k++) if ((bits >> k) & 1) fill(a + k, y + j, 1, 1, on ? C.gold : C.silver);
+    });
+    ART.text(cx, label, a + 15, y + 1, ART.col.white);
+  }
+  /** QUESTS' view buttons across the page's top; returns the height they take. Their areas meet. */
+  function switches(b, opts) {
+    var n = opts.length, gap = 4, w = Math.floor((b.w - gap * (n - 1)) / n), h = pageNoBox ? 14 : 18;
+    opts.forEach(function (o, i) {
+      var x = b.x + i * (w + gap), on = state.qview === o[0];
+      cx.fillStyle = on ? 'rgb(60,44,92)' : 'rgb(24,18,38)'; cx.fillRect(x, b.y, w, h);
+      cx.strokeStyle = css(on ? C.gold : C.faint); cx.lineWidth = 1; cx.strokeRect(x + 0.5, b.y + 0.5, w - 1, h - 1);
+      txt(clip(o[1], w - 4), x + w / 2, b.y + Math.floor((h - 8) / 2), on ? C.white : C.dim, 'center');
+      var ax = i ? x - gap / 2 : x - 2, ax2 = i === n - 1 ? x + w + 2 : x + w + gap / 2;
+      var ay = Math.max(b.y - 4, bandFoot);   // DOMINUS's short page: its text starts inside the bands' reach
+      hits.push({ x: ax, y: ay, w: ax2 - ax, h: b.y + h + 5 - ay, name: 'qview:' + o[0], act: function () {
+        state.qview = o[0]; state.quest = -1; localStorage.setItem('pd.qview', o[0]);
+      } });
+    });
+    return h + 6;
+  }
+  /** A scrolling list of rows: drawRow(i, x, y, w) for those in view, tap(i) on a tap. pre: {h, draw(y)}, a block h
+   *  tall over the rows that scrolls with them (DROPS' large card). */
+  function list(key, b, y0, n, rowH, drawRow, tap, pre) {
+    var ph = pre ? pre.h : 0, all = ph + n * rowH, view = b.y + b.h - y0, max = Math.max(0, all - view);
+    state.scroll[key] = Math.max(0, Math.min(max, sc(key)));
+    cx.save(); cx.beginPath(); cx.rect(b.x - 2, y0, b.w + 4, view); cx.clip();
+    if (pre && ph > sc(key)) pre.draw(y0 - sc(key));
+    for (var i = 0; i < n; i++) {
+      var y = y0 + ph + i * rowH - sc(key);
+      if (y + rowH < y0 || y > y0 + view) continue;
+      drawRow(i, b.x, y, b.w);
+      if (tap) clipHit({ x: b.x - 2, y: y, w: b.w + 4, h: rowH, act: (function (k) { return function () { tap(k); }; })(i) }, y0, view);
+    }
+    cx.restore();
+    scrollHit(key, b.x - 2, y0, b.w + 4, view, max);
+    return view;
+  }
+
   // ---- views
   function lck() { var r = state.ram; return r ? Math.max(r.lckJ, r.lckC) : 0; }
   function masterRings() {
@@ -973,46 +1082,98 @@
     return out;
   }
 
+  // ---- QUESTS (0.64, Order of Ecclesia Dual 0.26's layout): four views across the top. HERE (IN THIS AREA where
+  // there's room): the quests offered or accepted with something to do in this place (an item an enemy living here
+  // drops, an enemy to defeat that lives here, or the hint naming the place), then those ready to turn in. ACTIVE: those
+  // accepted and not done. READY: the game's own ready mark (see Wind). ALL: the 37. A row for each quest across the
+  // page, its progress or status at the right, a red ! where you hold the only copy of an item it needs (0.14). A row
+  // tapped opens the quest's page (status, what it needs and where, the reward), BACK under it; the QUESTS tab or a
+  // view tapped goes back to the list. 0.14-0.63: the 37 in a narrow list with the picked one's page beside it.
+  function questHere(r, q, place) {
+    var bits = r && r.quests ? r.quests[q] : 0, hi = QUEST_HINTS[q] || {};
+    if (!(bits & 3) || (bits & 12) || !place) return false;   // the ready ones have a heading of their own
+    var P = place.toLowerCase();
+    function lives(e) { return !!e && POR.placed && POR.placesOf(e).some(function (p) { return String(p).toLowerCase() === P; }); }
+    if (hi.hint && hi.hint.toLowerCase().indexOf(P) >= 0) return true;
+    if ((hi.items || []).some(function (nm) { var g = POR.findItem(nm); return g >= 0 && sourcesFor(g).some(function (s) { return lives(s.e); }); })) return true;
+    return (hi.kill || []).some(function (nm) { var id = POR.findEnemy(nm); return id >= 0 && lives(POR.enemies[id]); });
+  }
+  function killTotal(r) { var t = 0; if (r && r.kills) for (var e = 0; e < 155; e++) t += u16(r.kills, e * 2); return t; }
+  function kindsKilled(r) { var t = 0; if (r && r.kills) for (var e = 0; e < 155; e++) if (u16(r.kills, e * 2)) t++; return t; }
+  /** A row's right side: an accepted quest's progress where the row has room for it, else its status. */
+  function questTag(r, q, w) {
+    var bits = r && r.quests ? r.quests[q] : 0, hi = QUEST_HINTS[q] || {};
+    if (bits & 8) return ['DONE', C.green];
+    if (bits & 4) return ['READY', C.gold];
+    if (!(bits & 2)) return (bits & 1) ? ['OFFERED', C.white] : ['', C.dim];
+    if (w >= 285) {
+      var items = (hi.items || []).map(function (nm) { return POR.findItem(nm); }).filter(function (g) { return g >= 0; });
+      if (items.length === 1) return [POR.itemName(items[0]) + ' ' + Math.min(1, heldCount(r, items[0])) + '/1', C.blue];
+      if (items.length > 1) return ['ITEMS ' + items.filter(function (g) { return heldCount(r, g) > 0; }).length + '/' + items.length, C.blue];
+      var id = hi.kill && hi.count ? POR.findEnemy(hi.kill[0]) : -1;
+      if (id >= 0 && r.kills) return ['KILLED ' + Math.min(hi.count, u16(r.kills, id * 2)) + '/' + hi.count, C.blue];
+      if (hi.kills) return ['KILLS ' + Math.min(hi.kills, killTotal(r)) + '/' + hi.kills, C.blue];
+      if (hi.kinds) return ['KINDS ' + Math.min(hi.kinds, kindsKilled(r)) + '/' + hi.kinds, C.blue];
+    }
+    return ['ACCEPTED', C.blue];
+  }
+  /** You hold the only copy of an item this unfinished quest needs (0.14: a red !). */
+  function questAtRisk(r, q) {
+    var bits = r && r.quests ? r.quests[q] : 0, hi = QUEST_HINTS[q] || {};
+    return !(bits & 8) && (hi.keep || []).some(function (nm) { return have(r, POR.findItem(nm)) > 0; });
+  }
   function drawQuests(b) {
-    // 0.50: rows 15 page px tall (11 through 0.49: 14-19 dp on the Duo and the Konkr, 11 on the Pocket S; the user:
-    // "Quest LOG we can increase the sizing a little bit to help"), the text centred in them
-    var r = state.ram, listW = Math.round(b.w * 0.38), y0 = b.y, rowH = 15, ty = 4, view = b.h;
-    var maxScroll = Math.max(0, 37 * rowH - view);
-    state.scroll.quests = Math.max(0, Math.min(maxScroll, state.scroll.quests));
-    var done = 0;
-    if (r) for (var q = 0; q < 37; q++) if (r.quests[q] & 8) done++;
-    cx.save(); cx.beginPath(); cx.rect(b.x - 2, y0, listW + 4, view); cx.clip();
-    POR.quests.forEach(function (qq, i) {
-      var y = y0 + i * rowH - state.scroll.quests;
-      if (y < y0 - rowH || y > y0 + view) return;
-      var bits = r ? r.quests[i] : 0, st = questStatus(bits);
-      if (i === state.quest) rowSel(b.x - 2, y, listW + 4, rowH);
-      // a red ! for an unfinished quest whose one-of-a-kind item you hold (0.14), else its status dot
-      var hiq = QUEST_HINTS[i] || {}, atRisk = !(bits & 8) && (hiq.keep || []).some(function (nm) { return have(r, POR.findItem(nm)) > 0; });
-      if (atRisk) txt('!', b.x, y + ty, C.red);
-      else { cx.fillStyle = css(st.c); cx.fillRect(b.x, y + ty + 2, 3, 3); }
-      txt(qq.name, b.x + 6, y + ty, (bits & 8) ? C.dim : (bits ? C.white : C.faint));
-      clipHit({ x: b.x - 2, y: y, w: listW + 4, h: rowH, act: (function (k) { return function () { state.quest = k; state.scroll.detail = 0; }; })(i) }, y0, view);
+    var r = state.ram, mode = state.qview, rows = [], place = r ? POR.areaName(r.area, r.sector) : '';
+    var y0 = b.y + switches(b, [['here', b.w < 300 ? 'HERE' : 'IN THIS AREA'], ['active', 'ACTIVE'], ['ready', 'READY'], ['list', 'ALL']]);
+    if (state.quest >= 0 && POR.quests[state.quest]) { drawQuest(b, y0, state.quest); return; }
+    if (mode === 'here') {
+      rows.push({ title: place || 'HERE' });
+      POR.quests.forEach(function (qq, q) { if (questHere(r, q, place)) rows.push({ q: q }); });
+      if (rows.length === 1) rows.push({ note: 'Nothing for Wind\'s quests here' });
+      rows.push({ title: 'READY: SEE WIND' });
+    }
+    var count = 0;
+    POR.quests.forEach(function (qq, q) {
+      if (mode === 'active' ? !questActive(r, q) : mode !== 'list' && !questReady(r, q)) return;
+      rows.push({ q: q }); count++;
     });
-    cx.restore();
-    scrollHit('quests', b.x - 2, y0, listW + 4, view, maxScroll);
-
-    var x = b.x + listW + 10, w = b.x + b.w - x;
-    var qd = POR.quests[state.quest], hi = QUEST_HINTS[state.quest] || {}, bits0 = r ? r.quests[state.quest] : 0, st0 = questStatus(bits0);
-    var lines = [];
+    if (!count && mode !== 'list') rows.push({ note: mode === 'active' ? 'No quests accepted' : 'Nothing ready yet' });
+    var rowH = pageNoBox ? 17 : 21, ty = Math.floor((rowH - 9) / 2), risky = false;
+    list(mode === 'list' ? 'quests' : 'q.' + mode, b, y0, rows.length, rowH, function (i, x, y, w) {
+      var a = rows[i];
+      if (a.title) { txt(clip(a.title, w), x, y + ty + 1, C.gold); return; }
+      if (a.note) { txt(clip(a.note, w), x, y + ty + 1, C.silver); return; }
+      var q = a.q, bits = r && r.quests ? r.quests[q] : 0, tag = questTag(r, q, w), nx = x + 5;
+      stripe(x, y, w, rowH - 1, i);
+      if (questAtRisk(r, q)) { risky = true; txt('!', nx, y + ty, C.red); nx += tw('!') + 4; }
+      var t = clip(tag[0], Math.floor(w * 0.46));
+      txt(clip((q + 1) + '. ' + POR.quests[q].name, x + w - 5 - (t ? tw(t) + 9 : 0) - nx), nx, y + ty, (bits & 8) ? C.dim : bits ? C.white : C.faint);
+      if (t) txt(t, x + w - 5, y + ty, tag[1], 'right');
+    }, function (i) {
+      if (rows[i].q === undefined) return;
+      state.quest = rows[i].q; state.scroll.detail = 0;
+    });
+    help = risky ? 'Red !: you hold the only one of an item it needs. Don\'t sell it.'
+         : W < 300 ? 'Tap a quest for what it needs.' : 'Tap a quest for what it needs. Status comes from the game itself.';
+  }
+  /** A quest's page: what 0.14-0.63 showed beside the list, across the page, BACK under it. */
+  function drawQuest(b, y0, qi) {
+    var r = state.ram, qd = POR.quests[qi], hi = QUEST_HINTS[qi] || {}, bits0 = r && r.quests ? r.quests[qi] : 0, st0 = questStatus(bits0);
+    var x = b.x, w = b.w, lines = [], done = 0;
+    if (r && r.quests) for (var q = 0; q < 37; q++) if (r.quests[q] & 8) done++;
     function add(s, col) { wrap(s, w).forEach(function (l) { lines.push({ s: l, c: col }); }); }
-    add(qd.name, C.gold);
+    add((qi + 1) + '. ' + qd.name, C.gold);
     add(st0.t + '   (' + done + ' / 37 DONE)', st0.c);
     add(' ', C.white);
     add(qd.desc.replace(/\n/g, ' '), C.white);
     add(' ', C.white);
     if (hi.hint) { add('WHERE', C.gold); add(hi.hint, C.silver); add(' ', C.white); }
     (hi.items || []).forEach(function (nm) {
-      var g = POR.findItem(nm), n = r ? have(r, g) : -1, done = (bits0 & 8) !== 0;
+      var g = POR.findItem(nm), n = r ? have(r, g) : -1, fin = (bits0 & 8) !== 0;
       // how many you hold (0.14), and a warning for the ones that exist once
-      add((g >= 0 ? POR.itemName(g) : nm) + ':' + (n >= 0 && g >= 0 && !done ? '  HAVE ' + n : ''),
-          n > 0 && !done ? C.green : C.white);
-      if ((hi.keep || []).indexOf(nm) >= 0 && !done)
+      add((g >= 0 ? POR.itemName(g) : nm) + ':' + (n >= 0 && g >= 0 && !fin ? '  HAVE ' + n : ''),
+          n > 0 && !fin ? C.green : C.white);
+      if ((hi.keep || []).indexOf(nm) >= 0 && !fin)
         add('  KEEP IT: the only one in the game. Don\'t sell it.', C.red);
       var src = g >= 0 ? sourcesFor(g) : [];
       if (!src.length) add('  not an enemy drop', C.dim);
@@ -1024,7 +1185,7 @@
     (hi.kill || []).forEach(function (nm) {
       var id = POR.findEnemy(nm);
       if (id < 0) return;
-      var e = POR.enemies[id], k = r ? u16(r.kills, id * 2) : 0;
+      var e = POR.enemies[id], k = r && r.kills ? u16(r.kills, id * 2) : 0;
       add('Defeat ' + e.name + (hi.count ? ' x' + hi.count : '') + ':  killed ' + k + (hi.count ? ' / ' + hi.count : ''), C.white);
       var places = POR.placed ? POR.placesOf(e) : [];
       if (places.length) add('  ' + places.join(', '), C.silver);
@@ -1036,18 +1197,21 @@
         add('Master ' + s.name + ':  ' + ((v & 0x8000) ? 'MASTERED' : (v & 0x1FFF) + ' / ' + s.need + ' SP'), C.white);
       });
     });
-    if (hi.kills && r) { var tot = 0; for (var e1 = 0; e1 < 155; e1++) tot += u16(r.kills, e1 * 2); add('Kills so far: ' + tot + ' / ' + hi.kills, C.white); }
-    if (hi.kinds && r) { var kinds = 0; for (var e2 = 0; e2 < 155; e2++) if (u16(r.kills, e2 * 2)) kinds++; add('Kinds killed: ' + kinds + ' / ' + hi.kinds, C.white); }
+    if (hi.kills && r) add('Kills so far: ' + killTotal(r) + ' / ' + hi.kills, C.white);
+    if (hi.kinds && r) add('Kinds killed: ' + kindsKilled(r) + ' / ' + hi.kinds, C.white);
     add(' ', C.white);
     if (qd.reward) { add('REWARD', C.gold); add(qd.reward, C.white); }
-    var lh = 10, dmax = Math.max(0, lines.length * lh - view);
-    state.scroll.detail = Math.max(0, Math.min(dmax, state.scroll.detail));
-    cx.fillStyle = css(C.dark, 0.45); cx.fillRect(x - 4, y0 - 2, w + 6, view + 2);
-    cx.save(); cx.beginPath(); cx.rect(x - 2, y0, w + 2, view); cx.clip();
-    lines.forEach(function (l, i) { txt(l.s, x, y0 + 1 + i * lh - state.scroll.detail, l.c); });
+    var ph = TH, py = b.y + b.h - ph, view = Math.max(0, py - 4 - y0), lh = 10, dmax = Math.max(0, lines.length * lh - view);
+    state.scroll.detail = Math.max(0, Math.min(dmax, state.scroll.detail || 0));
+    cx.save(); cx.beginPath(); cx.rect(x - 2, y0, w + 4, view); cx.clip();
+    lines.forEach(function (l, i) {
+      var yy = y0 + 1 + i * lh - state.scroll.detail;
+      if (yy > y0 - lh && yy < y0 + view) txt(l.s, x, yy, l.c);
+    });
     cx.restore();
-    scrollHit('detail', x - 4, y0, w + 6, view, dmax);
-    help = 'Tap a quest. Status comes from the game itself.';
+    scrollHit('detail', x - 2, y0, w + 4, view, dmax);
+    plates(b, py, ph, [['BACK', 'quest:back', function () { state.quest = -1; }, 1]]);
+    help = (hi.items || []).length ? 'Green: you hold it. Drop chances are per kill at your LCK.' : 'Status comes from the game itself.';
   }
 
   function enemySprite(e, x, y, w, h, dim) {
@@ -1061,10 +1225,17 @@
     return true;
   }
 
-  // ---- DROPS: a card for each enemy placed where you are, with everything the game's own enemy page
-  // shows (its bestiary picture, number, name, kills, HP, EXP, SP, both drops, weaknesses and
-  // resistances) and each drop's chance at your LCK. A new place turns the cards over to its enemies.
-  var CARD_H = 68, cardCol = null;
+  // ---- DROPS (0.64, Order of Ecclesia Dual 0.26's layout): the enemies placed where you are. The one picked (a row
+  // tapped, HIGHLIGHT LAST KILL's last kill; else the first) on a large card at the top: its bestiary picture (dimmed
+  // until you've killed one), name, LAST KILL or its kills, HP, EXP, SP, what it's weak to, and each drop on a bar with
+  // its chance at your LCK and TRACK beside it (the target from 0 kills, shown over the game, as on the enemy's page; on
+  // the tracked drop its count instead, which opens that page, where RESET and STOP are). The others in a row each under
+  // it: picture, name, the drop that matters most (one Wind's quests need, the tracked one, else the first) and its
+  // chance. The card or a row tapped opens the enemy's page (0.50). FILTER (in the text box, or across the page's foot
+  // where there's none) cycles FILTER (all), QUEST ONLY (the drops a pink Q marks) and MISSING (drops you don't hold
+  // or wear). A pink Q x n: n more of it the quests you've accepted need (missingForQuests). 0.14-0.63: a card per
+  // enemy in columns, turning over on a new area.
+  var cardCol = null;
   function cardColours() {
     if (cardCol || !state.art) return cardCol;
     cardCol = {   // from the game's own enemy card art (art.js ART.cardColour)
@@ -1077,132 +1248,128 @@
     while (s.length > 1 && tw(s + '..') > w) s = s.slice(0, -1);
     return s + '..';
   }
-  function drawCard(e, x, y, w, L, kills, sel, mark) {
-    var cc = cardColours() || { header: [96, 60, 40], bar: [64, 100, 120], box: [10, 8, 18] };
-    cx.fillStyle = css(C.dark, 0.75); cx.fillRect(x, y, w, CARD_H);
-    cx.strokeStyle = css(sel ? C.gold : C.faint); cx.lineWidth = 1; cx.strokeRect(x + 0.5, y + 0.5, w - 1, CARD_H - 1);
-    // the picture in its box
-    cx.fillStyle = css(cc.box); cx.fillRect(x + 2, y + 2, 64, 64);
-    cx.strokeStyle = css(cc.header); cx.strokeRect(x + 1.5, y + 1.5, 65, 65);
-    enemySprite(e, x + 2, y + 2, 64, 64, !kills);
-    var hx = x + 69, hw = w - 71;
-    // header: number, name, kills
-    cx.fillStyle = css(cc.header); cx.fillRect(hx, y + 2, hw, 10);
-    // 0.61: the narrowest column (the Konkr's DOMINUS) has room for the name alone; the rest is on the enemy's own page
-    var tight = hw < 120, kl = 'KILLED ' + kills, nw = hw - tw(kl) - 46;
-    if (tight) txt(clip(e.name, hw - 6), hx + 3, y + 3, C.white);
-    else {
-      txt('NO.' + (e.id + 1), hx + 3, y + 3, C.white);
-      txt(clip(e.name, nw), hx + 38, y + 3, C.white);
-      txt(kl, hx + hw - 3, y + 3, kills ? C.white : C.silver, 'right');
-    }
-    // HP, EXP, SP
-    var sx = hx + 3, sy = y + 15;
-    [['HP', e.hp], ['EXP', e.exp], ['SP', e.sp]].forEach(function (p) {
-      if (tight && sx + tw(p[0] + ' ' + p[1]) > hx + hw - 2) return;
-      sx += txt(p[0] + ' ', sx, sy, C.silver);
-      sx += txt(String(p[1]), sx, sy, C.white) + (tight ? 5 : 10);
-    });
-    // the two drops on the game's drop bars, numbered as it numbers them
-    [[e.drop1, e.chance1], [e.drop2, e.chance2]].forEach(function (d, i) {
-      var dy = y + 26 + i * 11;
-      cx.fillStyle = css(cc.bar); cx.fillRect(hx, dy, hw, 10);
-      cx.fillStyle = 'rgb(16,14,24)'; cx.fillRect(hx + 1, dy + 1, 9, 8);
-      txt(String(i + 1), hx + 3, dy + 1, C.white);
-      if (d[0] < 0) { txt('-', hx + 14, dy + 1, C.silver); return; }
-      var pct = d[1] ? POR.dropPct(d[1], L).toFixed(2) + '%' : '';
-      // HELD DROPS IN GREEN (0.34): a drop you hold or wear, its name in green
-      txt(clip(POR.itemName(d[0]), hw - 20 - tw(pct)), hx + 14, dy + 1, mark && holds(state.ram, d[0]) ? C.green : C.white);
-      if (pct) txt(pct, hx + hw - 3, dy + 1, C.white, 'right');
-      // PLANNER's target (0.47): a gold edge round its bar
-      if (plan.g >= 0 && d[0] === plan.g) { cx.strokeStyle = css(C.gold); cx.lineWidth = 1; cx.strokeRect(hx + 0.5, dy + 0.5, hw - 1, 9); }
-    });
-    // weaknesses and resistances (the element boxes on the game's card)
-    [['WEAK', e.weak, C.gold], ['RESISTS', e.resist, C.blue]].forEach(function (p, i) {
-      var ey = y + 49 + i * 9, lw = txt(p[0], hx + 3, ey, p[2]) + 5;
-      var names = POR.elementNames(p[1]);
-      txt(clip(names.length ? names.join(', ') : '-', hw - lw - 6), hx + 3 + lw, ey, names.length ? C.white : C.faint);
-    });
+  /** The first of list that fits room, else the last cut to it. */
+  function fitText(list, room) {
+    for (var k = 0; k < list.length; k++) if (tw(list[k]) <= room) return list[k];
+    return clip(list[list.length - 1], room);
   }
-
-  var dropsKey = null, flip = null, flipRaf = 0;
-  function animate() {
-    flipRaf = 0;
-    if (!flip) return;
-    draw();
-    if (flip) flipRaf = requestAnimationFrame(animate);
+  /** An enemy's drops: {g, i (0 or 1, the game's numbering less one), ch (its chance byte), pct at LCK L}. */
+  function dropSlots(e, L) {
+    return [[e.drop1, e.chance1], [e.drop2, e.chance2]].map(function (d, i) {
+      return { g: d[0], i: i, ch: d[1], pct: d[1] ? Math.min(100, POR.dropPct(d[1], L)) : 0 };
+    }).filter(function (s) { return s.g >= 0 && !!POR.itemName(s.g); });
   }
-
+  /** The text box for a card with a pink Q: the accepted quests that need its drops. */
+  function questHelp(r, slots) {
+    return 'Q: ' + QUEST_HINTS.map(function (hi, q) {
+      if (!hi.items || !questActive(r, q)) return '';
+      return hi.items.some(function (nm) {
+        var g = POR.findItem(nm);
+        return questMiss[g] && slots.some(function (s) { return s.g === g; });
+      }) ? POR.quests[q].name : '';
+    }).filter(Boolean).join(', ');
+  }
+  var dropsKey = null, dropsList = [];
   function drawDrops(b) {
-    var r = state.ram, L = lck();
+    var r = state.ram, L = lck(), x = b.x, w = b.w;
+    questMiss = missingForQuests(r);
     if (!POR.placed) { txt('READING WHERE EVERY ENEMY LIVES...', b.x + b.w / 2, b.y + 40, C.silver, 'center'); return; }
     if (state.enemyView >= 0 && POR.enemies[state.enemyView]) { drawEnemy(b); return; }   // a card's page (0.50)
-    var list = areaEnemies(), place = r ? POR.areaName(r.area, r.sector) : '';
-    var key = place + ':' + list.map(function (e) { return e.id; }).join(',');
-    if (dropsKey !== null && key !== dropsKey && state.tab === 'drops') {
-      // a new place: the old cards turn over to the new ones, one after another
-      flip = { old: dropsList, t0: performance.now() };
-      state.scroll.drops = 0;
-      if (!flipRaf) flipRaf = requestAnimationFrame(animate);
-    }
-    dropsKey = key;
-    txt(place + ': ' + list.length + ' kinds', b.x, b.y, C.white);
-    // HIGHLIGHT LAST KILL (0.34): an enemy killed here that the list doesn't have, its card at the end while you stay
+    var all = areaEnemies(), place = r ? POR.areaName(r.area, r.sector) : '';
+    // HIGHLIGHT LAST KILL (0.34): an enemy killed here that the list doesn't have, at the end while you stay
     var lk = state.lastKill >= 0 ? POR.enemies[state.lastKill] : null;
-    if (lk && r && state.lastKillAt === r.area + ':' + r.sector && list.indexOf(lk) < 0) list = list.concat([lk]);
-    dropsList = list;
-    txt('LCK ' + L, b.x + b.w, b.y, C.silver, 'right');
-    var colsN = Math.max(1, Math.floor((b.w + 6) / 236)), gap = 6;
-    var cw = Math.floor((b.w - gap * (colsN - 1)) / colsN), rowH = CARD_H + gap;
-    var y0 = b.y + 14, view = b.h - 14;
-    var n = Math.max(list.length, flip ? flip.old.length : 0);
-    var maxScroll = Math.max(0, Math.ceil(n / colsN) * rowH - gap - view);
-    // the last kill's card into view, once (not while the cards turn over or a finger is on the list)
-    if (dropJump >= 0 && !flip && !drag) {
-      var ji = -1;
-      list.forEach(function (en, i) { if (en.id === dropJump) ji = i; });
-      if (ji >= 0) {
-        var top = Math.floor(ji / colsN) * rowH;
-        if (top < state.scroll.drops) state.scroll.drops = top;
-        else if (top + CARD_H > state.scroll.drops + view) state.scroll.drops = top + CARD_H - view;
-      }
-      dropJump = -1;
+    if (lk && r && state.lastKillAt === r.area + ':' + r.sector && all.indexOf(lk) < 0) all = all.concat([lk]);
+    var key = place + ':' + all.map(function (e) { return e.id; }).join(',');
+    if (dropsKey !== null && key !== dropsKey) state.scroll.drops = 0;   // a new place: from the top
+    dropsKey = key;
+    var mark = markHeld(), labels = ['FILTER', 'QUEST ONLY', 'MISSING'];
+    tool(b, labels[dropFilter], 'drops:filter', function () { dropFilter = (dropFilter + 1) % 3; state.scroll.drops = 0; });
+    function matches(s) { return dropFilter === 1 ? !!questMiss[s.g] : dropFilter !== 2 || !holds(r, s.g); }
+    var entries = all.map(function (e) { return { e: e, slots: dropSlots(e, L).filter(matches) }; })
+                     .filter(function (a) { return !dropFilter || a.slots.length; });
+    dropsList = entries.map(function (a) { return a.e; });
+    var n = entries.length, top = 'LCK ' + L + (w >= 275 ? '    ' + n + (n === 1 ? ' ENEMY' : ' ENEMIES') : '');
+    txt(clip(place, w - tw(top) - 8), x, b.y, C.gold);
+    txt(top, x + w, b.y, C.silver, 'right');
+    help = W < 300 ? 'Pink Q: still needed for Wind\'s quests.' : 'Tap an enemy for its page. Pink Q: how many more Wind\'s quests need.';
+    var y0 = b.y + 14;
+    if (!n) { txt(dropFilter ? 'NO MATCHES' : 'NO ENEMIES HERE', x, y0 + 6, C.dim); return; }
+    var cc = cardColours() || { header: [96, 60, 40], bar: [64, 100, 120], box: [10, 8, 18] };
+    var sel = dropsList.indexOf(POR.enemies[state.dropSel]);
+    var focus = entries.splice(Math.max(0, sel), 1)[0], e = focus.e, lastOne = sel >= 0 && state.dropSel === state.lastKill;
+    if (dropJump >= 0 && !drag) { state.scroll.drops = 0; dropJump = -1; }   // a kill picked: the card into view
+    var view = b.y + b.h - y0, mini = view < 95;
+    var size = mini ? 18 : w >= 270 ? 64 : 40, dx = x + size + 10, end = x + w - 5;
+    var start = mini ? 23 : w < 255 ? 49 : 31;
+    var rh = 23, bh = mini ? 17 : 20, fh = Math.max(size + 10, start + 3 + Math.max(1, focus.slots.length) * bh);
+    function kills(en) { return r && r.kills ? u16(r.kills, en.id * 2) : 0; }
+    function card(en, y, h) {
+      clipHit({ x: x, y: y, w: w, h: h, card: en.id, act: function () { enemyOpen(en.id); } }, y0, view);
     }
-    state.scroll.drops = Math.max(0, Math.min(maxScroll, state.scroll.drops));
-    var now = performance.now(), TURN = 170, STEP = 45, mark = markHeld();
-    cx.save(); cx.beginPath(); cx.rect(b.x - 2, y0, b.w + 4, view); cx.clip();
-    for (var i = 0; i < n; i++) {
-      var x = b.x + (i % colsN) * (cw + gap), y = y0 + Math.floor(i / colsN) * rowH - state.scroll.drops;
-      if (y < y0 - rowH || y > y0 + view) continue;
-      var e = list[i], s = 1, showOld = false;
-      if (flip) {
-        var t = now - flip.t0 - i * STEP;
-        if (t < TURN) { showOld = true; s = Math.max(0, 1 - Math.max(0, t) / TURN); }
-        else s = Math.min(1, (t - TURN) / TURN);
+    function ncol(g) { return mark && holds(r, g) ? C.green : C.white; }   // HELD DROPS IN GREEN (0.34)
+    function hero(y) {
+      fill(x, y, w, fh, cc.header);
+      cx.fillStyle = css(C.dark, 0.85); cx.fillRect(x + 1, y + 1, w - 2, fh - 2);
+      fill(x, y, 2, fh, C.gold);
+      card(e, y, fh);
+      var sy = y + (mini ? 2 : 5), k = kills(e);
+      fill(x + 4, sy, size, size, cc.box);
+      enemySprite(e, x + 4, sy, size, size, !k);
+      var right = lastOne ? 'LAST KILL' : 'KILLED ' + k;
+      txt(clip(e.name, end - dx - tw(right) - 6), dx, y + 5, C.white);
+      txt(right, end, y + 5, lastOne ? C.gold : C.silver, 'right');
+      // HP, EXP and SP while they fit; then what it's weak to, beside them or under them
+      var sx = dx, syy = y + (mini ? 14 : 17);
+      [['HP', e.hp], ['EXP', e.exp], ['SP', e.sp]].forEach(function (p) {
+        var s = p[0] + ' ' + p[1];
+        if (sx > end || sx + tw(s) > end) { sx = end + 1; return; }
+        txt(p[0] + ' ', sx, syy, C.silver); txt(String(p[1]), sx + tw(p[0] + ' '), syy, C.white);
+        sx += tw(s) + 10;
+      });
+      var weak = POR.elementNames(e.weak);
+      if (!mini && weak.length) {
+        var ws = 'WEAK ' + weak.join(', ');
+        if (w < 255) txt(clip(ws, end - dx), dx, y + 30, C.silver);
+        else if (end - sx > 42) txt(clip(ws, end - sx), end, syy, C.silver, 'right');
       }
-      var who = showOld ? flip.old[i] : e;
-      if (!who || s <= 0) continue;
-      var kills = r ? u16(r.kills, who.id * 2) : 0;
-      cx.save();
-      if (s < 1) { cx.translate(x + cw / 2, 0); cx.scale(s, 1); cx.translate(-(x + cw / 2), 0); }
-      drawCard(who, x, y, cw, L, kills, !showOld && state.dropSel === who.id, mark);
-      if (s < 1) { cx.fillStyle = 'rgba(0,0,0,' + (0.6 * (1 - s)).toFixed(2) + ')'; cx.fillRect(x, y, cw, CARD_H); }
-      cx.restore();
-      if (!showOld && s >= 1) {
-        // 0.50: the whole card opens its page (drawEnemy), where the drops are tapped. 0.47-0.49 shared the card's
-        // right side out between its two drops (27-42 dp tall on the Duo, 21-24 on the Pocket S: docs/touch-targets.md)
-        // and left the card only its picture, name row and RESISTS
-        clipHit({ x: x, y: y, w: cw, h: CARD_H, card: who.id, act: (function (id) { return function () { enemyOpen(id); }; })(who.id) }, y0, view);
-      }
+      var left = mini || w < 255 ? x + 5 : dx, right2 = end - 54;
+      if (!focus.slots.length) txt(dropFilter ? 'NO MATCHES' : 'NO DROPS', left, y + start + 4, C.dim);
+      focus.slots.forEach(function (s, i) {
+        var yy = y + start + i * bh, need = questMiss[s.g], tracked = plan.g >= 0 && plan.g === s.g;
+        var pc = s.ch ? pctText(s.pct) : '', ty = yy + Math.floor((bh - 10) / 2), off;
+        fill(left, yy, right2 - left, bh - 2, need ? QBG : cc.bar);
+        if (need) { var pre = 'Q x' + need; txt(pre, left + 4, ty, C.pink); off = tw(pre) + 9; }
+        else { fill(left + 1, yy + 1, 11, bh - 4, [16, 14, 24]); txt(String(s.i + 1), left + 4, ty, C.white); off = 16; }
+        txt(clip(POR.itemName(s.g), right2 - left - off - tw(pc) - 9), left + off, ty, ncol(s.g));
+        if (pc) txt(pc, right2 - 3, ty, C.white, 'right');
+        if (tracked) { cx.strokeStyle = css(C.gold); cx.lineWidth = 1; cx.strokeRect(left + 0.5, yy + 0.5, right2 - left - 1, bh - 3); }
+        // TRACK: the plate, its area to the card's right edge and over the gap below (the drops' areas meet)
+        var got = tracked && plan.got >= 0 && heldCount(r, s.g) > plan.held;
+        var label = !tracked ? 'TRACK' : got ? 'GOT IT'
+                  : plan.kills ? fitText([plan.kills + (plan.kills === 1 ? ' KILL' : ' KILLS'), String(plan.kills)], 45) : fitText(['TRACKED', 'ON'], 45);
+        action(label, 'quick:' + s.g, tracked ? function () { enemyOpen(e.id); } : function () { track(s.g); },
+               end - 51, yy, 51, bh - 2, y0, view, tracked, [end - 54, yy - 1, x + w - end + 54, bh]);
+      });
     }
-    cx.restore();
-    if (flip && now - flip.t0 > TURN * 2 + STEP * n) flip = null;
-    scrollHit('drops', b.x - 2, y0, b.w + 4, view, maxScroll);
-    var sel = state.dropSel >= 0 ? POR.enemies[state.dropSel] : null;
-    help = sel && list.indexOf(sel) >= 0 ? (state.dropSel === state.lastKill ? 'LAST KILL: ' : '') + sel.name + ': ' + sel.desc
-         : 'Tap a card for its page and its drops. Drop chances use the game\'s own formula at your LCK.';
+    list('drops', b, y0, entries.length, rh, function (i, xx, y) {
+      var a = entries[i], en = a.e;
+      stripe(x, y, w, rh - 1, i);
+      fill(x + 2, y, 22, rh - 1, cc.box);
+      enemySprite(en, x + 2, y, 22, rh - 1, !kills(en));
+      card(en, y, rh - 1);
+      var s = a.slots.filter(function (q) { return questMiss[q.g]; })[0] ||
+              a.slots.filter(function (q) { return q.g === plan.g; })[0] || a.slots[0];
+      var mx = x + Math.floor(w * 0.45), pc = s && s.ch ? pctText(s.pct) : '';
+      txt(clip(en.name, mx - x - 35), x + 28, y + 7, C.white);   // 7 px at least before the drop's name
+      var need = s && questMiss[s.g], tag = need ? 'Q' + need + ' ' : '';
+      if (s && plan.g >= 0 && s.g === plan.g) fill(x, y, 2, rh - 1, C.gold);
+      if (tag) { fill(mx - 2, y + 2, end - mx + 5, rh - 5, QBG); txt(tag, mx, y + 7, C.pink); }
+      txt(clip(s ? POR.itemName(s.g) : 'No drops', end - mx - tw(pc) - tw(tag) - 7), mx + tw(tag), y + 7, s ? ncol(s.g) : C.dim);
+      if (pc) txt(pc, end, y + 7, C.silver, 'right');
+    }, null, { h: fh + 5, draw: hero });
+    if (sel >= 0) help = (lastOne ? 'LAST KILL: ' : '') + e.name + ': ' + String(e.desc || '').replace(/\n/g, ' ');
+    if (focus.slots.some(function (s) { return questMiss[s.g]; })) help = (lastOne ? 'LAST KILL: ' : '') + questHelp(r, focus.slots);
   }
-  var dropsList = [];
 
   // ---- DROPS' enemy page (0.50; the user: "For the DROPS, we can make it nested so tapping on the card opens it full
   // panel, then you can tap the drop there to start tracking"). A card tapped opens its enemy over the whole page: the
@@ -1225,6 +1392,7 @@
   function drawEnemy(b) {
     var r = state.ram, e = POR.enemies[state.enemyView], L = lck(), mark = markHeld();
     var cc = cardColours() || { header: [96, 60, 40], bar: [64, 100, 120], box: [10, 8, 18] };
+    questMiss = missingForQuests(r);
     var kills = r ? u16(r.kills, e.id * 2) : 0, x = b.x, w = b.w;
     var ph = TH, py = b.y + b.h - ph, y0 = b.y, view = Math.max(0, py - 4 - y0);
     var dh = Math.max(30, Math.ceil(48 * (window.devicePixelRatio || 1) / S)), gap = 4;   // a drop's bar, 48 dp or more
@@ -1265,9 +1433,10 @@
     function bar(dg, di, bx, by, bw, bh) {   // a drop in the game's drop-bar colour, numbered as the game numbers them
       var ch = di ? e.chance2 : e.chance1, p = ch ? Math.min(100, POR.dropPct(ch, L)) : 0;
       var isT = plan.g >= 0 && dg === plan.g, n = heldCount(r, dg), tx = bx + 16, full = bw >= w, name = POR.itemName(dg);
-      cx.fillStyle = css(cc.bar); cx.fillRect(bx, by, bw, bh);
+      var need = questMiss[dg];   // 0.64: Wind's quests still need it: a pink Q for its number, as on DROPS
+      cx.fillStyle = css(need ? QBG : cc.bar); cx.fillRect(bx, by, bw, bh);
       cx.fillStyle = 'rgb(16,14,24)'; cx.fillRect(bx + 1, by + 1, 11, bh - 2);
-      txt(String(di + 1), bx + 4, by + Math.floor((bh - 8) / 2), C.white);
+      txt(need ? 'Q' : String(di + 1), bx + 4, by + Math.floor((bh - 8) / 2), need ? C.pink : C.white);
       // TRACK (0.52) on a drop not tracked: a button the bar's height at its right where every drop's name and chance
       // on the page fit beside it (tallTrack: the drawer and wider, most enemies), else a boxed word at the right of a
       // line; the whole bar is its tap area either way
@@ -1996,15 +2165,17 @@
     if (!fighting && !menuCards() && ended()) tabs.push(['end', 'THE END']);   // 0.54: the Link's only
     var pw = Math.floor((W - 8) / Math.max(1, tabs.length));
     var fy = 4 + TH + 4;   // the frame's top, under the tabs (TAB SIZE; 24 until 0.25)
+    bandFoot = 0;
     if (fighting) {
       var title = boss.list.length ? 'BOSS FIGHT' : 'FIGHT OVER';
       if (state.art) ART.plate(cx, 4, 4, W - 8, title, true, TH);
       else txt(title, W / 2, 4 + Math.floor((TH - 8) / 2), C.white, 'center');
     }
+    var icons = state.art && tabIcons(tabs, pw - 2);
     tabs.forEach(function (t, i) {
       var on = page === t[0] && !shopping;
       cx.globalAlpha = on ? 1 : 0.55;
-      if (state.art) ART.plate(cx, 4 + i * pw, 4, pw - 2, t[1], true, TH);
+      if (state.art) sectionTab(t[0], t[1], 4 + i * pw, pw - 2, on, icons);   // 0.64: with its icon where all fit
       else txt(t[1], 4 + i * pw + pw / 2, 4 + Math.floor((TH - 8) / 2), on ? C.white : C.dim, 'center');
       cx.globalAlpha = 1;
       // the tap band (0.26): the tab's whole column from the page's top edge to halfway down the frame's top
@@ -2013,6 +2184,7 @@
       // scroll of the list below
       var x0 = i === 0 ? 0 : 4 + i * pw, x1 = i === tabs.length - 1 ? W : 4 + (i + 1) * pw;
       var bandH = Math.min(fy + 14, Math.max(fy + 8, Math.ceil(48 * (window.devicePixelRatio || 1) / S)));
+      bandFoot = bandH;
       hits.push({ x: x0, y: 0, w: x1 - x0, h: bandH, top: true, name: 'tab:' + t[0], act: (function (k) { return function () {
         if (k === 'end') { openEnd(true); return; }
         if (alt) {
@@ -2021,6 +2193,7 @@
           ensurePlaced(); return;
         }
         if (k === 'drops' && state.tab === 'drops' && !state.shopView) state.enemyView = -1;   // 0.50: DROPS again: the cards
+        if (k === 'quests' && state.tab === 'quests' && !state.shopView) state.quest = -1;   // 0.64: QUESTS again: the list
         state.tab = k; state.shopView = false; localStorage.setItem('pd.tab', k); if (k === 'drops') ensurePlaced();
         if (k === 'talk') talkPick = null;   // TALK tapped: another random pick
       }; })(t[0]) });
@@ -2041,7 +2214,7 @@
     } else if (state.art) ART.frame(cx, fx, fy, fw, fh);
     else { cx.strokeStyle = css(C.silver); cx.strokeRect(fx + 0.5, fy + 0.5, fw - 1, fh - 1); }
     var b = short ? { x: fx + 10, y: fy + 9, w: fw - 20, h: fh - 18 } : { x: fx + 18, y: fy + 18, w: fw - 36, h: fh - 34 };
-    help = '';
+    help = ''; footAction = null; pageNoBox = noBox;
     if (!r) {
       txt('PORTRAIT OF RUIN', b.x + b.w / 2, b.y + b.h / 2 - 12, C.silver, 'center');
       txt('THE PANEL WAKES WHEN YOU PLAY', b.x + b.w / 2, b.y + b.h / 2 + 2, C.dim, 'center');
@@ -2071,8 +2244,21 @@
     if (!state.art) { cx.strokeStyle = css(C.silver); cx.strokeRect(fx + 0.5, by + 0.5, bw - 1, bh - 1); btn = fixed ? null : { x: fx + bw - 28, y: by + 2, w: 24, h: bh - 4 }; }
     // in a shop holding items Wind's quests still need, the text box warns instead (0.14)
     var helpCol = warn ? C.gold : C.white;
-    if (warn) help = warn;
-    wrap(help, bw - (fixed ? 24 : 52)).slice(0, Math.max(1, Math.floor((bh - 12) / 10))).forEach(function (l, i) { txt(l, fx + 12, by + 8 + i * 10, helpCol); });
+    if (warn) { help = warn; footAction = null; }
+    // the page's action (0.64, DROPS' FILTER): a plate at the box's right, before the back button; its area the box's
+    // whole height down to the page's edge
+    if (footAction) {
+      var ax = fx + bw - (fixed ? 12 : 42) - 76;
+      action(footAction.label, footAction.key, footAction.act, ax, by + Math.floor((bh - 24) / 2), 76, 24, by, H - by, false, [ax - 4, by, 84, H - by]);
+    }
+    // more than the box holds ends in '..' (0.64), so a cut line doesn't read as the whole of it
+    var hw = bw - (fixed ? 24 : 52) - (footAction ? 81 : 0), fit = Math.max(1, Math.floor((bh - 12) / 10)), lines = wrap(help, hw);
+    if (lines.length > fit) {
+      var cutLine = lines[fit - 1];
+      while (cutLine.length > 1 && tw(cutLine + '..') > hw) cutLine = cutLine.slice(0, -1);
+      lines[fit - 1] = cutLine.replace(/[ .,:]+$/, '') + '..';
+    }
+    lines.slice(0, fit).forEach(function (l, i) { txt(l, fx + 12, by + 8 + i * 10, helpCol); });
     if (btn) hits.push({ x: btn.x - 4, y: btn.y - 4, w: btn.w + 8, h: btn.h + 8, act: function () { N.panel(false); } });
   }
 
@@ -2199,6 +2385,10 @@
   // for tests (tests/linktest.py): pick a quest or a card as a tap would; pretend to change place
   window.__test = {
     quest: function (k) { state.quest = k; state.scroll.detail = 0; draw(); },
+    // 0.64: QUESTS' view ('here', 'active', 'ready', 'list'; the list, not a quest's page), DROPS' FILTER (0-2)
+    qview: function (v) { state.tab = 'quests'; state.shopView = false; state.qview = v; state.quest = -1; draw(); return help; },
+    filter: function (f) { dropFilter = f; state.scroll.drops = 0; draw(); return help; },
+    miss: function () { return missingForQuests(state.ram); },
     card: function (id) { state.tab = 'drops'; state.dropSel = id; poll(); draw(); },
     place: function (area, sector) { poll(); if (state.ram) { state.ram.area = area; state.ram.sector = sector; } draw(); },
     // THE END (tests/endcard/endtest.py): a poll now, its state, a tap on a named button or tab, where things are
@@ -2266,7 +2456,7 @@
     state: function () {
       return { tab: state.tab, altTab: state.altTab, scroll: JSON.parse(JSON.stringify(state.scroll)), dropSel: state.dropSel, quest: state.quest,
                TH: TH, S: S, W: W, H: H, slop: slop(), lastKill: state.lastKill, help: help,
-               enemyView: state.enemyView,
+               enemyView: state.enemyView, qview: state.qview, filter: dropFilter,
                drops: dropsList.map(function (e) { return e.id; }) };
     },
     scroll: function (key, v) {

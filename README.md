@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.62
+# Portrait of Ruin Dual 0.64
 
 *Castlevania: Portrait of Ruin* (Nintendo DS, USA or Europe) companion application: A guide panel slides out over the screen with information taken from the running game's RAM addresses. It shows what the game keeps to itself or allows for easier access to the information:
 Sub-weapon mastery, what each of Wind's quests needs and where to find it, and every enemy's drops with your real chance of getting them, a dialogue log and some more improvements (Like widescreen support).
@@ -23,18 +23,21 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 
 
 - **QUESTS:** all 37 of Wind's quests with their status, what each one needs, how many you hold, which enemies drop
-  it, where they live and your chance at your current LCK.
+  it, where they live and your chance at your current LCK. Four views across the top: IN THIS AREA (quests with
+  something to do where you are, and those ready to turn in), ACTIVE, READY and ALL, each quest's progress on its row.
   <img width="540" height="605" alt="10 Quests - what each quest needs, who drops it and where" src="https://github.com/user-attachments/assets/9b5df8bb-a8d0-4d75-802b-d216af7f5625" />
   
-- **DROPS:** every kind of enemy in the area you're in, as a card like the game's own enemy page: picture, HP, EXP,
-  SP, weaknesses, and both drops with the chance at your LCK. The cards turn over when you enter a new area and only display enemies in the current area.
-  When you kill an enemy, its card is picked and scrolled into view (HIGHLIGHT LAST KILL), and drops you already have
-  are green (HELD DROPS IN GREEN). Tap a card for that enemy's own page: both drops in large bars with the kills each
-  takes on average, where it lives and its description.
+- **DROPS:** every kind of enemy in the area you're in: one on a large card like the game's own enemy page (picture,
+  HP, EXP, SP, weaknesses, and both drops with the chance at your LCK, each with a TRACK button), the others in rows
+  under it with their main drop. The list only displays enemies in the current area.
+  When you kill an enemy, it takes the large card (HIGHLIGHT LAST KILL), and drops you already have
+  are green (HELD DROPS IN GREEN). A drop one of Wind's quests still needs has a pink Q. FILTER shows all, only
+  enemies with a drop a quest needs, or only drops you don't have. Tap a card or row for that enemy's own page: both
+  drops in large bars with the kills each takes on average, where it lives and its description.
   <img width="540" height="605" alt="09 Held drops - a Zombie drop picked up turns green" src="https://github.com/user-attachments/assets/04d4c08f-52a6-4e66-8ab5-c1e09c3b11f9" />
 <img width="540" height="605" alt="08 Last kill - DROPS goes to the enemy you just killed" src="https://github.com/user-attachments/assets/35e89df3-925b-4ffe-8fed-0b075f1aa1cd" />
 
-- **TRACK:** on an enemy's page, TRACK on a drop counts your kills of every enemy that drops it and shows the item and
+- **TRACK:** on the large card or an enemy's page, TRACK on a drop counts your kills of every enemy that drops it and shows the item and
   the count in a small box over the game, until you get one (GOT ONE AFTER n KILLS). RESET starts the count again and
   STOP ends it.
 
@@ -85,7 +88,7 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 - **For RetroAchievements:** the Europe ROM, an internet connection and a RetroAchievements.org account.
 
 ## Install
-1. Download `Portrait.of.Ruin.Dual.0.62.apk` from the Assets of
+1. Download `Portrait.of.Ruin.Dual.0.64.apk` from the Assets of
    [the latest release](https://github.com/Nihilspire/Castlevania-PoR-Dual/releases/latest).
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
@@ -133,10 +136,11 @@ SETTINGS > CONTROLLER BUTTONS (see Settings).
 
 ## The panel
 Open it with L2 or the tab on the edge of the map screen. Close it with another tap, Back button or L2. Tap a tab on the top of the panel to
-switch: **MASTERY**, **QUESTS**, **DROPS**, **TALK** (described above). Tap an enemy card in DROPS for its own
-page (its drops in large bars, where it lives, its description). **TRACK** on a drop there counts your kills of every
-enemy that drops it and shows the count over the game (GOT ONE AFTER n KILLS once you get one); RESET starts the count
-again and STOP ends it. Tap a quest in QUESTS for its details.
+switch: **MASTERY**, **QUESTS**, **DROPS**, **TALK** (described above). Tap an enemy card or row in DROPS for its own
+page (its drops in large bars, where it lives, its description). **TRACK** on a drop there, or on DROPS' large card,
+counts your kills of every enemy that drops it and shows the count over the game (GOT ONE AFTER n KILLS once you get
+one); RESET starts the count again and STOP ends it. **FILTER** in DROPS' text box picks which enemies show. Tap a
+quest in QUESTS for its details, BACK for the list.
 
 At the ending the panel opens on **THE END** card. Tap the signing field to open it over the whole screen, sign, then
 SAVE (CLEAR starts again, BACK goes back to the card). Signed cards are kept on the device (up to 30): **SIGNED CARDS**
@@ -177,8 +181,8 @@ of each course.
     stay.
   - **TAB SIZE:** NORMAL, LARGE or LARGER: how tall the panel's MASTERY / QUESTS / DROPS / TALK tabs are. Default
     NORMAL.
-  - **HIGHLIGHT LAST KILL:** ON or OFF. Default ON. DROPS picks the card of the enemy you just killed and scrolls to
-    it. You can still pick other cards and scroll; the next kill moves it again. Loading a state, rewinding and bosses
+  - **HIGHLIGHT LAST KILL:** ON or OFF. Default ON. DROPS puts the enemy you just killed on its large card. You can
+    still pick other enemies and scroll; the next kill moves it again. Loading a state, rewinding and bosses
     don't.
   - **HELD DROPS IN GREEN:** ON or OFF. Default ON. On DROPS, a drop's name is green when you already have it: in your
     bag, worn by Jonathan or Charlotte, or a sub-weapon or spell you've already learned.
@@ -248,7 +252,7 @@ SETTINGS > RETROACHIEVEMENTS: turn it ON, then LOG IN with your RetroAchievement
 
 ## Source and licence
 Portrait of Ruin Dual is free software under the GNU General Public License, version 3 or later (`LICENSE`). The
-source for this version is this repository, and `Portrait.of.Ruin.Dual.0.62.source.zip` beside the APK.
+source for this version is this repository, and `Portrait.of.Ruin.Dual.0.64.source.zip` beside the APK.
 `DEVELOPMENT.md` says how to build it.
 
 ## Credits

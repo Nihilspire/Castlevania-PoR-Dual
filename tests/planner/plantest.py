@@ -237,12 +237,15 @@ def run(pg, native):
           return [d[0], d[1], d[2]]; })(%f, %f)""" % (x, y))
 
     def edge(eid, di):
-        """the canvas pixel on the top edge of card eid's drop di's bar on the cards (where the target's gold edge
-        goes): the bar's top row 26 + 11 di page px into the card, from 69 px in to 2 px short of its right"""
-        r, q = card_hit(eid), k()
-        if not r:
+        """0.64: the canvas pixel on the top edge of the TRACK plate of eid's drop di on DROPS' large card (eid picked;
+        the tracked drop's plate and bar get a gold edge): the plate's top row 1 page px under its area's top, 3 px in
+        from the area's left. The list at its top. 0.47-0.63: the top edge of the drop's bar on eid's own card"""
+        pg.evaluate('__test.scroll("drops", 0)')
+        gi = en[str(eid)][1 + di]
+        r, q = hit('quick:%d' % gi), k()
+        if gi < 0 or not r:
             return None
-        return pixel(r[0] + (69 + (r[2] / q - 71) / 2) * q, r[1] + (26.5 + 11 * di) * q)
+        return pixel(r[0] + (3 + 25) * q, r[1] + 1.5 * q)
 
     def page_edge(eid, di):
         """the same on the enemy page: the bar's top row, 2 page px below its tap area's top (half the 4 px gap)"""
@@ -484,7 +487,7 @@ with sync_playwright() as p:
         if not native:
             # the gold edge on the cards: on the target's bar, not on the card's other drop
             gold = e_on and e_on[0] > 150 and e_on[0] > e_on[2] + 60
-            check('Link: the cards: the target\'s drop bar edged in gold (%s), the other drop\'s not (%s)' % (e_on, o_on),
+            check('Link: the large card: the target\'s TRACK plate edged in gold (%s), the other drop\'s not (%s)' % (e_on, o_on),
                   gold and (o_on is None or not (o_on[0] > 150 and o_on[0] > o_on[2] + 60)))
         ctx.close()
     br.close()

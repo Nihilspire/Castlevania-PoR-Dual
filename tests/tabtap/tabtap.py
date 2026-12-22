@@ -18,7 +18,14 @@ Checks, with DROPS scrolled to its end:
   RESET and STOP beside BACK, each 48 dp or more; STOP; the DROPS tab and the enemy page's BACK go back to the cards;
 - a tap between the tabs' band and the list does nothing, with a card half scrolled out above the list (until 0.25
   that card's hidden part took it, and on the tabs it took theirs); the same on QUESTS with a row half out;
-- no tab's band reaches into any list on any tab.
+- no tab's band reaches into any list on any tab;
+- (0.64, Order of Ecclesia Dual 0.26's layout and its checks) DROPS' FILTER takes its whole box's height (44 dp or
+  more) and a tap at each corner of its area turns the filter; the large card's TRACK areas never overlap each other
+  or (on DOMINUS's short page) FILTER, and a tap near any corner of one, or its middle, tracks that drop with DROPS
+  kept; a tap on the tracked drop's plate opens the enemy's page; QUESTS' four view buttons each switch to their view
+  with a real tap, their areas meeting; a quest's row opens its page and its BACK goes back to the list.
+
+The large card (0.64) is DROPS' tallest card area; the rows under it are cards too (a tap opens the enemy's page).
 
   python3 tests/tabtap/tabtap.py rom.nds ram.bin [OUTDIR]   (OUTDIR: a screenshot per case, game art: local only)
 Exit 1 on any failure or page error."""
@@ -214,17 +221,21 @@ with sync_playwright() as p:
                 s2 = st(pg)
                 need(s2['tab'] == 'drops' and s2['scroll']['drops'] < mx, '%s: a drag on the cards: tab %s, scroll %s of %s'
                      % (case, s2['tab'], s2['scroll']['drops'], mx))
-            cards = [h for h in hits(pg) if not h['top'] and not h['scroll'] and h['act'] and not h['name']]
+            # (0.64: by the enemy id, the text box's back button, unnamed, now being taller than a visible row)
+            cards = [h for h in hits(pg) if not h['top'] and not h['scroll'] and h['act'] and not h['name'] and h['card'] >= 0]
             if cards:
                 c = max(cards, key=lambda h: h['r'][3])
                 sel0 = st(pg)['dropSel']
                 # 0.50: anywhere on a card opens its enemy page (0.47-0.49: its picture, the right held its drops' taps)
                 r = c['r']
-                tap(pg, r[0] + r[2] * 0.7, r[1] + r[3] / 2, 0, 5)
+                px, py = r[0] + r[2] * 0.7, r[1] + r[3] / 2
+                under = [h['name'] or ('card %d' % h['card'] if h['card'] >= 0 else 'scroll' if h['scroll'] else 'tap')
+                         for h in hits(pg) if r[0] <= px < r[0] + r[2] and h['r'][0] <= px < h['r'][0] + h['r'][2] and h['r'][1] <= py < h['r'][1] + h['r'][3]]
+                tap(pg, px, py, 0, 5)
                 s2 = st(pg)
                 need(s2['dropSel'] == c['card'] != sel0 and s2['enemyView'] == c['card'],
-                     '%s: a card tapped with a 5 dp wobble: card %s -> %s, enemy page %s'
-                     % (case, sel0, s2['dropSel'], s2['enemyView']))
+                     '%s: card %d (%s) tapped with a 5 dp wobble: picked %s -> %s, enemy page %s, under the finger %s'
+                     % (case, c['card'], ' '.join('%.0f' % v for v in r), sel0, s2['dropSel'], s2['enemyView'], under))
                 goto_tab(pg, 'drops')
             # 0.50, the enemy page: a card with both drops if one is in view (some places' cards have one each), tapped;
             # there every tap is below the bands, each drop's area 48 dp tall or more and the two meeting, BACK 48 dp or
@@ -318,11 +329,58 @@ with sync_playwright() as p:
                 need(not [hh for hh in hits(pg) if hh['name'].startswith('drop:')], '%s: drop areas on the cards' % case)
             else:
                 need(False, '%s: no card with a drop in view' % case)
+            # 0.64: FILTER (in the text box, or across the foot of DOMINUS's short page) takes its box's whole height; a
+            # tap at each corner of its area turns the filter
+            pg.evaluate("__test.enemyOpen(-1); __test.filter(0); __test.scroll('drops', 0)")
+            ft = [h['r'] for h in hits(pg) if h['name'] == 'drops:filter']
+            need(len(ft) == 1 and ft[0][3] >= 44, '%s: FILTER\'s area %s' % (case, ft))
+            foot = ft[0] if ft else None
+            if foot:
+                for n, (cx_, cy_) in enumerate(((2, 2), (-2, 2), (2, -2), (-2, -2))):
+                    px = foot[0] + (cx_ if cx_ > 0 else foot[2] + cx_)
+                    py = foot[1] + (cy_ if cy_ > 0 else foot[3] + cy_)
+                    f0 = st(pg)['filter']
+                    tap(pg, px, py)
+                    need(st(pg)['filter'] == (f0 + 1) % 3, '%s: a tap at FILTER\'s corner %d: filter %s -> %s' % (case, n, f0, st(pg)['filter']))
+                pg.evaluate("__test.filter(0)")
+            # 0.64: the large card's TRACK areas, the enemy with the most drops on it, at every scroll that shows it
+            short = s['H'] < 220
+            best = pg.evaluate("""(function(){ var d = __test.state().drops, n = function (e) { return [e.drop1, e.drop2].filter(function (g) {
+                return g >= 0 && POR.itemName(g); }).length; };
+                return d.slice().sort(function (a, b) { return n(POR.enemies[b]) - n(POR.enemies[a]); })[0]; })()""")
+            if best is not None:
+                pg.evaluate("__test.track(-1); __test.card(%d); __test.scroll('drops', 0)" % best)
+                quick = {}
+                for pos in range(0, 121, 4):   # DOMINUS: the large card is taller than the list
+                    pg.evaluate("__test.scroll('drops', %d)" % pos)
+                    q = sorted((h for h in hits(pg) if h['name'].startswith('quick:')), key=lambda h: h['r'][1])
+                    for a, z in zip(q, q[1:]):
+                        need(a['r'][1] + a['r'][3] <= z['r'][1] + 0.1, '%s: TRACK areas overlap: %s %s' % (case, a['r'], z['r']))
+                    if q and short and foot:
+                        need(q[-1]['r'][1] + q[-1]['r'][3] <= foot[1] + 0.1, '%s: a TRACK area reaches FILTER' % case)
+                    for h in q:
+                        if h['name'] not in quick or h['r'][3] > quick[h['name']][1]['r'][3] + 0.1:
+                            quick[h['name']] = (pos, h)
+                need(len(quick) >= 1, '%s: %d TRACK areas on the large card' % (case, len(quick)))
+                print('   large card %d: TRACK %s dp, FILTER %.0f x %.0f dp' % (best, ', '.join('%.0f x %.0f' % (h['r'][2], h['r'][3]) for _, h in quick.values()),
+                                                                           foot[2] if foot else 0, foot[3] if foot else 0))
+                for nm, (pos, h) in quick.items():
+                    r = h['r']
+                    for i, j in ((0.05, 0.05), (0.95, 0.05), (0.5, 0.5), (0.05, 0.95), (0.95, 0.95)):
+                        pg.evaluate("__test.track(-1); __test.enemyOpen(-1); __test.card(%d); __test.scroll('drops', %d)" % (best, pos))
+                        tap(pg, r[0] + r[2] * i, r[1] + r[3] * j)
+                        s5, g5 = st(pg), pg.evaluate('__test.plan().g')
+                        need(s5['tab'] == 'drops' and s5['enemyView'] == -1 and 'quick:%d' % g5 == nm,
+                             '%s: %s tapped at %.2f,%.2f: tab %s, enemy page %s, target %d' % (case, nm, i, j, s5['tab'], s5['enemyView'], g5))
+                    # tracked: its plate opens the enemy's page
+                    tap(pg, r[0] + r[2] / 2, r[1] + r[3] / 2)
+                    need(st(pg)['enemyView'] == best, '%s: the tracked %s tapped: enemy page %s' % (case, nm, st(pg)['enemyView']))
+                pg.evaluate("__test.track(-1); __test.enemyOpen(-1); __test.card(-1); __test.scroll('drops', 0)")
             # between the bands and the list, with a card half above the list's top: nothing
             if lst:
                 L = lst[0]['r']
                 pg.evaluate("__test.scroll('drops', 0)")
-                cards0 = [h for h in hits(pg) if not h['top'] and not h['scroll'] and h['act'] and not h['name']]
+                cards0 = [h for h in hits(pg) if not h['top'] and not h['scroll'] and h['act'] and not h['name'] and h['card'] >= 0]
                 ch = cards0[0]['r'][3] if cards0 else 40
                 # half a card, in page pixels from the card's CSS height
                 k = s['W'] / (pg.evaluate('innerWidth'))
@@ -337,10 +395,37 @@ with sync_playwright() as p:
                 need(after['tab'] == 'drops' and after['dropSel'] == before['dropSel'],
                      '%s: a tap above DROPS\' list did something (tab %s, card %s -> %s)' % (case, after['tab'], before['dropSel'], after['dropSel']))
             goto_tab(pg, 'quests')
+            # 0.64: the four view buttons, each by a real tap at its middle, their areas meeting; then ALL's list
+            sw = sorted((h for h in hits(pg) if h['name'].startswith('qview:')), key=lambda h: h['r'][0])
+            need(len(sw) == 4, '%s: %d view buttons on QUESTS' % (case, len(sw)))
+            for a, z in zip(sw, sw[1:]):
+                need(abs(a['r'][0] + a['r'][2] - z['r'][0]) < 0.6, '%s: the view buttons %s and %s don\'t meet' % (case, a['name'], z['name']))
+            for h in sw:
+                need(h['r'][1] >= low - 0.5, '%s: %s at y %.1f, above the bands\' foot %.1f' % (case, h['name'], h['r'][1], low))
+                r = h['r']
+                tap(pg, r[0] + r[2] / 2, r[1] + r[3] / 2, 0, 5)
+                need(st(pg)['qview'] == h['name'][6:] and st(pg)['quest'] == -1, '%s: %s tapped: view %s' % (case, h['name'], st(pg)['qview']))
+            if sw:
+                print('   view buttons %s dp' % ', '.join('%.0f x %.0f' % (h['r'][2], h['r'][3]) for h in sw))
+            # a quest's row opens its page; BACK there goes back to the list
+            hs = hits(pg)
+            lv = [h['r'] for h in hs if h['scroll'] == 'quests']
+            rows = [h for h in hs if not h['top'] and not h['scroll'] and h['act'] and not h['name'] and lv
+                    and lv[0][1] - 0.5 <= h['r'][1] and h['r'][1] + h['r'][3] <= lv[0][1] + lv[0][3] + 0.5]
+            need(len(rows) > 0, '%s: no quest row in ALL\'s list' % case)
+            if rows:
+                r = rows[0]['r']
+                tap(pg, r[0] + r[2] / 2, r[1] + r[3] / 2, 0, 5)
+                need(st(pg)['quest'] >= 0, '%s: a quest\'s row tapped: quest %s' % (case, st(pg)['quest']))
+                qb = [h['r'] for h in hits(pg) if h['name'] == 'quest:back']
+                need(len(qb) == 1 and qb[0][3] >= 44, '%s: the quest page\'s BACK %s' % (case, qb))
+                if qb:
+                    tap(pg, qb[0][0] + qb[0][2] / 2, qb[0][1] + qb[0][3] / 2, 0, 5)
+                need(st(pg)['quest'] == -1 and st(pg)['qview'] == 'list', '%s: BACK on a quest\'s page: quest %s' % (case, st(pg)['quest']))
             ql = [h for h in hits(pg) if h['scroll'] == 'quests']
             if ql:
                 Q = ql[0]['r']
-                pg.evaluate("__test.scroll('quests', 7)")   # a row 7 of 15 page pixels above the list's top (0.50; 5 of 11 before)
+                pg.evaluate("__test.scroll('quests', 10)")   # a row 10 of 21 page pixels above the list's top (0.64; 7 of 15 in 0.50-0.63)
                 before = st(pg)
                 for x in (Q[0] + 4, Q[0] + Q[2] / 2):
                     for y in (low + 1, Q[1] - 1):

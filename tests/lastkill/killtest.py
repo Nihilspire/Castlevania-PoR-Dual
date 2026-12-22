@@ -7,7 +7,9 @@ mkdumps.sh took around real kills (WSL python3; README.md here).
 DUMPDIR: k00..k30.bin (Forest of Doom 7:0:9 in the 1000% save, Jonathan whipping: enemy 71 killed between k05 and
 k06, 68 between k13 and k14, 67 by k20 and again by k30) and forest.bin (the new game's forest: no kills at all).
 The page's own 250 ms polls are stopped; each step is one poll (__test.poll) with the RAM the server then serves.
-PICDIR (optional): DROPS pictures for a look (game art: keep them in Renders)."""
+PICDIR (optional): DROPS pictures for a look (game art: keep them in Renders).
+0.64: DROPS has one large card (the enemy picked or last killed) over a row for each other enemy, so "in view" is that
+enemy on the large card with the list at its top (Order of Ecclesia Dual 0.26's test)."""
 import base64, http.server, os, struct, sys, threading, urllib.parse
 from playwright.sync_api import sync_playwright
 
@@ -137,21 +139,23 @@ with sync_playwright() as p:
         return pg.evaluate('__test.hits()')
 
     def in_view(eid):
-        """card eid wholly in the list's view (a card part-scrolled out takes taps only where it shows)"""
-        S = pg.evaluate('__test.state().S')
-        h = [x for x in hits() if x['card'] == eid]
-        return bool(h) and abs(h[0]['r'][3] - 68 * S) < 0.6
+        """0.64: eid on DROPS' large card, the list at its top, the card above the others' rows (Order of Ecclesia Dual
+        0.26's test). 0.34-0.63: card eid wholly in the list's view (68 page px tall)"""
+        cards = [x for x in hits() if x['card'] >= 0]
+        return (bool(cards) and cards[0]['card'] == eid and pg.evaluate('__test.state().scroll.drops') == 0
+                and (len(cards) < 2 or cards[0]['r'][3] > cards[1]['r'][3]))
 
     def scroll(v):
         return pg.evaluate('__test.scroll("drops", %d)' % v)
 
     def tap_card(eid, back=True):
-        """the player picks card eid with a real tap (scrolling to it first if need be). Since 0.50 the tap opens its
-        enemy page; with back, its BACK then taps back to the cards, the card picked"""
+        """the player picks eid with a real tap on its row or card (scrolling to it first if need be). Since 0.50 the tap
+        opens its enemy page; with back, its BACK then taps back to DROPS, eid picked (0.64: on the large card)"""
         st = pg.evaluate('__test.state()')
         if back and st['dropSel'] == eid and st['enemyView'] < 0:
             return
-        for v in (None, st['drops'].index(eid) * 74):   # one column here: card i's top at 74 i
+        top = scroll(99999); scroll(st['scroll']['drops'])   # the list's end, then back where it was
+        for v in [None] + list(range(0, top + 23, 23)):
             if v is not None:
                 scroll(v)
             h = [x for x in hits() if x['card'] == eid and not x['name']]
@@ -345,11 +349,11 @@ with sync_playwright() as p:
         ok, m = marks_ok(K[6])
         check('%s drop %d (skill %d) at %d:%d: every mark as the game holds them' % (kind, g, s_id, a, sct), ok)
         check('%s drop %d owned in the save: marked' % (kind, g), skill(K[6], s_id) > 0 and gm() and all(gm()), gm())
-        # the picture: once the cards have turned over, the list scrolled to the card with this drop (one column
-        # here: card i's top at 74 i); __test.scroll only draws, so the place stays
+        # the picture: the list scrolled to about this drop's enemy (0.64: rows 23 page px apart under the large card;
+        # 0.34-0.63 cards 74 apart, once they had turned over); __test.scroll only draws, so the place stays
         pg.wait_for_timeout(1500)
         at = [c['id'] for c in m].index(next(c['id'] for c in m if any(gg == g for gg, _ in c['drops'])))
-        scroll(at * 74)
+        scroll(at * 23)
         shot('held_skill_%d_owned' % g)
         b = bytearray(K[6]); b[OWNED + (s_id >> 1)] &= ~(15 << ((s_id & 1) * 4)) & 0xFF
         RAM['cur'] = bytes(b)
@@ -357,7 +361,7 @@ with sync_playwright() as p:
         check('%s drop %d not owned: not marked' % (kind, g), gm() and not any(gm()), gm())
         ok, _ = marks_ok(bytes(b))
         check('%s drop %d not owned: every other mark unchanged' % (kind, g), ok)
-        scroll(at * 74)
+        scroll(at * 23)
         shot('held_skill_%d_not_owned' % g)
     pg.evaluate('window.__mark = false')
     s = poll(K[6])

@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.62
+# Portrait of Ruin Dual 0.64
 
 *Castlevania: Portrait of Ruin* (DS, USA or Europe) as a Dual: the game you play and the DS's other screen (the
 map and status), each on its own display, with a **slide-out panel** over the map of things the game
@@ -117,7 +117,13 @@ The tabs at the top (MASTERY, QUESTS, DROPS, TALK; none during a boss fight, whe
 them (0.26), and each takes taps in its whole column from the panel's top edge down into the frame's border: 54 dp
 tall on the Duo's lower display at NORMAL, and never less than 48 dp. **SETTINGS > LINK PANEL > TAB SIZE** makes the
 plates taller: NORMAL (20 page pixels, 16 before 0.26), LARGE (26), LARGER (32); the labels stay in the game's 8 px
-font.
+font. Since 0.64 each tab has a small icon before its label (gold on the page shown) where every tab's icon and label
+fit its plate; where one doesn't (DOMINUS, the Konkr's drawer) the whole row goes without, one look for the row (0.19).
+
+0.64 follows Order of Ecclesia Dual 0.26's layout (the user there: "I like it. Message PoR and DoS sessions to follow
+this new layout when applicable"): QUESTS in views, DROPS as one large card over a row for each other enemy, FILTER, the
+pink Q for drops a quest still needs, and a page's one action in the text box (on DOMINUS's short page, which has no
+text box, a plate across the page's foot). A text box line too long for the box ends in "..".
 
 
 - **MASTERY:** each sub-weapon you own (of the 23 that can be mastered), its SP against what the ROM
@@ -129,6 +135,12 @@ font.
   drop each item, where they live and the chance at your LCK**, kill and SP progress where a quest
   counts them, and the reward. The two items that exist once (the Long Sword and Moldy Bread, for
   Poison vs. Poison) say **KEEP IT**, and the quest gets a red ! in the list while you hold one.
+  Since 0.64 four views across the top: **IN THIS AREA** (HERE on narrow pages: the quests offered or accepted with
+  something to do in this place, an item an enemy here drops, an enemy here to defeat, or the hint naming it; then
+  READY: SEE WIND), **ACTIVE** (accepted, not done; the first view), **READY** and **ALL**. A row per quest across the
+  page with its progress at the right (an item's count, ITEMS h/n, KILLED k/n, or the status where the page is
+  narrow); a row tapped opens the quest's page with BACK at its foot; the QUESTS tab or a view goes back to the list.
+  The view is kept (`pd.qview`). 0.14-0.63 had the 37 in a narrow list with the picked quest's page beside it.
 - **In a shop** the panel opens itself on **YOUR ITEMS**: everything you hold with its count, red for
   the one-of-a-kind quest items, gold for anything an unfinished quest needs, white for the rest, and
   a warning in the text box ("DON'T SELL ..."). Leaving the shop shuts it again; a tab tapped there
@@ -140,10 +152,19 @@ font.
   one), number, name, kills, HP, EXP, SP, both drops with their chance, its weaknesses and
   resistances. Tap a card for its page (0.50): the picture, KILLED, HP, EXP, SP, both drops as tall bars with their
   chance, the kills that takes on average and how many you hold, WEAK and RESISTS in full, where it lives and the
-  game's description; BACK or the DROPS tab goes back to the cards. When you move to a new area the cards turn over to
-  the new area's enemies.
+  game's description; BACK or the DROPS tab goes back to the cards. Until 0.63, when you moved to a new area the cards
+  turned over to the new area's enemies.
+  **Since 0.64** one enemy has the **large card** (the one picked or last killed, else the first): its picture, name,
+  KILLED n or LAST KILL, HP, EXP and SP, WEAK, and its drops as bars with their chance, each with a **TRACK** plate
+  (tapped: that drop is tracked from DROPS itself; tracked, the plate shows the count and opens the enemy's page). Every
+  other enemy is a row under it: picture, name, its main drop (one a quest needs, else the tracked one, else the first)
+  and its chance. A tap on the card or a row opens the enemy's page. **FILTER** in the text box turns through FILTER (all),
+  QUEST ONLY (enemies with a drop an accepted quest still needs) and MISSING (drops you don't hold). A drop an accepted
+  quest still needs has a **pink Q** and how many more (on the large card Q x1, in a row Q1, on the enemy's page Q in its
+  number box). The cards no longer turn over: a new place shows its list from the top.
   - **The last kill** (0.34, SETTINGS > LINK PANEL > HIGHLIGHT LAST KILL, on at first): the enemy you just killed is picked (gold
-    border, its description below headed LAST KILL), and the list scrolls to show its whole card. You can still pick
+    border, its description below headed LAST KILL), and the list scrolls to show its whole card (since 0.64 it takes
+    the large card, LAST KILL on it, and the list goes back to its top). You can still pick
     and scroll as you like; the next kill moves it again. An enemy from elsewhere gets its card at the end until you
     change places. State loads, rewinds and bosses don't count (`tests/lastkill/README.md`).
   - **Drops you hold** (0.34, SETTINGS > LINK PANEL > HELD DROPS IN GREEN, on at first): a drop's name is green when it's in your
@@ -343,6 +364,8 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
 
 ## Test
 
+- Run `python3 tests/rewind/pictures.py` under WSL with the USA ROM and save35480 slot 1 in POR_WORK. The driver uses a temporary copy and moves through room 0:1:4. It compares held frames and camera shifts at both ends and in the middle, then checks release and the oldest picture. The buffered 4:3 screen needs a three-tick offset.
+
 - `tools/drive.sh script.txt [root]`: the desktop driver under qemu (commands in `native/drive.c`).
 - `python3 tests/linktest.py rom.nds ram.bin outprefix`: the panel in headless Chromium with the
   real ROM and a RAM dump; fails on any page error.
@@ -377,10 +400,21 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
   between the tabs and a list with a card or quest row half scrolled out. About 2 minutes. Run in place. 0.47: a
   card picked on its picture, each drop's tap area opening its planner view, the planner's plates 48 dp or more.
   0.50: a card opening its enemy page, each drop's bar 48 dp or more. 0.52: a drop tapped tracking it, BACK, RESET
-  and STOP 48 dp or more, STOP, a drag from a drop tracking nothing.
+  and STOP 48 dp or more, STOP, a drag from a drop tracking nothing. 0.64 (Order of Ecclesia Dual 0.26's checks):
+  FILTER's area 44 dp or more and its four corners each turning the filter; the large card's TRACK areas not
+  overlapping each other or (DOMINUS) FILTER, five points in each tracking its drop, the tracked plate opening the
+  enemy's page; QUESTS' four view buttons by real taps, their areas meeting, a quest's row and its BACK.
+- `tests/textcheck/areas.sh` (0.64, Order of Ecclesia Dual 0.26's): `areas.py` at ten layouts (textcheck.sh's eight,
+  the short pages at LARGER too) in every place of the game (38): each ordinary enemy on DROPS' large card where it
+  first lives, at the top and scrolled to the end, every other one with a drop tracked; QUEST ONLY and MISSING; QUESTS'
+  IN THIS AREA. Every quest accepted and nothing held, so every pink Q shows. No texts meeting or past the edge, no
+  NaN / undefined / null; a hash of each view (`PAGE=` another copy of the page to compare). About 30 s a layout,
+  4 at a time. `SHOTS=dir` keeps pictures (game art) of the first cards with a pink Q.
 - `tests/textcheck/textcheck.sh` runs at each TAB SIZE since 0.26 (`TABSIZES="0"` for NORMAL alone). Since 0.27 it
   takes another ROM and its dumps: `ROM=~/por-work/eu/eu.nds DUMPS=~/por-work/eu/dumps RAMS="eu_keep eu_newgame eu_play"`.
   Since 0.40 it also checks the Konkr's drawer (512 x 640 at 2x); `SIZES="spec;spec"` runs only the sizes given.
+  Since 0.64 `linktest.py --textcheck=1` also checks every quest's page scrolled to its end, QUESTS' four views and
+  DROPS' three FILTERs, each at its top and its end.
 - `tests/textenc/textenc.py [ROM] [RAM]` (0.46, Order of Ecclesia Dual 0.17's check): the panel's text and font against
   a decode made from the ROM with DSVEdit's table: every text the same, the font in the text's order, `POR.font8`'s
   glyph for each character the record at its place, and the characters past ASCII in what the panel shows. `PAGE=dir`
@@ -439,6 +473,44 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
   tracked and not (`linktest.py --tabs=enemy`); `tabtap.sh` taps the drops. `tests/planner/README.md`.
 
 ## Changes
+
+### 0.64 (2026-12-22)
+Order of Ecclesia Dual 0.26's LINK panel layout, where it fits this game (its session passed on the user's words there,
+on its 0.26: "I like it. Message PoR and DoS sessions to follow this new layout when applicable"). App only (`app.js`);
+the library is 0.63's.
+
+- **Tab icons:** a 9-pixel icon before each tab's label, gold on the page shown (QUESTS' page and DROPS' gem are
+  Ecclesia's; MASTERY a sword, TALK a speech bubble, and in the other modes RUN an hourglass, ENEMIES a skull, MAP a
+  map, THE END a star). Where any tab's icon and label don't fit its plate the whole row goes without (0.19's rule).
+- **QUESTS in four views:** IN THIS AREA (HERE where narrow), ACTIVE (the first), READY, ALL; full-width rows with each
+  quest's progress or status, the red ! kept; a row opens the quest's page (the old lines, full width) with BACK at its
+  foot; the QUESTS tab again goes back to the list.
+- **DROPS:** one large card (the enemy picked or last killed, else the first) over a 23-px row for every other enemy;
+  TRACK beside each of the large card's drops (`quick:<item>`; tracked, the plate shows the count and opens the
+  enemy's page); FILTER (all / QUEST ONLY / MISSING) in the text box; the flip animation gone.
+- **The pink Q:** a drop an accepted quest still needs, with how many more (`missingForQuests`: one of each item per
+  accepted quest, less what you hold), on DROPS and the enemy's page.
+- **The text box:** a page's one action sits in it (DOMINUS's short page, with no text box: a plate across the
+  page's foot, its area to the page's edge); a line cut short ends in "..".
+
+Not taken: Ecclesia's villagers and GLYPHS NEARBY (nothing like them here), its PLANNER tab (this game's TRACK lives on
+the enemy's page since 0.52), its scroll bars. Choices made without asking: QUESTS opens on ACTIVE (Ecclesia's on its
+area view: here the 1000% file and a new game both have nothing in their area); a quest's BACK at the page's foot; the
+cards' flip dropped with the cards.
+
+The large card's TRACK plates are 22-30 dp tall (Ecclesia's are too); the enemy page's drop bars stay 48 dp. Found by the
+new checks and fixed: a row's enemy name running into its drop's name (Armor Knight's, no overlap to flag), and the
+view buttons' tap areas reaching 4 px into the tab bands on DOMINUS's short page (`bandFoot`).
+
+PC: `areas.sh` (10 layouts, 38 places, 482 views each, 0 faults); `textcheck.sh` in full (72 runs, every quest page
+scrolled, the four views, the three filters: 0 faults), Europe (24 runs), the other modes (32 runs), TALK's;
+`tabtap.sh` (7,816 and 7,807 checks, 0 failed); `killtest.py` (the last kill on the large card); `planner.sh` (the gold edge
+now on the large card's TRACK plate); `boss.sh`, `menutest.py`, `guidetest.py`, `textenc.py` on both ROMs, `endtest.py`
+good and bad, `altmode.sh`, `status.sh`. The APK against 0.63's: the manifest, `app.js`, the dex and the signatures differ;
+the library is the same, with no DEV code. 0.63's page: `~/por-work/app-0.63.js`.
+
+### 0.63 (2026-12-20)
+- Fixed missing scenery while holding REWIND in WIDE, including at room edges. Rewind now saves the side and shifted center geometry and compresses large history entries within the existing memory budget.
 
 ### 0.62 (2026-12-20)
 The user: "Eye of Decay apparently has an issue displayin on Drastic. Check", "Eye of Decay is a headgear piece that highlights breakable walls". It had: in DraStic, and in every Dual up to 0.61.
