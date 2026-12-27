@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.64
+# Portrait of Ruin Dual 0.70
 
 *Castlevania: Portrait of Ruin* (DS, USA or Europe) as a Dual: the game you play and the DS's other screen (the
 map and status), each on its own display, with a **slide-out panel** over the map of things the game
@@ -120,10 +120,9 @@ plates taller: NORMAL (20 page pixels, 16 before 0.26), LARGE (26), LARGER (32);
 font. Since 0.64 each tab has a small icon before its label (gold on the page shown) where every tab's icon and label
 fit its plate; where one doesn't (DOMINUS, the Konkr's drawer) the whole row goes without, one look for the row (0.19).
 
-0.64 follows Order of Ecclesia Dual 0.26's layout (the user there: "I like it. Message PoR and DoS sessions to follow
-this new layout when applicable"): QUESTS in views, DROPS as one large card over a row for each other enemy, FILTER, the
-pink Q for drops a quest still needs, and a page's one action in the text box (on DOMINUS's short page, which has no
-text box, a plate across the page's foot). A text box line too long for the box ends in "..".
+0.64 follows Order of Ecclesia Dual 0.26's layout: QUESTS in views, DROPS as one large card over a row for each other
+enemy, FILTER, the pink Q for drops a quest still needs, and a page's one action in the text box (on DOMINUS's short
+page, which has no text box, a plate across the page's foot). A text box line too long for the box ends in "..".
 
 
 - **MASTERY:** each sub-weapon you own (of the 23 that can be mastered), its SP against what the ROM
@@ -169,10 +168,8 @@ text box, a plate across the page's foot). A text box line too long for the box 
     change places. State loads, rewinds and bosses don't count (`tests/lastkill/README.md`).
   - **Drops you hold** (0.34, SETTINGS > LINK PANEL > HELD DROPS IN GREEN, on at first): a drop's name is green when it's in your
     bag or either character is wearing it, or (0.35) when it's a sub-weapon or spell you already have.
-  - **TRACK** (PLANNER, 0.47; Dawn of Sorrow Dual's and Order of Ecclesia Dual's, started from a drop rather than a
-    tab of its own, as the user asked; since 0.52 on the enemy's page itself, the user: "Let's make the TRACK auto pin
-    to game screen. Remove the lowest menu and add the buttons needed for tracking and reset to the large card of the
-    monster inside. This eliminates some menuing"):
+  - **TRACK** (0.47, as the PLANNER of Dawn of Sorrow's and Order of Ecclesia's Duals, but started from a drop and with no
+    tab of its own; on the enemy's page itself since 0.52):
     - each drop on an enemy's page has a **TRACK** button (a button the bar's height at its right, or on narrow pages
       a boxed word on its line; the whole bar takes the tap): tapped, that item is the **target** from 0 kills (another
       target's count ends) and goes over the game at once (the pin, below);
@@ -190,8 +187,8 @@ text box, a plate across the page's foot). A text box line too long for the box 
   - **The pin** (0.47; shown whenever there's a target since 0.52, PIN TO GAME before): the target's name, HELD n, the kills (GOT ONE AFTER n in green) and the best odds where they
     fit, in a lilac-edged box in the boss bars' column (right of the partner's portrait). With no fight it's at the
     top; in a fight it sits under the bars and slides down as a bar pops up and back up as a beaten boss's bar fades,
-    never over a bar shown whole; the fight's OSD goes under it (the user: "Check to see interaction when a boss HP
-    bar is also up"; `tests/planner`, `..\Renders\planner-0.47\pin-with-boss-bars.png`). In 4:3's 68 DS px column the
+    never over a bar shown whole; the fight's OSD goes under it
+    (`tests/planner`, `..\Renders\planner-0.47\pin-with-boss-bars.png`). In 4:3's 68 DS px column the
     odds are left out.
 - **TALK** (0.18): what the pause menu's TALK command would say right now, as a script: each line with who says it
   and the game's own portrait of them as they say it, Charlotte's on the left (turned to face the text) and
@@ -211,10 +208,8 @@ TALK, the same button in the page's corner), Back or L2 close it.
 
 ### The other modes (0.56)
 
-The user: "The alt modes unlocked after beating the game with certain requirements all don't have items drops, talk
-mechanic, mastery, etc. Would it be possible to switch over LINK to a timer and maybe some other things for those modes?",
-then "Go ahead with alt modes". Nothing drops there, nobody has quests or talks, and the game counts no kills, so the panel
-has pages of its own in Richter & Maria's, the Sisters' and Old Axe Armor's modes:
+In the modes unlocked after the ending nothing drops, nobody has quests or talks, and the game counts no kills, so the
+panel has pages of its own in Richter & Maria's, the Sisters' and Old Axe Armor's modes:
 
 - **RUN:** the game's own clock, large; the best time of that mode (hard and normal apart), bosses beaten, MAP RATE, LV;
   then a line for each boss that mode has, with the time it fell and how far ahead (green) or behind (red) of the best run
@@ -231,9 +226,8 @@ has pages of its own in Richter & Maria's, the Sisters' and Old Axe Armor's mode
   drop's pin hides and comes back with the main game.
 - THE END's card in those modes has TIME, BEST, BOSSES, MAP, LEVEL and EXP.
 
-**The Sisters by pad.** The user: "Would it be possible, ONLY in sisters mode to have DUEL draw a cursor on game screen that
-can be controlled with right stick, that would simulate touch when R is press?" The right stick moves a ring over the game
-(gold for Stella, ice blue for Loretta; it fades after four seconds alone), and R touches there. Stella's blade cuts only while a touch
+**The Sisters by pad.** Their mode is fought by touch alone, which a pad hasn't got. So there the right stick moves a ring over
+the game (gold for Stella, ice blue for Loretta; it fades after four seconds alone), and R touches there. Stella's blade cuts only while a touch
 moves, so a tap of R makes a short stroke for her, and holding R draws with the stick; for Loretta R holds the touch,
 long enough for her ice even on a tap. A finger on the screen works as ever and comes first. It reaches the DS screen only,
 not WIDE's extra room at the sides, which no touch does. R is whatever button CONTROLLER BUTTONS gives R. SETTINGS > GAMEPLAY >
@@ -281,9 +275,8 @@ The DEV app adds a red line, "DEV GOD MODE / PHASE USED", when either was on.
 
 ## Boss fights (0.38, 0.39)
 
-The user: "When in a boss room, can we have the boss HP bar pop up and a tip on how to defeat them"; then, on 0.38's
-BOSS tab: "Not a new tab, just it pops up when in a boss room, taking over the link panel. Has the HP bars and a tap
-for hint" (0.39).
+A boss's HP stands over the game while its fight is on, and the panel gives a hint on how to beat it. The hint had a BOSS
+tab in 0.38; since 0.39 it comes by itself and takes the panel over.
 - **HP bars over the game.** Walking into a boss's room, its bar pops up at the top right of the game picture (right
   of the partner's portrait, in every SCREEN LAYOUT): the boss's name, its HP as the game counts it, a red bar that
   fills as it appears. A hit leaves the lost stretch pale for a moment before it drains away. Up to three bars (the
@@ -312,7 +305,7 @@ Nest of Evil's Doppelganger and Fake Grant), or the highest seen this fight if h
 
 SCREEN LAYOUT: WIDE: the DS's 256 in the middle exactly as the game draws it, and more of the game's own picture each
 side: the room (drawn by the DS 3D engine), the 2D layers and sprites. **Since 0.36 the width fits the screen the
-game is on** (the user: "auto select widescreen rendering aspect based on used screen", as Secret of Mana Dual does):
+game is on** (as in Secret of Mana Dual):
 the widest of **16:9** (342 x 192, 43 px a side), **5:3** (320, 32), **16:10** (308, 26), **3:2** (288, 16) and
 **4:3** (256, none) that fits the game's view, up to 2 DS pixels a side over (`MainActivity.wideFit`). The Duo's top
 display gets 16:9, its lower display (WIDE with R2's swap) 4:3, a 960 x 640 screen (the Konkr) 3:2 in WIDE SINGLE
@@ -323,8 +316,8 @@ SCREEN and 4:3 in WIDE (there the game shares the display with the map, a square
 **At a room's start and end the picture stops at the room's edge**, as a wide game's camera would: the
 view is drawn from where a wide camera would stand, every room layer moved by its own scroll speed so
 the far ones don't slide, pickups lying in the room moving with it. **The HUD** (the HP and MP box and the partner's
-portrait) **sits at the wide picture's left edge** (0.48, the user's "Also slide over HP bar on display to left aligned
-in wide rooms"), as it sits at the DS screen's; beside a room one screen wide it keeps to the room's left end, by the
+portrait) **sits at the wide picture's left edge** (0.48),
+as it sits at the DS screen's; beside a room one screen wide it keeps to the room's left end, by the
 border; through 0.47 it stayed at its place on the DS screen, 43 px in at 16:9. **Rooms only one screen wide** (save and warp rooms,
 shafts) and **pages outside play** (title, file select, pause, shop and quest menus) get a border either
 side: SETTINGS > PICTURE > BORDERS, GILDED FRAME, STONE or ROOM MIRRORED. How it works and how it was checked:
@@ -332,13 +325,15 @@ side: SETTINGS > PICTURE > BORDERS, GILDED FRAME, STONE or ROOM MIRRORED. How it
 
 ## Launcher and menus
 
-The launcher (six rows since 0.58, the user's list): CONTINUE (back where you left off; the app saves there when it goes to the
+The launcher (six rows since 0.58): CONTINUE (back where you left off; the app saves there when it goes to the
 background), START GAME, SAVE STATES (four slots, a picture each, SAVE and LOAD, press again to confirm), CHANGE ROM,
 SETTINGS, EXIT. Its last line says which release is in (ROM: USA or ROM: EUROPE, 0.27).
 
 **SETTINGS**, in pages since 0.58; the line under the title says where you are, B or BACK goes one page up:
 - **PICTURE:** SCREEN LAYOUT (SCREENS until 0.57: ORIGINAL / SWAPPED / WIDE / DOMINUS / WIDE SINGLE SCREEN, the WIDE ones with
-  their shape), BORDERS in the WIDE ones (GILDED FRAME / STONE / ROOM MIRRORED), SMOOTH PICTURE ON / OFF.
+  their shape), BORDERS in the WIDE ones (GILDED FRAME / STONE / ROOM MIRRORED), SMOOTH PICTURE ON / OFF,
+  SCREEN LOOK (OFF / LCD GRID / CRT CURVED / CRT FLAT, 0.66; Android 10 on), GRAPHICS
+  (SHARP 3D and HD-2D LIGHT, each ON / OFF, off at first; `docs/gfx-modes.md`).
 - **GAMEPLAY:** BOSS HELP (HP BAR AND HINTS / HP BAR ONLY / OFF), REWIND ON / OFF, SISTERS ON CONTROLLER ON / OFF (0.60).
 - **LINK PANEL:** LINK PANEL ON / OFF (0.60), TAB SIZE (NORMAL / LARGE / LARGER), HIGHLIGHT LAST KILL and HELD DROPS IN GREEN ON /
   OFF. With the panel off the other three are grey, and a line says what there is instead.
@@ -369,6 +364,9 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
 - `tools/drive.sh script.txt [root]`: the desktop driver under qemu (commands in `native/drive.c`).
 - `python3 tests/linktest.py rom.nds ram.bin outprefix`: the panel in headless Chromium with the
   real ROM and a RAM dump; fails on any page error.
+- `tests/look` (0.66), SCREEN LOOK: `look.sh H OUTDIR FILE.frm...` (the DS screens' looks over frames of the game: light, lines, corners),
+  `pagelook.py rom.nds ram.bin OUTDIR` (the LINK panel and the menus: also taps, a lost context, no WebGL, OFF to the bit),
+  `LookTest.java` (the bend's sums). `tests/gfx/README.md`: the graphics modes.
 - `tests/layout/layout.sh` (0.60): the app's own screen layout code on the PC's JVM, in every SCREEN LAYOUT on the Duo, the Konkr and
   the Pocket S: what shows, where, over what, with the LINK panel on (against an older release) and off; `README.md` there.
 - `tests/rings/rings.py` (0.62): the Eye for Decay's rings at all 36 breakable walls, USA and Europe, their place in WIDE at a room's end,
@@ -474,10 +472,53 @@ python3 tools/make_source_zip.py       # ../Portrait of Ruin Dual X.Y source.zip
 
 ## Changes
 
+### 0.70 (2026-12-26)
+
+- The app is 0.69's but for the version. The source's comments, tests and documents are reworded: each says what a thing does and why.
+- `tools/make_source_zip.py` leaves our private notes out of the zip and checks that nothing from them got into the source.
+
+### 0.69 (2026-12-24)
+
+- **GRAPHICS** is in SETTINGS > PICTURE for everyone again; 0.67's code is gone. **SMOOTH ART is removed.** SHARP 3D and HD-2D LIGHT stay, off at first;
+  one switched on in an earlier version is on again.
+- **HD-2D LIGHT:** lamps no longer burn out what is near them or hop as they flicker, fog leaves black alone, effects
+  light the room in their own colour, a dive kick's dust no longer lights the wall, and pale stone and the moon keep their colour (`docs/gfx-modes.md`).
+- **GRAPHICS, any mode:** the Bible's pages show over its cover, and the ring round a character swap is whole on a dimmed screen.
+
+### 0.68 (2026-12-23)
+- **REWIND with a GRAPHICS mode on** showed a still picture until it was let go; it now goes back frame by frame. SCREEN LOOK alone never did this.
+  With a mode on, the same history covers a shorter time.
+
+### 0.67 (2026-12-23)
+- **GRAPHICS** (SHARP 3D, SMOOTH ART, HD-2D LIGHT) isn't ready to ship: hidden and off unless the dev code is entered on the launcher's first
+  page (UP UP DOWN DOWN LEFT RIGHT LEFT RIGHT B A; again hides it and switches the three off). SCREEN LOOK stays for all.
+- A pass of all 775 rooms with the modes on lists what is still wrong with them (`docs/gfx-modes.md`); nothing in the modes changed.
+
+### 0.66 (2026-12-23)
+Two additions to SETTINGS > PICTURE, all off at first (`docs/gfx-modes.md`). With everything off the game's pictures are 0.65's.
+
+- **SCREEN LOOK:** LCD GRID, CRT CURVED or CRT FLAT over both DS screens, the LINK panel and the menus.
+- **GRAPHICS:** SHARP 3D (3D scenery at the display's resolution), SMOOTH ART (pixel steps rounded off), HD-2D LIGHT (lamps, fog, dust,
+  relief and glow by place). From the test branch, without its 3D view.
+- Both draw with the GPU and need Android 10; greyed below that.
+- `tests/look` and `tests/gfx` (new) check them on the PC.
+
+### 0.65 (2026-12-23)
+WIDE only, four faults left in 0.64, all at a room's end (`docs/widescreen.md` "0.65"). The app is 0.64's but for the
+version.
+
+- **Dark Academy's and Forest of Doom's walls** no longer jitter while the view stands at a room's end: they were moved by
+  whole pixels but placed by the camera's fraction.
+- **The Treant's stamp** leaves no strip at the picture's edge in the two other rooms that showed one (7:1:3 and 7:1:14). All
+  four rooms with a Treant checked, both ends.
+- **The Griffon Wing** hitting a ceiling no longer splits the frame round the character portrait. The sub-weapon box of the
+  other modes too.
+- **Forgotten City's moon** stays put when the screen shakes at a room's end; so do the other skies one screen wide, and
+  the painting rooms' floor loses its dark patches in a shake.
+- `tests/shake/shake.py` (new, about a minute) measures all four.
+
 ### 0.64 (2026-12-22)
-Order of Ecclesia Dual 0.26's LINK panel layout, where it fits this game (its session passed on the user's words there,
-on its 0.26: "I like it. Message PoR and DoS sessions to follow this new layout when applicable"). App only (`app.js`);
-the library is 0.63's.
+Order of Ecclesia Dual 0.26's LINK panel layout, where it fits this game. App only (`app.js`); the library is 0.63's.
 
 - **Tab icons:** a 9-pixel icon before each tab's label, gold on the page shown (QUESTS' page and DROPS' gem are
   Ecclesia's; MASTERY a sword, TALK a speech bubble, and in the other modes RUN an hourglass, ENEMIES a skull, MAP a
@@ -513,7 +554,7 @@ the library is the same, with no DEV code. 0.63's page: `~/por-work/app-0.63.js`
 - Fixed missing scenery while holding REWIND in WIDE, including at room edges. Rewind now saves the side and shifted center geometry and compresses large history entries within the existing memory budget.
 
 ### 0.62 (2026-12-20)
-The user: "Eye of Decay apparently has an issue displayin on Drastic. Check", "Eye of Decay is a headgear piece that highlights breakable walls". It had: in DraStic, and in every Dual up to 0.61.
+The Eye for Decay, a headgear that marks breakable walls, showed nothing: in DraStic, and in every Dual up to 0.61.
 
 - **The Eye for Decay's rings show.** The item marks a breakable wall with three rings, white, blue and red. The game draws them as
   four-cornered shapes with no thickness, which the DS shows as lines one pixel wide; the core, like the DraStic it's rebuilt from, drew
@@ -524,7 +565,7 @@ The user: "Eye of Decay apparently has an issue displayin on Drastic. Check", "E
 - **WIDE, at a room's end:** these rings and lines move with the room. They stood still with the HUD, up to 43 px off their wall; and one
   passing behind the HP bar was cut there, a piece of it moved over with the HUD (`gpu3d/wide3d.c` `effect_run`).
 
-- **The gauge over Charlotte's head as she charges a spell (the user: "Yes fix charging and then build 0.62")** stays over her at a room's
+- **The gauge over Charlotte's head as she charges a spell** stays over her at a room's
   end in WIDE; it stood up to 43 px to her side, since 0.4. And once the spell is fully charged its outline flashes red and white, as on
   the DS: it's a shape the DS draws as an outline alone (alpha 0), which the core left out (`gpu3d/poly.c` `gauge_outline`).
 
@@ -534,7 +575,7 @@ splashes; 24 boss fights; every spell and sub-weapon; the gauge at both ends of 
 WIDE off the 88 game screens checked are unchanged; the standing suites pass. No device yet.
 
 ### 0.61 (2026-12-19)
-The user, with a picture of the Dominus Collection: "Here is how the official DOMINUS layouts. You can see MAP is upper right and half the size of the gap to the right of the GAME window. In our DOMINUS, Move link panel to bottom right. If LINK is switched off, replace that with the other menu that shows in select."
+DOMINUS laid out as the Dominus Collection has it: the map at the upper right and the panel below it; with LINK off, the page SELECT turns to stands there.
 
 - **DOMINUS: the map at the top right, the LINK panel at the bottom right.** The column is split in half: on the Duo the map has 720 x
   540 (it had 512 x 384), the panel 768 x 540 (768 x 696 till now); the Konkr 384 x 320 (384 x 448), the Pocket S 1024 x 720 (1024 x 1056).
@@ -554,7 +595,7 @@ sizes, the standing suites. Pictures `..\Renders\dominus-0.61` (game art). **Onl
 the panel at half the height under a finger, R2, and SELECT.
 
 ### 0.60 (2026-12-19)
-The user: "Let's have an option to disable the link panel. If disabled, the slide out panel is the second screen. Also have controller Sisters a toggle in settings, on by default."
+Two new switches: the LINK panel can go, and the DS's second screen slides out in its place; the Sisters' cursor can go too.
 
 - **SETTINGS > LINK PANEL > LINK PANEL: ON / OFF** (ON at first). Off, the drawer in WIDE SINGLE SCREEN is the DS's second screen; the
   other layouts under "Screens" above. The pause menu's LINK PANEL row, and the button's on CONTROLLER BUTTONS, then read SECOND SCREEN;
@@ -574,8 +615,7 @@ of every menu page (`..\Renders\launcher-0.60`) and of the layouts with the pane
 device shows** the drawer sliding with the map in it, its edge, R2 with it open (the game's width changes with it), and touches on it.
 
 ### 0.59 (2026-12-19)
-Found by the Dual Playbook's session while it wrote 0.57's signing field up as a standard; the user: "Fix it", then, asked whether to
-install 0.58 at once, "Wait for 0.59".
+Found while 0.57's signing field was written up as the standard for our apps.
 
 - **A double tap on THE END's buttons no longer hits the button that comes up under the finger.** Twice on SIGN AGAIN landed on the
   pad's CLEAR (the signature gone) or BACK, twice on the pad's SAVE on the card's CLOSE (the card shut; the signature was kept by then).
@@ -588,11 +628,11 @@ PC: `endtest.py states` double taps SIGN AGAIN, BACK and SAVE with a real pointe
 of 162 right. The standing suites. **Only a device shows** whether 250 ms is enough when the WebView is slow to resize.
 
 ### 0.58 (2026-12-19)
-The user: "Last thing for now. Launcher Main Menu screen now is too clutered. Should have (Continue, Start Game, Save States, Change ROM, Settings, and Exit). The other options should be nestled in under setting. Have a way to delete signed cards. Leave the in-game menu (The one that has Resume and quit to title on it) the same. Settings we can clean up to be in catergories, like PICTURE having BORDERS and SCREEN LAYOUT nestled under it, e.g."
+The launcher's first page had grown too long. It has six rows now, the rest is in SETTINGS, and SETTINGS is sorted into pages. A signed card can be deleted.
 
 - **The launcher has those six rows,** whatever is loaded or signed. ACHIEVEMENTS is in SETTINGS > RETROACHIEVEMENTS (where it also
   was), SAVE FILE and SIGNED CARDS in SETTINGS.
-- **SETTINGS in pages:** above, "Launcher and menus". SCREENS is SCREEN LAYOUT now, the user's name for it. 8 rows at most; a new setting
+- **SETTINGS in pages:** above, "Launcher and menus". SCREENS is called SCREEN LAYOUT now. 8 rows at most; a new setting
   goes on one of the pages. The line under the title says which page it is.
 - **The pause menu is as it was:** its pages drawn by 0.57's and 0.58's menus are the same to the pixel. Its SETTINGS has the same pages,
   without SAVE FILE (never while a game runs) and SIGNED CARDS (its own row).
@@ -610,7 +650,7 @@ also when it wasn't told), `tests/launcher/renderpages.py` (20 pages, `..\Render
 shows** DELETE through the app itself (`cards.json` written, gone after a restart of the app) and the held A.
 
 ### 0.57 (2026-12-19)
-The user: "Also make it so when you tap to sign, it fills the whole screen that Link page is on, not just the whole link panel. So there's more area to sign. Also change true Dracula boss tip from saying "walls" to "claws"".
+The signing field takes the whole display the panel is on, for more room to write. True Dracula's tip said "walls" where it meant his "claws".
 
 **THE END is signed on the whole display.** Through 0.56 the field opened over the panel: 86% of its display's width, or in the
 one-display modes a column of it. Now the panel takes the whole display while the field is open and its own size back after
@@ -640,7 +680,7 @@ growing over the game and coming back) compiles and was read through; it can't r
 signing there by finger.
 
 ### 0.56 (2026-12-19)
-The user: "Go ahead with alt modes" (`..\research\alt-modes.md`).
+What those modes have and lack: `..\research\alt-modes.md`.
 
 **LINK has pages of its own in the modes after the ending**, and **the Sisters can be played with the right stick and R**:
 "The other modes" above. App only; the library is 0.55's byte for byte.
@@ -657,7 +697,7 @@ the panel and the menus. **Only a device shows:** the right stick's feel and its
 the game, best times kept over a restart.
 
 ### 0.55 (2026-12-19)
-The user: "check after reasearch is UI in the alt modes. The box around the SUBWEAPON in ritcher mode breaks in WIDE rooms".
+WIDE had been checked in the main game only. In the other modes the sub-weapon has a box of its own, and that broke.
 
 **The sub-weapon box is whole in WIDE.** Richter, Maria and Old Axe Armor have a box under the HP bar for the sub-weapon.
 In rooms wider than the DS screen its two top corners went to the picture's edge with the HP bar (0.48) and the rest
@@ -668,11 +708,8 @@ of opening: the screen was drawn before the game had a first picture. It happene
 0.52; the fault is in every version through 0.54. `MainActivity.frameLoop`.
 
 ### 0.54 (2026-12-18)
-The user: "a few more things I noticed. Opening anime cutscene shows bad data on side of teh 4:3 picture. It should
-stretch here, it should have borders. THE END should not become a TAB, signed cards should be able to be viewed in
-launcher menu, not as a tab. See if we can make it so on the THE END card, you can tap the signing field to expand it
-full LINK page screen, then collaspe it after writing. Signing it should stll shrink it for single screen modes; just we
-need to give people more room to sign". ("It should stretch" read as "shouldn't": borders are what was asked for.)
+Borders for the opening movie; THE END is no tab any more, its signing field opens to the panel's full size, and signed
+cards have a page in the launcher.
 
 **The opening movie has borders.** The film is a picture shown straight from video memory, with no layers to draw wider,
 and the app carried its edge pixels out to the sides, so each side was a smear of the film's last column. It's now
@@ -699,12 +736,8 @@ Konkr's and 1440p's sizes. **Only a device shows:** the film and its border on t
 full field, old cards turning up in SIGNED CARDS.
 
 ### 0.53 (2026-12-18)
-Three WIDE faults in 3D backgrounds, and a fourth of the same family. The user: "A couple of 3d background errors. In the
-reverse painting (Dark academy) some of the interior rooms with 3d, like slam against the edge when near a doorway. In
-forgotten city, the moon sifts strangely when near the end of a wide room", then "The backdrop in the Reverse portrait
-rooms with all the painitngs (seen after a boss in a reverse painting ) is also messed up and slides" and "That's also
-the Whip's memory boss fight background". The core's `gpu3d/wide3d.c` only; the DS screens are untouched
-(`docs/widescreen.md` "0.53").
+Three WIDE faults in 3D backgrounds, and a fourth of the same family. The core's `gpu3d/wide3d.c` only; the DS screens are
+untouched (`docs/widescreen.md` "0.53").
 
 **Dark Academy's walls stay put by a doorway.** At a room's end the 3D walls have to move by how far the game moves
 them for a pixel of camera. The app measured that from the game's own frames, which takes a little walking, and you
@@ -737,10 +770,9 @@ shows:** the walls by Dark Academy's doors, the moon at both ends of Forgotten C
 on the Duo.
 
 ### 0.52 (2026-12-18)
-**TRACK on the enemy's page, and the target always shown over the game.** The user: "Let's make the TRACK auto pin to
-game screen. Remove the lowest menu and add the buttons needed for tracking and reset to the large card of the monster
-inside. This eliminates some menuing". 0.47-0.51 went cards, then the enemy's page, then a planner view of the drop
-(its enemies best first, KILLED SINCE PICKED, RESET / STOP, TRACK THIS, PIN TO GAME). That third level is gone:
+**TRACK on the enemy's page, and the target always shown over the game.** 0.47-0.51 went cards, then the enemy's page, then
+a planner view of the drop (its enemies best first, KILLED SINCE PICKED, RESET / STOP, TRACK THIS, PIN TO GAME). That third
+level is gone:
 
 - each drop's bar on the enemy's page has a **TRACK** button: the bar's height at its right where every drop's name
   and chance still fit beside it, else a boxed TRACK on the bar's second line (DOMINUS, the Konkr); side by side on
@@ -777,11 +809,8 @@ shows:** TRACK by finger, the pin coming up at TRACK and going at STOP, a target
 first start, the narrow TRACK box on the Konkr.
 
 ### 0.51 (2026-12-18)
-Two WIDE faults in Forest of Doom, and Dagon's tip. The user, with two Duo screenshots: "This two maps have issues. I
-believe its the forest of doom. First one with the Treant the background splits when it thumps, showing brown seams
-around the ruins.The second one has a darkness effect that runs out in wide rooms at near the end trantion screen. Also
-Dagon hint should specifiy water jet attack, not just jet". The core's `gpu3d/wide3d.c` only, and one tip in `app.js`;
-the DS screens are untouched (`docs/widescreen.md` "0.51").
+Two WIDE faults in Forest of Doom, and Dagon's tip, which now says that the jet is his water jet. The core's
+`gpu3d/wide3d.c` only, and one tip in `app.js`; the DS screens are untouched (`docs/widescreen.md` "0.51").
 
 **The Treant's thump no longer splits the background at a room's end.** The thump shakes the screen, a pixel sideways in
 some frames, by moving the geometry, not the layers' data; at 7:0:5's left end the two far layers (the ruined wall, the
@@ -806,9 +835,8 @@ text check (24 runs, 0 faults). **Only a device shows:** the thump at 7:0:5's le
 ends on the Duo.
 
 ### 0.50 (2026-12-18)
-**DROPS: a card opens its enemy's page; the drops are tapped there.** The user, after the touch review
-(`docs/touch-targets.md`): "For the DROPS, we can make it nested so tapping on the card opens it full panel, then you
-can tap the drop there to start tracking". 0.47-0.49 shared each card's right side between its two drops (27-42 dp
+**DROPS: a card opens its enemy's page; the drops are tapped there** (out of the touch review,
+`docs/touch-targets.md`). 0.47-0.49 shared each card's right side between its two drops (27-42 dp
 tall on the Duo, 21-24 on the Pocket S) and left the card itself only its picture, name row and RESISTS. Now the whole
 card opens a page (`app.js` `drawEnemy`): the name and number, the picture with KILLED, HP, EXP and SP beside it, the
 drops as tall bars (48 dp or more on every layout: `max(30, ceil(48 * dpr / S))` page px, the two areas meeting) with
@@ -821,12 +849,12 @@ drop tapped opens PLANNER's view as before (`planOpen`), whose BACK now comes ba
 enemy page; the DROPS tab, from either, goes back to the cards. A kill with the page open picks the kill's card for
 the cards (HIGHLIGHT LAST KILL) and leaves the page as it is.
 
-**QUESTS' rows 15 page px tall** (11 before; the user: "Quest LOG we can increase the sizing a little bit to help"):
+**QUESTS' rows 15 page px tall** (11 before):
 20-26 dp on the Duo, 20 on the Konkr and on the Pocket S at 4x (14-19 and 11 before). **A tap acts on what the finger
 went down on** (`pointerup`'s `find(d.p)`), not where it lifted: through 0.49 a tap that wobbled up to the slop (8 dp)
 near a row's edge could pick the next quest.
 
-**The panel scales up one more step on a tall screen** (the user: "Let the panel scale up one more step"):
+**The panel scales up one more step on a tall screen**:
 `MainActivity.panelScale()` clamps to 1-4 (1-3 since 0.40). Only displays 1280 rows or more change: the Pocket S's
 2560 x 1440 draws the drawer's page at 4x, 256 x 360 page px in its 1024 px (the Duo drawer's page), and DOMINUS 256 x
 264; everything on its panel a third bigger (tab bands 48 dp at TAB SIZE NORMAL, 42 before).
@@ -842,10 +870,9 @@ enemy page and its drops by finger, the quest rows, the Pocket S's panel at 4x (
 size).
 
 ### After 0.49 (2026-12-18; built as 0.50)
-**Stella's solo fight gets her own tip.** The user: "Stella is fought earlier in game before her dual fight with
-Loretta. Tip shows the dual fight. There's a story falg of talking to Wind and finding out his real name that happens
-after wards, or the flag of using the cog on the machine to open the door. Set it so her solo fight tip is shown if one
-of those flags isnt set yet". The boss page (`app.js` `stellaSolo`) now picks Stella's own tip (0x91) for a fight with
+**Stella's solo fight gets her own tip.** She is fought alone before she is fought beside Loretta, and the page could show
+the sisters' tip for both. The story tells the fights apart: Wind saying his real name and the cog going into its machine
+both come after the first. The boss page (`app.js` `stellaSolo`) now picks Stella's own tip (0x91) for a fight with
 Stella or Loretta while either story flag is clear, and the sisters' tip once both are set. Both flags were found in
 the ROM (`RAM-MAP.md` 0x02111BB0): bit 30 is set by Wind's scene as he tells his real name ("It's Eric. Eric
 Lecarde."), bit 10 as the cog goes into its machine in the Tower of Death ("Cog is inserted. We can get through
@@ -857,21 +884,19 @@ driver with bits 9, 10 and 30 clear (`tests/boss/watch.py` with a scratch varian
 take run on through the scene after; `~/por-work/boss/watch50`, game art): only Stella is ever read as a boss, Loretta
 coming for her in the scene isn't (her object is no boss id), and bit 9 is set as that scene ends, bits 10 and 30 still
 clear. In that take 0.49's full-HP rule gave her own tip too (1875 in the Tower of Death), so what showed the
-sisters' tip in the user's game isn't known; the new rule doesn't go by her HP. **Only a device shows:** her solo fight
+sisters' tip on a real device isn't known; the new rule doesn't go by her HP. **Only a device shows:** her solo fight
 in a real playthrough.
 
 ### 0.49 (2026-12-17)
-**The partner's small portrait moves with the HUD whole.** Seen on the Duo in the user's game (their "take a screenshot
-of top screen", then "Fix and build 0.49"). With the partner called out (A), the game draws a small portrait of them
+**The partner's small portrait moves with the HUD whole** (a fault seen on the Duo). With the partner called out (A), the
+game draws a small portrait of them
 beside the big one. In 0.48 the right half of its frame stayed at the HUD's old place, 43 px in at 16:9, and the moved
 portrait lost its edge. The frame's two right quads reach x 193, and 0.48's 3D HUD box ended at 192 exactly (16 px of
 slack on the left and top, none on the right). `gpu3d/wide3d.c` `hud_run` now allows 16 px past 192 on the right too.
 No PC check of 0.48 had called the partner out.
 
-**Legion's tip** opens with the user's own words ("Also add to legion's boss tip that attacking the mass leads to parts
-falling off. You need to get to the cetner before you can start damaging it"): "Attacking the mass makes parts fall off
-it, but you need to get to the center before you can start damaging it." It replaces the takes' "While the shell of
-bodies holds, hits do nothing" (`tests/boss/README.md` "The tips").
+**Legion's tip** opens with what play shows: hitting the mass takes pieces off it, and only its center can be hurt. It
+replaces the takes' "While the shell of bodies holds, hits do nothing" (`tests/boss/README.md` "The tips").
 
 **Checked on the PC** (pictures `..\Renders\hud-0.49`, game art, local only):
 - 0.48's driver against 0.49's with the partner called out (mid-room, Jonathan leading, a room's right end) and sent
@@ -890,12 +915,12 @@ manifest, the signature files, `app.js` (the version and Legion's tip), `classes
 code in the release, no ROM pieces. The patch against 0.48's: the box's line and its comment in `wide3d.c`.
 
 **Only a device shows:** the partner's portrait whole at the edge (the Duo, where 0.48 showed the fault), and Legion's
-tip on the boss page. **On the Konkr since Dec 17 22:57 with the Europe ROM picked (the user's "Install onKonkr with
-the EUR rom"; no game started there yet); not on the Duo, not published.**
+tip on the boss page. **On the Konkr since Dec 17 22:57 with the Europe ROM picked (no game
+started there yet); not on the Duo, not published.**
 
 ### 0.48 (2026-12-17)
-**The HUD at the wide picture's left edge** (the user's "Also slide over HP bar on display to left aligned in wide
-rooms"; Order of Ecclesia Dual 0.6's change, ported). In WIDE the HP and MP box and the partner's portrait sit at the
+**The HUD at the wide picture's left edge**
+(Order of Ecclesia Dual 0.6's change, ported). In WIDE the HP and MP box and the partner's portrait sit at the
 picture's left edge, as they sit at the DS screen's. Through 0.47 they stayed at their place on the DS screen, 43 px
 in from the edge at 16:9 with the room showing beside them. Beside a room one screen wide (bordered both sides) the
 HUD keeps to the room's left end, by the border. Outside play (pages, menus) nothing moves. Core and app (`docs/widescreen.md` "0.48"):
@@ -940,10 +965,8 @@ the DS place in long play. **On the Duo since Dec 17 06:23** (over 0.45, saves k
 published. It has 0.47's PLANNER.
 
 ### 0.47 (2026-12-17)
-**PLANNER** (Dawn of Sorrow Dual's and Order of Ecclesia Dual 0.18's, the user's "Let's add the planner tab from Dawn of
-Sorrow and OoE to this game. Check to see interaction when a boss HP bar is also up", then "One change in planner, let
-it start by tapping on a drop listed in the DROP tab instead of its own tab"). No new tab: a drop tapped on a DROPS card
-opens its planner view (The panel, above).
+**PLANNER** (Dawn of Sorrow Dual's and Order of Ecclesia Dual 0.18's). No new tab: a drop tapped on a DROPS card
+opens its planner view (The panel, above). Its pin keeps clear of a boss's HP bar.
 - **The count** (`TargetWatch.java`, new, plain Java): Ecclesia's, its counting written for this game's per-enemy kill
   counts (0x02111D76, 155 u16). Every 4 frames in a game (state byte 0x020F6284: play, pause, a shop, the quest menu;
   not the title), the target's enemies' kills since the last read are counted; any count going down, or more than 8
@@ -1067,11 +1090,10 @@ other character with a 4 px gap), so those hints' arrows are gaps on the panel, 
   the three picture checks need the credits frames).
 
 `cardsmall.py` always writes its page pictures to `..\Renders\endcard-small-0.44`, so 11 of them now carry Dec 16's
-date (the README there says which). Published on GitHub as v0.45 (the user: "Yes, publish it"). **Not on a device.**
+date (the README there says which). Published on GitHub as v0.45. **Not on a device.**
 
 ### 0.44 (2026-12-15)
-**THE END card shrinks after it's signed, on one screen** (the user: "\"Single screen: the end card shrinks after
-it's signed\" Add this standard feature and push to github"; the Dual Playbook's standard, from Wario Land 2 Dual
+**THE END card shrinks after it's signed, on one screen** (the Dual Playbook's standard, from Wario Land 2 Dual
 0.21-0.22). App only; the library is 0.43's.
 - `MainActivity`: `compactSize(w, h)` (4:3, `ch = min(round(h * 0.3), round(w / 3 * 3 / 4))`), `panelCompact`,
   `setPanelCompact` (only in WIDE SINGLE SCREEN with the panel open), `Pane.rectOf` puts the Link view in the box at
@@ -1094,9 +1116,8 @@ Konkr (the drawer 53%). `endtest.py` (good 81 checks, bad), `tabcheck.sh` 0 faul
 `..\Renders\endcard-small-0.44`. **Not on a device.**
 
 ### 0.43 (2026-12-10)
-**Enemies and room objects drawn whole in WIDE's sides at a room's end** (the user on 0.42 on the Duo: "on 0.42 in
-the meat room the meat hanging still pops in"; then "Build newest apk" and "and install on adb"). Core only; the app
-is 0.42's but for the version.
+**Enemies and room objects drawn whole in WIDE's sides at a room's end** (in 0.42 the butcher's room's carcasses still
+came in late, seen on the Duo). Core only; the app is 0.42's but for the version.
 - The butcher's room's carcasses (City of Haze 1:0:3) are room objects drawn by the game's generic draw (0x021DB0A4,
   the one most enemies and objects use), which skips an object anchored more than 64 px past the DS screen. At a
   room's end WIDE's far side reaches 86 px, so they popped in. `cheats/engine.c` widens that bound by WIDE's reach,
@@ -1120,19 +1141,18 @@ DEV library.
 
 ### 0.42 (2026-12-10)
 **Doors and pickups drawn in WIDE's sides, and the boss hints checked against the real fights.** Published on GitHub
-as v0.42 (the user: "Yes build, then push to github").
-- **Doors and pickups** (a side session's port of Order of Ecclesia Dual 0.11's door fix, then the user's "Also check
-  items that are drops. Some seem to not redner if off the original 4:3 size. Most egergious so far is the meat room
-  in the first painting"): the game skips drawing two door objects (0x82 at a room's edge, -16..0x110; 0x22 the boss
+as v0.42 (Dec 10).
+- **Doors and pickups** (Order of Ecclesia Dual 0.11's door fix, and the same for pickups, those that enemies drop
+  included): the game skips drawing two door objects (0x82 at a room's edge, -16..0x110; 0x22 the boss
   door, -8..0x108) and every pickup (lying in a room or dropped, more than 16 px past its screen) once they're off the
   DS screen, so in WIDE's sides they were missing (City of Haze's butcher's room 1:0:3 the worst). `cheats/engine.c`
   `por_door_frame` and `por_pickup_frame` widen those bounds by WIDE's reach each frame, drawing only, USA and Europe
   (`docs/widescreen.md` "Dec 10"). Left as they are: candles (their bound also gates their hitbox) and the enemies'
   draw bound (-64..0x140).
-- **Boss hints** (the user's "Yes check them", told 0.38's were written from memory): every fight but Whip's Memory
+- **Boss hints** (0.38's were written from memory): every fight but Whip's Memory
   filmed in the driver (`tests/boss/watch.py`) and each hint checked claim by claim; eight had something wrong and
   many claims never showed. `BOSS_TIPS` now says only what the fights showed (`tests/boss/README.md` "The tips").
-  The sisters' hint has the user's own line, "A taunt can help get them close enough for Sanctuary".
+  The sisters' hint also says to taunt them near for Sanctuary, which comes from play, not from a take.
 
 **Tested on the PC:** doors and pickups walked by in USA and Europe, a Zombie's drops on both sides, a pickup in the
 side picked up alike, width changes, `offcheck.sh` at 43 and 16, the room scan at 16:9 and 3:2 (game screens
@@ -1141,8 +1161,8 @@ faults). Release library: no DEV code, desktop switches or build paths; the DEV 
 device.
 
 ### 0.41 (2026-12-10)
-**WIDE no longer loses pieces of 3D enemies** (Phantom Hourglass Dual 0.2's core fix, ported at another session's
-brief; the user's "Water clips through" there, on the Duo). WIDE draws its sides, and at a room's end the middle too,
+**WIDE no longer loses pieces of 3D enemies** (Phantom Hourglass Dual 0.2's core fix). WIDE draws its sides, and at a
+room's end the middle too,
 from copies of the game's polygon list that keep only the polygons reaching that band (`raster/workers.c`
 `wide3d_copy_list`). It read each polygon's vertex count as the whole packed word, but the count is the word's low
 nibble: the geometry sets bit 6 on every other triangle of a strip (0x43 = 3 vertices), so read whole such a triangle
@@ -1163,9 +1183,8 @@ the fix draws more of it there). At 3:2 the same: 12 shots changed in the same r
 no DEV code, desktop switches or build paths; the DEV APK has the DEV library (`apkcmp.py`). Not on a device.
 
 ### 0.40 (2026-12-10)
-**One-screen devices** (Order of Ecclesia Dual 0.9's two changes, from the user on a Konkr Pocket Advance, one
-960 x 640 screen: "Yes, make it default"; "text is too cramped on the konkr screen in the link panel. Can't really
-read as it cuts off").
+**One-screen devices** (Order of Ecclesia Dual 0.9's two changes, for a Konkr Pocket Advance, one 960 x 640 screen):
+they start in the layout made for one screen, and the panel's text is large enough there.
 - **The default screen mode follows the displays:** with no mode picked in SETTINGS, WIDE SINGLE SCREEN when there's
   one display, WIDE when there's a second (the Duo, as before). Through 0.39 the default was always WIDE, which on one
   display splits the screen 2:1 for the two DS screens and left the launcher on two thirds with a black third. A mode
@@ -1183,8 +1202,7 @@ USA dumps and the three Europe ones at all three TAB SIZEs, 0 faults; `tests/key
 view tree). Not yet played there; not on the Duo.
 
 ### 0.39 (2026-12-09)
-**The boss page takes the Link panel over, with the hint behind a tap** (the user, on 0.38's BOSS tab: "Not a new tab,
-just it pops up when in a boss room, taking over the link panel. Has the HP bars and a tap for hint").
+**The boss page takes the Link panel over, with the hint behind a tap;** 0.38's BOSS tab is gone.
 - `app.js` "BOSS": no BOSS tab; while a fight is on, no tabs at all, a BOSS FIGHT plate in their place, the cards, and
   a TAP FOR HINT / HIDE HINT plate pinned under the list (its tap area 48 dp or more); the hint hidden for each new
   boss. After the fight the tabs come back as they were.
@@ -1197,8 +1215,7 @@ sizes and two TAB SIZEs, every tip, the real readings), `linktest.py --tabs=boss
 the hint hidden and shown at four sizes and three TAB SIZEs, `menutest.py`, `tabtap.sh`. Not yet on a device.
 
 ### 0.38 (2026-12-09)
-**Boss fights: HP bars over the game and the panel's BOSS page with a way to win** (the user: "When in a boss room,
-can we have the boss HP bar pop up and a tip on how to defeat them"; "Boss fights" above).
+**Boss fights: HP bars over the game and the panel's BOSS page with a way to win** ("Boss fights" above).
 - `BossWatch.java` (the reading, plain Java), `BossBars.java` (the bars' timing and place, plain Java), `ScreenView`
   draws them; `MainActivity` "BOSS HP (0.38)" reads every other frame and hands the panel `Native.boss()`,
   `bossOpens()` and `panelOpen()`.
@@ -1225,8 +1242,8 @@ such strips identical with and without it at each width, 0.36's 222 room ends at
 (`docs/roomscan.md` "Dec 9"). So it waits for the next build; this section becomes part of that version's entry.
 
 ### 0.37 (2026-12-09)
-**SAVE FILE: import and export the game's save** (the user: "Where do i add my save game file", then "Yes, build
-0.37"). Through 0.36 the save lived only in the app's private storage (`files/User/backup/rom.dsv`).
+**SAVE FILE: import and export the game's save.** Through 0.36 the save lived only in the app's private storage
+(`files/User/backup/rom.dsv`).
 - The launcher's SAVE FILE page (above CHANGE ROM; not in the pause menu: the core reads the save as a game starts
   and writes into it while it runs). IMPORT SAVE FILE opens Android's file picker; `SaveFile.read` takes a raw `.sav`
   (also padded or repeated to 128-512 KiB, as some emulators and flash carts write it), DeSmuME's `.dsv` and Action
@@ -1246,13 +1263,11 @@ such strips identical with and without it at each width, 0.36's 222 room ends at
 **Tested on the PC:** `tests/savefile/savefile.sh` (102 checks; the five slot sets match SELECT DATA),
 `tests/savefile/boot.sh` (the 1000% save as raw, `.duc` and padded: the same file as the core's, SELECT DATA and
 file 1 loaded identically, a statue save written into the imported file and loading back with its new time, EXPORT
-of it; the `.sav` beside the user's ROM on the Duo: no games in it, refused), `menutest.py` (the page, the questions,
+of it; the `.sav` beside the ROM on the Duo: no games in it, refused), `menutest.py` (the page, the questions,
 the layout at five sizes). Not yet on a device: the file picker, writing to the picked place, the messages there.
 
 ### 0.36 (2026-12-09)
-**WIDE fits the screen's shape** (the user: "Can we adapt the Wide screen rendering to suppor 3:2 as well, without
-issues? Kinda of like how Secret of Mana will auto select widescreen rednering aspect based on used screen when
-toggled").
+**WIDE fits the screen's shape,** as Secret of Mana Dual's does.
 - WIDE and WIDE SINGLE SCREEN widen the game to the shape of the view it's drawn in: the widest of 16:9, 5:3, 16:10,
   3:2 and 4:3 that fits (`MainActivity.wideFit`, `WIDE_FITS`). 0.6-0.35 always drew 16:9.
 - The Duo's top display: 16:9 as before. WIDE with R2's swap (the game on the 4:3 lower display): 4:3, filling it,
@@ -1269,7 +1284,7 @@ isn't. Room edges on and off, the pause pages, the Change Cube, City of Haze's s
 as at 16:9. `menutest.py` (the SCREENS label). `docs/roomscan.md` "0.36". Not yet on a device.
 
 ### 0.35 (2026-12-06)
-**HELD DROPS IN GREEN marks skill drops you have** (the user: "Fix the gap", found filming the 0.34 GIFs: City of
+**HELD DROPS IN GREEN marks skill drops you have** (found filming the 0.34 GIFs: City of
 Haze's Skeleton listed Summon Skeleton in white on a file that has the spell).
 - 20 enemies drop a skill: Jonathan's sub-weapons (the Axe Armor's Axe, Skelerang's Boomerang, the Armor Knight's
   Javelin, ...) and Charlotte's spells (the Skeleton's Summon Skeleton, Malachi's Nightmare, Vapula's Hex, ...). Their
@@ -1287,10 +1302,8 @@ four skill drops (Boomerang, Summon Frog, Stone Circle, Nightmare) now green, so
 file. Everything else as in 0.34. Installed on the Duo (Dec 6), not yet tried there. Published on GitHub as v0.35.
 
 ### 0.34 (2026-12-06)
-**DROPS follows your kills and shows what you hold** (the user: "an option toggles on that will auto highlight the
-last enemy killed in DROPS tab. The player can still selection others and scroll but this would make grinding easier
-as you can see the drop rates", then "highlight if the player has that drop in their inventory, like change the text
-color to green or something. Also be a toggable option").
+**DROPS follows your kills and shows what you hold,** to make farming easier: the rates of the enemy just killed are in
+view, and a drop you have is green. Each can be switched off.
 - **HIGHLIGHT LAST KILL** (SETTINGS, ON at first): each poll compares the bestiary's kill counts with the last one's.
   One to three enemies up by eight or less in all is a kill; anything else (a state load, a rewind, a new file) is
   passed over, and so are bosses. The enemy's card is picked and scrolled into view once, its description headed
@@ -1305,15 +1318,14 @@ color to green or something. Also be a toggable option").
   padding, 2.9vh text, 0.7vh apart); shorter pages are as before.
 
 **Tested on the PC:** `tests/lastkill/killtest.py` on real RAM from the driver (Forest of Doom, kills of enemies 71,
-68 and 67): the kill picked and in view, a user's pick and scroll kept, rewinds, a far-off state, the menu and other
+68 and 67): the kill picked and in view, a pick and a scroll by hand kept, rewinds, a far-off state, the menu and other
 tabs passed over, four kinds, nine kills and a boss ignored, the added card and its going, follow off; green on 17 of
 21 drops exactly where the test's own reading of the bag and both players' gear says, an item taken out of the bag and
 one worn by P2, marks off. `menutest.py` (the two rows, OFF / ON, the prefs, the layout at five sizes),
 `textcheck.sh` and `tabtap.sh` as before. Installed on the Duo (Dec 6), not yet tried there.
 
 ### 0.33 (2026-12-06)
-**Save state pictures in the right colours** (the user on 0.32: "Savestates images still show the inverted
-coloring"). The picture saved with each state is packed by the core when it saves (`frontend/video_out.c` `a565`),
+**Save state pictures in the right colours.** The picture saved with each state is packed by the core when it saves (`frontend/video_out.c` `a565`),
 apart from the screen output 0.32 fixed, and it took red from the byte where the screen keeps blue: in 0.31 a
 state's picture had its 2D swapped like the screen, in 0.32 all of it. Now red comes from the low byte.
 - States saved before 0.33 keep the picture they were saved with until the slot is saved over.
@@ -1326,9 +1338,7 @@ screens unchanged). The release library has no `POR_OLD_COLOURS`, DEV code or bu
 (Dec 6), not yet looked at there.
 
 ### 0.32 (2026-12-05)
-**Every 2D colour fixed** (the user on 0.31: "The ui colors are still swapped. e.g. health bar is blue instead of
-read. the gilded picture on second screen when startng a new game menu should be golden not blue, and cbes are blue
-not red"). The HP bar was blue and is red; the name entry's frame was blue and is gold, its marble red-brown;
+**Every 2D colour fixed.** The HP bar was blue and is red; the name entry's frame was blue and is gold, its marble red-brown;
 the Change Cube was orange-red and is blue; the map screen's parchment is the game's blue-grey; menus and pickups
 alike.
 - The core's composed screens are red in the low byte, 2D and 3D alike, but `nds_screens_rgba` (upstream's
@@ -1347,7 +1357,7 @@ on the Duo (Dec 5), not yet looked at there. A photo of the same room from anoth
 bar red in a gold frame, the Change Cube blue, the map screen blue.
 
 ### 0.31 (2026-12-04)
-The two places Secret of Mana Dual 0.34 did better (Dual Playbook 13 "Not everywhere yet"; the user: "Yes fix"):
+The two places Secret of Mana Dual 0.34 did better (Dual Playbook 13 "Not everywhere yet"):
 - **A state's progress kept until the set loads.** CONTINUE right after the app starts loads its state at once on the
   core thread, while the set is still being fetched (`Ra.ensure` hands the load to the pool; the state comes before
   the answer). Through 0.30 the state hook saw no set and did nothing, so the measured counts (TEST 600 FRAMES here;
@@ -1371,7 +1381,7 @@ ROM pieces. **On the Duo** (Dec 4 17:43, over 0.30, saves and login kept): it st
 there.
 
 ### 0.30 (2026-12-04)
-- **RA's warning entry hidden** (the user: "Yes, hide it"). For a client it doesn't know, RA's server adds an entry
+- **RA's warning entry hidden**. For a client it doesn't know, RA's server adds an entry
   of its own to the set: "Warning: Unknown Emulator" (or "Warning: Outdated Emulator (please update)"), 0 points,
   "Hardcore unlocks cannot be earned using this emulator.", which unlocks itself 300 frames in. On the Duo it made the
   set read 89 instead of 88 and stood on the list with a "?" badge. It isn't one of the game's achievements, so:
@@ -1390,7 +1400,7 @@ before); `menutest.py`. The APK: no DEV code, no build paths, no ROM pieces. **O
 saves kept): it starts and reads v0.30; the counts not yet seen there.
 
 ### 0.29 (2026-12-04)
-- **ACHIEVEMENTS** (the user: "We need a way to check the whole list of achivements on device as well"): a page in the
+- **ACHIEVEMENTS**: a page in the
   launcher and pause menu (after SAVE STATES) and SETTINGS > RETROACHIEVEMENTS, only while a set is loaded. The set's
   every achievement in rc_client's groups for a player (active challenges, recently unlocked, almost there, unlocked
   but not sent yet, locked, unofficial, unsupported, unlocked), each with its points, description and a line: the
@@ -1400,7 +1410,7 @@ saves kept): it starts and reads v0.30; the counts not yet seen there.
   - `native/ra.c` `por_ra_list` (`rc_client_create_achievement_list`, CORE, grouped by progress; records split by
     `\x1e`, fields by `\x1f`), `Native.raList`, `Ra.achievements()` / `achievementsJson()` (plain Java, no org.json,
     so the PC test checks the very string the page gets), `Host.raList`. The mock set has a type and a rarity.
-- **RA's pictures** (the user: "Can we use the images RA provides on first load with enabled?"): when a set loads with
+- **RA's pictures**: when a set loads with
   RetroAchievements on, each achievement's badge and the game's icon are fetched from `media.retroachievements.org`
   (`/Badge/<name>.png`, `/Images/<name>.png`) on two `ra-img` threads and kept in `files/ra-badges` (`b_<name>.png`,
   `g_<name>.png`). The URL is built from RA's name for it, never taken from the server's answer, and only plain names
@@ -1427,7 +1437,7 @@ kept through pad moves). The APK: no DEV code, no build paths, no ROM pieces, no
 RA's own warning entry too ("2 OF 89"), hidden in 0.30.
 
 ### 0.28 (2026-12-04)
-- **RetroAchievements, softcore only** (the user: "look at softcore support now", then "Yes, build 0.28").
+- **RetroAchievements, softcore only**.
   SETTINGS > RETROACHIEVEMENTS (off by default): ON / OFF, LOG IN (the app's own box: the name and password typed on
   the device, the password sent once to rc_client and wiped, only the token kept in prefs), LOG OUT, and lines saying
   who's in, the set's n of total, the USA ROM's lack of a set, what's sent. Portrait of Ruin's set (game 9407) is
@@ -1456,8 +1466,7 @@ against RetroAchievements.org itself** (that needs your login): the login box, H
 look and the cost of a frame are for the Duo.
 
 ### 0.27 (2026-12-04)
-- **The Europe ROM works** (the user: "I put the Europe rom backup in. See if support can be added", then "Yes, build
-  0.27"). *Castlevania: Portrait of Ruin* (Europe, `ACBP`, SHA-1 `26fe05fa...`) is accepted beside the USA one. Its
+- **The Europe ROM works.** *Castlevania: Portrait of Ruin* (Europe, `ACBP`, SHA-1 `26fe05fa...`) is accepted beside the USA one. Its
   English is the USA game's (4 of 1,865 texts differ), but its code, tables and RAM sit elsewhere, so each part finds
   which release is in and uses its own addresses (`../research/europe-support.md`).
   - **Core** (`native/seedless-dual.patch`): `cheats/engine.c` reads the game code from the header's copy in RAM
@@ -1473,7 +1482,7 @@ look and the cost of a frame are for the Duo.
     RUIN (USA OR EUROPE)); the launcher shows ROM: USA or ROM: EUROPE. **Each release keeps its own save states**
     (`Ds.swapStates`): a state is one release's memory, so switching moves the other's slots (1-4, quick, CONTINUE)
     to `User/savestates-<code>` and brings this one's back. **The battery save is shared**: Europe loads the USA
-    file (the user's 1000% file loads and plays).
+    file (a 1000% file loads and plays).
   - The Link and the Guide still take the USA ROM only (their own checks); Europe there is for later.
 
 **Tested on the PC:** Europe in the desktop driver: WIDE's game screens unchanged by the patch (88 of 88 frames with
@@ -1486,11 +1495,8 @@ unchanged: the panel pixel-identical to 0.26's on two saves; the Link's `poll()`
 device.
 
 ### 0.26 (2026-12-04)
-- **The panel's tabs are easier to hit** (the user: "The navigation tabs on top (MASTERY, QUESTS, DROPS, and TALK are
-  too hard to click when in a tab. For example scrolling down in DROPS tab makes hitting the others hard, and instead
-  it scrolls up in drop. Increase the sizing a little and touch target. Have option like shantae where you can selet
-  tab size").
-  - **The bug behind "scrolling down in DROPS":** a card scrolled up past the list's top kept its whole tap box, over
+- **The panel's tabs are easier to hit:**
+  - **The bug behind most misses:** with DROPS scrolled down, a card scrolled up past the list's top kept its whole tap box, over
     the header and the tabs. Cards came later in the list of taps than the tabs, so they won: a tap on a tab picked a
     hidden card instead. QUESTS' rows did the same over the frame's top. Now a row or card takes taps only where it
     shows (`clipHit`).
@@ -1513,13 +1519,12 @@ device.
 tried on a device. It has 0.25's pull tab.
 
 ### 0.25 (2026-12-04)
-- **A bigger tap area for the pull tab** (the user: "Let's increase the touch target on the slide out tab so its easier
-  to hit"). The tab was about 27 dp wide (4.3 mm on the Duo's lower display), under Android's 48 dp. It now takes a tap
+- **A bigger tap area for the pull tab.** The tab was about 27 dp wide (4.3 mm on the Duo's lower display), under Android's 48 dp. It now takes a tap
   in an unseen margin around it: 40 dp to its left (over the map, which takes no touches; in WIDE SINGLE SCREEN over the
   game's wide side while shut), 16 dp above and below, never onto the open panel, at least 48 dp each way.
   - **On the Duo:** lower display 54 x 137 px drawn, 134 x 201 px to tap (10.6 x 16 mm); top display 61 x 154 drawn,
     153 x 228 to tap (12.1 x 18.1 mm).
-  - **The look is unchanged** (0.7 made it smaller at the user's word): the tab is drawn at 0.24's size inside the
+  - **The look is unchanged** (small since 0.7): the tab is drawn at 0.24's size inside the
     larger view, clipped as before so the gilded edge isn't any thicker. Each display's own density (2.31 on top, 2.0
     below) sets the margin.
   - **Code:** `TabBox.java` (plain Java: where the tab is drawn and where it takes a tap); `TabView.place` lays the
@@ -1529,7 +1534,7 @@ tried on a device. It has 0.25's pull tab.
 the classes, the manifest and the page's version differ. Not yet tried on a device.
 
 ### 0.24 (2026-12-04)
-- **Rewind** (the user: "Yes, build rewind", after "No rewind support in core?"): neither our core nor SeedlessDS had
+- **Rewind**: neither our core nor SeedlessDS had
   any, so it's built into the core (`src/core/rewind.c`, in `native/seedless-dual.patch`), on Secret of Mana Dual's
   pattern (`somrewind.inc`): the newest state kept whole, older ones XOR deltas (skip/length runs), a budget dropping the
   oldest, a step loading one back with no state taken after it. Hold **L3 & X** (Secret of Mana's combo) or the
@@ -1566,8 +1571,7 @@ the classes, the manifest and the page's version differ. Not yet tried on a devi
 Duo and the Konkr (a JIT flush with each step back), and how far back 64 MB goes there.
 
 ### 0.23 (2026-12-04)
-- **Combos, from Secret of Mana Dual** (the user: "Check Secret of mana for the hotkey button combo code. See if we
-  can bring over thoses ( Fast forward toggle, etc.) Also make it so its remappable"). Hold L3, then L1 saves slot 1,
+- **Combos, from Secret of Mana Dual.** Hold L3, then L1 saves slot 1,
   L2 loads it, R1 turns fast forward on or off (Controls, above). Secret of Mana's fourth, L3 & X REWIND, isn't here:
   the DS core has no rewind.
   - **Fast forward is back**, as a toggle: the core's own (`Ds.config` bit 29, x2 with frames skipped), set with
@@ -1576,8 +1580,7 @@ Duo and the Konkr (a JIT flush with each step back), and how far back 64 MB goes
   - **FAST FORWARD** is also a row of its own in CONTROLLER BUTTONS (no button at first).
   - **Messages** over the game picture for the combos, fast forward and the quick keys (`ScreenView.showOsd`).
 - **All remappable** (CONTROLLER BUTTONS' new COMBOS column), and written into the Dual Playbook as the standard
-  (05 "Remapping: CONTROLLER BUTTONS" and "Combos"; the user: "Add the combo standarad and remappable controls to the
-  playbook").
+  (05 "Remapping: CONTROLLER BUTTONS" and "Combos").
 
 **Tested on the PC:**
 - `tests/keymap/keymap.sh`. `KeymapTest.java`: FAST FORWARD keyless at 17; the combo defaults; a combo given a free
@@ -1598,8 +1601,7 @@ Duo and the Konkr (a JIT flush with each step back), and how far back 64 MB goes
 messages' look. A message is drawn on the game picture, so in WIDE SINGLE SCREEN with the map shown (R2) it isn't seen.
 
 ### 0.22 (2026-12-03)
-- **THE END card in the bad ending says THE BAD ENDING** (the user's "Verify the end card appears in the bad
-  ending", then "Yes, fix it").
+- **THE END card in the bad ending says THE BAD ENDING.**
   - **Before:** in 0.16-0.21 the card opened in the bad ending, but it was headed DRACULA DEFEATED. The card took
     any ending in area 12 for the good one, and the bad ending plays its scene in area 12 too.
   - **The ending is now told by the game's own flag:** story bit 15, which its scene sets (`RAM-MAP.md`).
@@ -1628,8 +1630,7 @@ messages' look. A message is drawn on the game picture, so in WIDE SINGLE SCREEN
 - with a file that really took the bad path: the run starts from a finished save with the sisters' flags put back.
 
 ### 0.21 (2026-12-03)
-- **SETTINGS > CONTROLLER BUTTONS: change any button** (the user's ask: "Let's include a remap buttons option in
-  the launcher"). Seventeen rows: the twelve DS buttons, then PAUSE MENU, LINK PANEL, SWAP SCREENS, QUICK SAVE and
+- **SETTINGS > CONTROLLER BUTTONS: change any button.** Seventeen rows: the twelve DS buttons, then PAUSE MENU, LINK PANEL, SWAP SCREENS, QUICK SAVE and
   QUICK LOAD, each with its buttons. Pick one, press its new button. The playbook's rules (05 "Controls"): a button
   already in use swaps with the one it replaces; a keyboard key goes beside the pad's; BACK TO DEFAULTS. The
   defaults are exactly 0.20's fixed buttons. It's in the launcher's SETTINGS and the pause menu's.
@@ -1653,8 +1654,7 @@ messages' look. A message is drawn on the game picture, so in WIDE SINGLE SCREEN
 only compiles on the PC; there's no Android on the desktop driver.
 
 ### 0.20 (2026-12-03)
-- **WIDE: no black strip at Dark Academy's room ends** (the user's report from the 0.19 showcase reel's clip 12:
-  "the background runs out and its black background"). At a room's end the wide picture moved the floor and end
+- **WIDE: no black strip at Dark Academy's room ends** (seen in the 0.19 showcase reel's clip 12). At a room's end the wide picture moved the floor and end
   wall but left the grey walls and pillars, which are 3D models in perspective, so about 29 px of the side went
   black. The factor they move by was never learnt there: they come in two batches a frame, and 0.11-0.19 took one
   sample a batch and needed three. Now a sample per run, and a room starts with the factor learnt in another room
@@ -1677,8 +1677,7 @@ only compiles on the PC; there's no Android on the desktop driver.
 **On the Duo:** not installed (0.19 is there).
 
 ### 0.19 (2026-12-02)
-- **The panel's tabs all have the plain plate** (the user's report from the Duo: in ORIGINAL, "two are ornate and
-  two normal. switch all to normal"). `ART.plate` drops the scroll ends only where a label is too long for them, so
+- **The panel's tabs all have the plain plate** (in ORIGINAL the row was half and half). `ART.plate` drops the scroll ends only where a label is too long for them, so
   at ORIGINAL's page (412 page pixels across, 99 a tab) MASTERY and QUESTS were plain and DROPS and TALK ornate,
   since 0.18 added the fourth tab. The tab row now always asks for the plain plate. The other three sizes were all
   plain already, so only ORIGINAL changes.
@@ -1692,9 +1691,8 @@ only compiles on the PC; there's no Android on the desktop driver.
 **On the Duo:** installed Dec 2 over 0.18 (saves kept); it starts with no crash. The tab row not yet seen there.
 
 ### 0.18 (2026-12-02)
-- **A TALK tab on the panel** (the user's ask: "pull what the current room talk command says and list it, like a
-  dialogue tab"). It shows what the pause menu's TALK would say now, line by line with who says it. Then, on the
-  user's word: only that talk, no list of those heard before and no text box; when the game would pick at random,
+- **A TALK tab on the panel.** It shows what the pause menu's TALK would say now, line by line with who says it:
+  only that talk, no list of those heard before and no text box; when the game would pick at random,
   one of those it picks from, picked again on a room change, the panel opening or a tap on TALK; and each speaker's
   portrait on their lines, Jonathan's on the right and Charlotte's on the left.
   - The talks are the game's text 0x714-0x747, read from your ROM.
@@ -1745,7 +1743,7 @@ Also passed:
 - the other modes (Richter, Sisters, Old Axe Armor), which may have no TALK.
 
 ### 0.17 (2026-12-02)
-- **CONTINUE, START GAME or a state loaded after QUIT TO TITLE no longer crashes the app** (the user's report on
+- **CONTINUE, START GAME or a state loaded after QUIT TO TITLE no longer crashes the app** (it did in
   0.16; the bug was there since 0.1).
   - QUIT TO TITLE ends the game with the core tearing itself down. Among other things, it destroys its video
     output's lock and frees its picture memory.
@@ -1767,7 +1765,7 @@ then CONTINUE, from the 1000% save:
 The release library has no DEV code. **Not yet tried on the Duo.**
 
 ### 0.16 (2026-12-02)
-- **THE END card** (the Dual Playbook's end report; the user's go-ahead): the panel opens itself through the ending
+- **THE END card** (the Dual Playbook's end report): the panel opens itself through the ending
   and its credits, with the run's numbers read from RAM, a finger signature with the date and time, and CLEAR, SAVE,
   CARDS and CLOSE. Details are under "The panel" above.
 - The Link page (`linkapp/ra.js`) now also asks RetroArch for the held-items block. It was missing since 0.14, and
@@ -1804,11 +1802,11 @@ untested.
   PHASE. The release library has none of it.
 
 ### 0.14 (2026-12-02)
-- **Quest item warnings** (the user's pick from the research's complaints: quests need items you can
+- **Quest item warnings** (players' complaint about the game: quests need items you can
   sell or use up, and two exist once): QUESTS shows how many of each you hold, KEEP IT under the Long
   Sword and Moldy Bread, a red ! in the list. **In a shop the panel opens itself** on your items, each
   marked keep (red), quest (gold) or free to sell, with the warning; it shuts again when you leave.
-- **The launcher's night castle** (the user's ask, after Shantae Dual's night city): a pixel-art scene
+- **The launcher's night castle** (after Shantae Dual's night city): a pixel-art scene
   drawn in code behind the menu (a castle on a crag before a full moon, lit windows, bats, mist, a
   graveyard), slowly moving, stopped while the menu is hidden. Now the family's standard launcher
   backdrop (the Dual Playbook, 05 "Launcher: the pixel-scene backdrop").
@@ -1824,7 +1822,7 @@ warnings at all four panel sizes with a new game holding the Long Sword and Mold
 value, not yet seen in a real shop on the PC.
 
 ### 0.13 (2026-12-01)
-- **The game's true colours** (the user's report: the players' portraits bluish, not as on a DS). Every
+- **The game's true colours** (the players' portraits were bluish, not as on a DS). Every
   picture the DS draws in 3D (the rooms, the players, enemies, the HUD portraits) had red and blue
   swapped: Jonathan's red coat and blond hair came out blue, Charlotte's blue outfit red, the night forest
   orange. The palettes in the DS's memory were right; the emulator core put its 3D picture into the
@@ -1838,25 +1836,25 @@ Change Cube in place 21 of 21; time as before. Before/after: `..\Renders\colour-
 device yet.**
 
 ### 0.12 (2026-12-01)
-- **No overlapping text on the panel** (the user's report, from the Duo's lower display): MASTERY's
+- **No overlapping text on the panel** (seen on the Duo's lower display): MASTERY's
   counts ran into "BEST HERE" and each row's SP count into its kills. The counts and the best SP here go
   on two lines when they'd meet; each sub-weapon has its name and SP on one line, the bar and the kills
   left on the next.
-- **WIDE SINGLE SCREEN's drawer is the panel alone**, the display's height (the user's word: the map is
+- **WIDE SINGLE SCREEN's drawer is the panel alone**, the display's height (the map is
   R2's); **R2 there shows the map in the game's place**, and again the game.
 
 **Tested (PC):** a new check records every text the panel draws and fails when two meet
-(`tests/textcheck`): it finds both of the user's overlaps in 0.11's panel, and none in 0.12's at all four
+(`tests/textcheck`): it finds both overlaps in 0.11's panel, and none in 0.12's at all four
 panel sizes with three saves, every tab and every quest's page (12 runs). The menu test; WIDE SINGLE
 SCREEN composed shut, open and with the map (`..\Renders\dominus-0.12`). **Not on a device yet.**
 
 ### 0.11 (2026-12-01)
-- **DOMINUS's panel is readable** (the user's report): it draws at 3x, as on the Duo's lower display, in
+- **DOMINUS's panel is readable**: it draws at 3x, as on the Duo's lower display, in
   a compact layout (plain tab plates, a 2-line text box, no back button since it can't shut). To give
   it room the game is 4.5x (1152 x 864) instead of 5x, the map 2x under the panel.
-- **SCREENS > WIDE SINGLE SCREEN** (the user's ask): the game at 16:9 filling the main display; L2 or
+- **SCREENS > WIDE SINGLE SCREEN**: the game at 16:9 filling the main display; L2 or
   the pull tab slides in a column with the panel (3x) over the map. R2 does nothing there.
-- **Far backgrounds fill the wide picture** (the user's report: City of Haze's sky behind the buildings
+- **Far backgrounds fill the wide picture** (City of Haze's sky behind the buildings
   stopped short of the sides). The game draws such skies as a few flat 3D quads covering exactly the DS
   screen at the far plane; the sides now continue them (mirrored at the screen's edge) and they no longer
   move with the room at its ends. In the same rooms, the houses drawn in 3D perspective now move with
@@ -1869,8 +1867,8 @@ backdrops fill too. The game's own screens identical with room edges on and off;
 the Change Cube as in 0.10. **Not on a device yet.**
 
 ### 0.10 (2026-12-01)
-- **SCREENS: ORIGINAL, SWAPPED, WIDE, DOMINUS** (the user's list): 0.9's SINGLE SCREEN is now DOMINUS.
-- **R2 swaps the screens** in every mode (the user's ask; it was fast forward, which has no button now).
+- **SCREENS: ORIGINAL, SWAPPED, WIDE, DOMINUS**: 0.9's SINGLE SCREEN is now DOMINUS.
+- **R2 swaps the screens** in every mode (it was fast forward, which has no button now).
   ORIGINAL and SWAPPED turn into each other; WIDE: the game to the lower display at 16:9, the map and
   panel on top; DOMINUS: the map large on the left, the game at the bottom right. SETTINGS shows the
   swap and picking a mode clears it.
@@ -1885,7 +1883,7 @@ new code and no fast forward. **Not on a device yet**: the swap moves views betw
 windows mid-game, as SCREENS did since 0.6, never yet seen on the Duo.
 
 ### 0.9 (2026-12-01)
-- **SETTINGS > SCREENS > SINGLE SCREEN** (renamed DOMINUS in 0.10; the user's ask, after the Dominus Collection's single-screen
+- **SETTINGS > SCREENS > SINGLE SCREEN** (renamed DOMINUS in 0.10; after the Dominus Collection's single-screen
   mode): everything on the main display. The game on the left at 4:3, the Link panel at the top right,
   always open, the DS's other screen (map and status) below it. On the Duo's 1920 x 1080 top display:
   the game 1280 x 960 (exactly 5x), the panel 640 x 600, the map 640 x 480; the lower display black.
@@ -1899,7 +1897,7 @@ the whole display composed from real frames (`tests/single`, renders in `..\Rend
 APK holds the new layout code. **Not on a device yet.**
 
 ### 0.8 (2026-12-01)
-- **Pickups stay on their spot at a room's start and end** (the user's report: in the Entrance the
+- **Pickups stay on their spot at a room's start and end** (in the Entrance the
   Change Cube slid off its pedestal as you walked right). The game draws pickups lying in a room as
   2D sprites; 0.4-0.7 left every sprite where the game put it, like the HUD, so while the wide picture
   stopped at the room's edge the cube was off by up to 43 px. Sprites of priority 1-3 (pickups) now
@@ -1912,13 +1910,13 @@ screens with room edges on and off: 88 of 88 identical; wide shots away from a r
 time as before. **Not on a device yet.**
 
 ### 0.7 (2026-12-01)
-- **The panel in the game's own pause-menu look** (the user's ask, from the CONFIG page: ornate
+- **The panel in the game's own pause-menu look** (the CONFIG page's: ornate
   silver, dark, white text): the GUIDES pages' ornate frame and dark fill, the title plates as tabs, the
   text box with the game's back button, the game's 8 px font. All read from your ROM at run time.
 - **DROPS as cards:** each enemy in your area gets a card with everything the game's enemy page shows,
   with the bestiary's own picture (dimmed until you've killed one), drops with your chance, weaknesses
   and resistances; tap for its description; a new area turns the cards over. (The ENEMIES tab tried
-  first was folded into this at the user's word.)
+  first was folded into this.)
 - **MASTERY:** only the sub-weapons you own, each with its own picture: a frame of its in-game effect
   sprite (the game's menus have no icon per sub-weapon), its mastered look once mastered.
 - **A smaller pull tab**, brown leather with a gilded edge.
@@ -1930,7 +1928,7 @@ pixel-identical to the reference decoder's (`research/por-sprites.md` 4.6); all 
 decode. The tab previewed from the same drawing code (`tests/tabpreview.html`). **Not on a device yet.**
 
 ### 0.6 (2026-11-30)
-- **SCREENS: ORIGINAL, SWAPPED, WIDE** (the user's three), in place of WIDESCREEN. ORIGINAL is the
+- **SCREENS: ORIGINAL, SWAPPED, WIDE**, in place of WIDESCREEN. ORIGINAL is the
   DS's own layout: the map on the top display and the game on the lower one, 4:3. SWAPPED puts the game
   on top at 4:3, WIDE on top at 16:9 (the default; a 0.3-0.5 WIDESCREEN OFF becomes SWAPPED). The Link
   panel and its tab go with the map, so in ORIGINAL they're on the top display. BORDERS shows only in WIDE.
@@ -1942,7 +1940,7 @@ in WIDE, the pref written); the APK builds. **Moving the pictures between the di
 it needs the Duo.**
 
 ### 0.5 (2026-11-30)
-- **The pause menu never repeats at the sides** (the user's report from 0.3). 0.4 already bordered it,
+- **The pause menu never repeats at the sides**. 0.4 already bordered it,
   but its first frame fading in from black still showed the menu wrapping round; a page's sides are now
   always the border or black. Every pause page checked: the menu, Use Item, Suspend, Config, Talk.
 
@@ -2002,7 +2000,7 @@ Game on the top display, DS upper screen and the slide-out panel (MASTERY, QUEST
 second display, a menu with four save slots, CONTINUE, fast forward, quick save. Widescreen
 machinery in the core (2D layers and sprites), off: the 3D-drawn rooms aren't widened yet.
 
-**Tested:** on the PC only. The core boots the ROM, loads the user's four saves (converted from the
+**Tested:** on the PC only. The core boots the ROM, loads four saves (converted from the
 Action Replay files), plays a new game from the title to the forest, saves and loads states (desktop
 driver under qemu-aarch64). The panel, drawn in headless Chromium from the real ROM and RAM dumps of
 a 1000% save in Master's Keep and a new game at the Entrance: every tab, no page errors. The APK

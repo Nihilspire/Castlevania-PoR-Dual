@@ -24,7 +24,7 @@ python3 tests/launcher/renderpages.py "<project>/Renders/launcher-0.35" --apk "<
   - SETTINGS; CONTROLLER BUTTONS, idle and waiting for a key; RETROACHIEVEMENTS off;
   - the pause menu; its SAVE STATES; ACHIEVEMENTS at the top and at the UNLOCKED group; RETROACHIEVEMENTS on and
     logged in.
-- **Stand-ins, never the user's:**
+- **Stand-ins, never a player's own data:**
   - the Europe ROM;
   - three save states with made-up dates. Their pictures are frames of the 0.34 GIFs (`~/por-work/reel-34`, clips
     21-23), cut to RGB565 as `Native.stateShot` keeps them;

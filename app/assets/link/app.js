@@ -12,12 +12,12 @@
  * One canvas, drawn at a whole number of screen pixels per page pixel, in the game's 8 px font. */
 (function () {
   'use strict';
-  var VERSION = '0.64';
+  var VERSION = '0.70';
   var N = window.Native, POR = window.POR, ART = window.ART;
   var cv = document.getElementById('c'), cx = cv.getContext('2d');
   var W = 360, H = 270, S = 1;
 
-  // TAB SIZE (0.26, SETTINGS; the user: the tabs were "too hard to click", as Shantae's LINK BUTTONS): the tab plates'
+  // TAB SIZE (0.26, SETTINGS, as Shantae's LINK BUTTONS; the tabs were hard to hit with a finger): the tab plates'
   // height in page pixels for NORMAL, LARGE and LARGER (16 until 0.25). The label stays in the 8 px font, centred.
   // Native.tabSize() answers 0-2; a page without it (the Link, a test) has NORMAL.
   var TAB_H = [20, 26, 32], TH = TAB_H[0];
@@ -204,12 +204,12 @@
     runPoll(r);
   }
 
-  // ---- BOSS (0.38; the user: "When in a boss room, can we have the boss HP bar pop up and a tip on how to defeat
-  // them"). The app reads the fight (BossWatch.java: the bosses in the room, their HP and full HP; its bars go over
+  // ---- BOSS (0.38): the boss's HP and a hint on how to beat it while a
+  // fight is on. The app reads the fight (BossWatch.java: the bosses in the room, their HP and full HP; its bars go over
   // the game) and hands it here as Native.boss(): [{id, n, hp, max}], n numbering bosses of one kind; [] with no
-  // fight, with SETTINGS > BOSS HELP not on HP BAR AND HINTS, and on pages without it (the Link, the Guide). 0.39, the
-  // user: "Not a new tab, just it pops up when in a boss room, taking over the link panel. Has the HP bars and a tap
-  // for hint": while a fight is on, the boss page is the whole panel (no tabs: a BOSS FIGHT plate where they stand),
+  // fight, with SETTINGS > BOSS HELP not on HP BAR AND HINTS, and on pages without it (the Link, the Guide). Since 0.39
+  // it is no tab but a page of its own that comes and goes by itself, so it is there in the fight with nothing to tap:
+  // while a fight is on, the boss page is the whole panel (no tabs: a BOSS FIGHT plate where they stand),
   // its HP cards, and the way to win only once HINT is tapped (hidden again for each new boss). A fight starting
   // opens the panel where it doesn't cover the game (Native.bossOpens: not WIDE SINGLE SCREEN's drawer, where the app
   // says so over the game instead); with no boss for BOSS_GONE polls the fight is over: the tabs come back, as they
@@ -248,9 +248,9 @@
     return boss.on && !(r && state.shopView && r.mode === SHOP);
   }
   // Stella is fought twice: alone in the Tower of Death (room 0:8:15), later with Loretta in the Master's Keep
-  // (0:11:1). 0.50, the user: "There's a story falg of talking to Wind and finding out his real name that happens
-  // after wards, or the flag of using the cog on the machine to open the door. Set it so her solo fight tip is shown
-  // if one of those flags isnt set yet". Both are story flags at 0x02111BB0 (RAM-MAP.md): bit 30, set by Wind's scene
+  // (0:11:1). Since 0.50 the story tells which of the two it is, not her HP: the fight with both of them comes only once
+  // Wind has told his real name and the cog has opened the machine's door, so while either is still to
+  // come the hint is her solo fight's. Both are story flags at 0x02111BB0 (RAM-MAP.md): bit 30, set by Wind's scene
   // as he tells his real name (overlay 79, text 0x6CD; the game's TALK goes by it too, for the locket talk 0x725), and
   // bit 10, event 10, set as the cog goes into its machine (object 0x9E in 0:8:1, text 0x743, the Cog taken). Without
   // the game's flags (no RAM read), or in the Boss Rush (area 10, its own mode), her full HP decides as in 0.38-0.49:
@@ -286,9 +286,9 @@
     return out;
   }
 
-  // ---- HIGHLIGHT LAST KILL (0.34, SETTINGS, on by default; the user: "auto highlight the last enemy killed in DROPS
-  // tab. The player can still selection others and scroll but this would make grinding easier as you can see the
-  // drop rates"). The game counts each enemy's kills (0x02111D76, 155 u16, the bestiary's). From one poll to the next
+  // ---- HIGHLIGHT LAST KILL (0.34, SETTINGS, on by default): DROPS shows the enemy killed last by itself,
+  // so its drop rates are in view while you farm it; the others can still be picked and the list still
+  // scrolls. The game counts each enemy's kills (0x02111D76, 155 u16, the bestiary's). From one poll to the next
   // (250 ms), a count or a few going up a little is a kill; any count going down, or many at once, is a state loaded,
   // a rewind or a new game, and picks nothing (so does the first poll after the menu: the counts start again). A kill
   // picks that enemy's DROPS card as a tap would (the gold edge, its line in the text box, LAST KILL before it) and
@@ -331,13 +331,13 @@
     }
     return 0;
   }
-  // HELD DROPS IN GREEN (0.34, SETTINGS, on by default; the user: "On DROPS tab, can we also highlight if the player has
-  // that drop in their inventory, like change the text color to green or something. Also be a toggable option"):
+  // HELD DROPS IN GREEN (0.34, SETTINGS, on by default): a drop you have already is told
+  // from one you still lack by its colour:
   // held in the bag (have) or worn by either player. Each player's equipment (0x0211217C, 0x021121E8): u16 weapon,
   // sub-weapon, body, head, legs, accessory 1, 2, each its index in its own kind, 0 none ("---", the first of each
   // kind in POR.items: Master Ring is 294 + 0x0E); the sub-weapon is a skill, not an item. Native.markHeld()
   // answers the setting; a page without it (the Link, a test) has it off.
-  // 0.35 (the user: "Fix the gap"): a drop that is a skill (global id 0x150 + its index: Jonathan's sub-weapons such
+  // 0.35: a drop that is a skill (global id 0x150 + its index: Jonathan's sub-weapons such
   // as the Axe Armor's Axe, Charlotte's spells such as the Skeleton's Summon Skeleton) is held once it's owned, by the
   // owned-skills counts (0x02111A6C, every skill of both players, not only MASTERY's sub-weapons). 0.34 checked only
   // the bag and the gear, so every skill drop stayed white.
@@ -353,7 +353,7 @@
   }
   function markHeld() { try { return !!(N.markHeld && N.markHeld()); } catch (e) { return false; } }
 
-  // ---- quest item warnings (0.14, the user's pick from the research's complaints: quest items can be
+  // ---- quest item warnings (0.14, for a complaint the research found often: quest items can be
   // sold or used up and some have no other source). Every item an unfinished quest needs, held or not;
   // `keep` items are the ones the guides say exist once (research/por-research-notes.md section 4).
   var SHOP = 8;   // game state while a shop is open (0x020F6284)
@@ -402,7 +402,7 @@
     if (other.length) s += (keep.length ? 'Also k' : 'K') + 'eep ' + names(other) + ' for Wind\'s quests.';
     return s.trim();
   }
-  // In a shop (the user's ask, 0.14) the panel opens itself on the shop view: every item you hold, marked
+  // In a shop (0.14) the panel opens itself on the shop view: every item you hold, marked
   // keep / quest / free to sell, with the warning in the text box; leaving the shop shuts it again (if it
   // opened itself) and gives back the tab you had. A tab tapped in the shop leaves the shop view.
   var shopAuto = false, wasShop = false;
@@ -460,9 +460,9 @@
   // itself and becomes the run's report, the game's own numbers, with a field to sign with a finger and the
   // date and time beside it. SAVE keeps a signed card (localStorage pd.hall, newest first); CLOSE holds it
   // shut until this ending is over; a new ending opens a new one.
-  // 0.54 (the user: "THE END should not become a TAB, signed cards should be able to be viewed in launcher menu, not as
-  // a tab. See if we can make it so on the THE END card, you can tap the signing field to expand it full LINK page
-  // screen, then collaspe it after writing"): a touch on the card's field opens the pad, the whole page to write on
+  // 0.54 (a finger needs more room than the card's field has, and the signed cards are looked at in
+  // the launcher, so THE END is no tab): the field is only a way in, the writing is done
+  // on a page of its own: a touch on the card's field opens the pad, the whole page to write on
   // (drawPad); its SAVE keeps the card and brings it back with the signature fitted into the field. The signed cards are
   // the launcher's SIGNED CARDS (Native.saveCards hands them over, cardView); opening the panel again while the ending
   // still plays brings a CLOSEd card back. The Link over RetroArch has no launcher to show them: there the THE END tab
@@ -696,8 +696,8 @@
       cx.stroke();
     });
   }
-  // 0.57 (the user: "when you tap to sign, it fills the whole screen that Link page is on, not just the whole link panel.
-  // So there's more area to sign"): while the pad is up the app makes the panel as large as the display it's on
+  // 0.57 (more room to sign: the whole display the panel is on, not the panel's part of it alone):
+  // while the pad is up the app makes the panel as large as the display it's on
   // (Native.panelFull, MainActivity.setPanelFull), over the map or the game, and its own size again as the pad folds. The
   // page only lays itself out to the size it's given (resize). No panelFull (the Link): the pad fills the panel, as 0.54's
   function setFull(on) {
@@ -909,8 +909,8 @@
   }
   function rowSel(x, y, w, h) { cx.fillStyle = css(C.silver, 0.16); cx.fillRect(x, y, w, h); }
 
-  // ---- 0.64: Order of Ecclesia Dual 0.26's layout (the user there, on its 0.26: "I like it. Message PoR and DoS
-  // sessions to follow this new layout when applicable"): icons on the tabs, QUESTS in views of full-width rows, DROPS a
+  // ---- 0.64: Order of Ecclesia Dual 0.26's layout, so that the DS Castlevanias' panels are used
+  // alike: icons on the tabs, QUESTS in views of full-width rows, DROPS a
   // large card for one enemy over a row for each other, FILTER, the pink Q, a page's one action in the text box.
   // footAction: the page's action, drawn in the text box by draw(); pageNoBox: this page has no text box (DOMINUS's
   // short page, TALK), so the action stands at the page's foot instead
@@ -945,7 +945,7 @@
     map: [511, 273, 273, 273, 511, 273, 277, 273, 511], end: [16, 16, 56, 511, 254, 124, 238, 198, 387]
   };
   /** A tab's plate with its icon before the label (gold on the page shown), the label alone where not every tab's
-   *  icon and label fit its plate: one look for the whole row (the user's, 0.19). */
+   *  icon and label fit its plate: one look for the whole row (0.19). */
   function tabIcons(tabs, w) { return tabs.every(function (t) { return TAB_ICONS[t[0]] && w >= tw(t[1]) + 21; }); }
   function sectionTab(key, label, x, w, on, icons) {
     var ic = TAB_ICONS[key];
@@ -1371,13 +1371,13 @@
     if (focus.slots.some(function (s) { return questMiss[s.g]; })) help = (lastOne ? 'LAST KILL: ' : '') + questHelp(r, focus.slots);
   }
 
-  // ---- DROPS' enemy page (0.50; the user: "For the DROPS, we can make it nested so tapping on the card opens it full
-  // panel, then you can tap the drop there to start tracking"). A card tapped opens its enemy over the whole page: the
+  // ---- DROPS' enemy page (0.50: one page for one enemy, with its drops on it to tap and
+  // track). A card tapped opens its enemy over the whole page: the
   // picture, number, name, kills, HP, EXP, SP, WEAK and RESISTS; each drop a bar 48 dp tall or more with its chance at
   // your LCK, the kills that takes on average and how many you hold; where it lives; the game's description. One list
   // that scrolls, BACK pinned under it to the cards (as the DROPS tab is).
-  // 0.52 (the user: "Let's make the TRACK auto pin to game screen. Remove the lowest menu and add the buttons needed
-  // for tracking and reset to the large card of the monster inside"): no PLANNER view under the page. A drop not
+  // 0.52 (fewer steps to a tracked drop: what its own view had, TRACK, the count and RESET, is on
+  // the enemy's page): no PLANNER view under the page. A drop not
   // tracked has a TRACK button at its bar's right, the whole bar its tap area: tapped, it's the target from 0 kills
   // (another target's count ends) and the app shows it over the game. The tracked drop's bar has a gold edge and its
   // count in a line of its own (side by side: in the TRACK button's place), and RESET and STOP go beside BACK.
@@ -1559,12 +1559,12 @@
             : 'TRACK counts your kills for a drop' + (over ? ' and shows it over the game.' : '.'));
   }
 
-  // ---- PLANNER (0.47; Dawn of Sorrow Dual 0.4's and Order of Ecclesia Dual 0.18's, the user: "Let's add the planner
-  // tab from Dawn of Sorrow and OoE to this game", then "let it start by tapping on a drop listed in the DROP tab
-  // instead of its own tab"). No tab of its own. 0.47-0.51: a drop tapped (on a card, since 0.50 on the card's enemy
+  // ---- PLANNER (0.47; from Dawn of Sorrow Dual 0.4 and Order of Ecclesia Dual 0.18, where it is
+  // a tab; here it starts from a drop on DROPS).
+  // No tab of its own. 0.47-0.51: a drop tapped (on a card, since 0.50 on the card's enemy
   // page) opened a view of it with every enemy that drops it, the count, RESET, STOP, PIN TO GAME and TRACK THIS.
-  // 0.52 (the user: "Let's make the TRACK auto pin to game screen. Remove the lowest menu and add the buttons needed
-  // for tracking and reset to the large card of the monster inside. This eliminates some menuing"): that view is
+  // 0.52 (a page less to go through, and the target on the game screen without
+  // a button for it): that view is
   // gone. The enemy page (drawEnemy) has it all: TRACK on each drop not tracked (the target from 0 kills: track),
   // the tracked drop's count on its bar (TRACKING: KILLED n, GOT ONE AFTER n KILLS once a copy comes: its enemies'
   // kills since), RESET and STOP beside BACK. The app shows the target over the game's top right whenever there is
@@ -1749,9 +1749,9 @@
          : 'The tabs come back in a moment.';
   }
 
-  // ---- RUN, ENEMIES, MAP (0.56; the user: "The alt modes unlocked after beating the game with certain requirements all
-  // don't have items drops, talk mechanic, mastery, etc. Would it be possible to switch over LINK to a timer and maybe
-  // some other things for those modes?", then "Go ahead with alt modes"). The mode is the game's own byte (r.alt). RUN: the
+  // ---- RUN, ENEMIES, MAP (0.56): the panel in the modes unlocked after the ending, where nothing drops,
+  // nobody talks and nothing is mastered, so that DROPS, QUESTS, TALK and MASTERY
+  // would stand empty. The mode is the game's own byte (r.alt). RUN: the
   // game's clock large, the mode's best run, LV, EXP and the map's share, then every boss the mode has with when it fell
   // and how far ahead of or behind the best that was (Boss Rush: its course's fights). The app times them on the game's
   // frames, so also with the panel shut, and keeps them (RunWatch.java, Native.run); a page without it (the Link) ticks
@@ -1989,7 +1989,7 @@
     help = (at >= 0 ? 'You are in ' + MAPS[at][0] + ': ' + pct(inf.maps[at]) + '. ' : '') + '1000% is every map full.';
   }
 
-  // ---- TALK (0.18, the user's ask: what the pause menu's TALK command says now, listed like a script). The
+  // ---- TALK (0.18: what the pause menu's TALK command says now, listed like a script). The
   // talks are text 0x714-0x747 (Jonathan and Charlotte); the game picks one when TALK is chosen (arm9
   // 0x02038D20): it first unlocks or locks some by what you own and the story so far (below, as it does),
   // then plays the talk the room or fight has set (0x02122BE6), else the first unlocked one not yet heard,
@@ -2025,7 +2025,7 @@
     else if (t.pool.length) { t.id = -1; t.why = 'random'; }
     return t;
   }
-  // When every unlocked talk is heard the game plays one of them at random (0.18, the user's ask): the tab shows
+  // When every unlocked talk is heard the game plays one of them at random (0.18): the tab shows
   // one of those, picked again when the room changes, the panel opens or the TALK tab is tapped.
   var talkPick = null;
   function randomTalk(t, r) {
@@ -2034,7 +2034,7 @@
       talkPick = { room: r.room, key: key, id: t.pool[Math.floor(Math.random() * t.pool.length)] };
     return talkPick.id;
   }
-  // The faces (0.18, the user's layout): Jonathan's on the right of his lines, Charlotte's (and anyone else's) on
+  // The faces (0.18): Jonathan's on the right of his lines, Charlotte's (and anyone else's) on
   // the left, mirrored there so it looks at the text. A face is the top 100 x 100 of the game's 128 x 128 portrait
   // (head and collar), drawn FACE page pixels square.
   var FACE = 40, FACE_SRC = [14, 2, 100, 100];
@@ -2044,7 +2044,7 @@
     var right = p <= 0x09, cvs = ART.portrait(p, !right);
     return cvs ? { cv: cvs, right: right } : null;
   }
-  // The tab has no text box (the user's): its page runs to the bottom. strip: the panel can be shut here, so the
+  // The tab has no text box (0.18): its page runs to the bottom. strip: the panel can be shut here, so the
   // page's bottom row holds the back button (draw()) and the counts beside it.
   function drawTalk(b, strip) {
     var r = state.ram, t = talkNow(r);
@@ -2074,7 +2074,7 @@
       para(sp.text, C.white, tx, w);
       y = Math.max(y, top + FACE) + 4;
     }
-    // the talk alone (the user's: no list of those heard before)
+    // the talk alone (no list of those heard before)
     POR.speeches(id).forEach(speech);
     var max = Math.max(0, y - view);
     state.scroll.talk = Math.max(0, Math.min(max, state.scroll.talk || 0));
@@ -2146,7 +2146,23 @@
     cx.setTransform(S, 0, 0, S, 0, 0);
   }
 
-  function draw() {
+  // SCREEN LOOK (0.66, screen.js): the DS screens' LCD grid or CRT on this page too, a page pixel to a cell; the game's
+  // own page (DOMINUS) at its own 256 x 192, where it lies
+  var lookOn = !!window.PorScreen, lookAt = null;
+  function look() {
+    if (!lookOn || !PorScreen.kind()) return;
+    lookAt = null;
+    if (!gamePage.on) { PorScreen.show(cv, W, H); return; }
+    if (!gamePage.cv || !gamePage.mem) { PorScreen.hide(); return; }
+    var k = Math.min(cv.width / STATUS.W, cv.height / STATUS.H), dw = Math.round(STATUS.W * k), dh = Math.round(STATUS.H * k);
+    lookAt = { x: Math.floor((cv.width - dw) / 2), y: Math.floor((cv.height - dh) / 2), w: dw, h: dh, src: gamePage.cv, smooth: gamePage.on === 2 };
+    PorScreen.show(cv, STATUS.W, STATUS.H, lookAt);
+  }
+  function setLook(k) { if (lookOn) { PorScreen.set(k); draw(); } }
+  window.onScreen = setLook;
+
+  function draw() { paint(); look(); }
+  function paint() {
     if (gamePage.on) { drawStatus(); return; }
     hits = [];
     cx.imageSmoothingEnabled = false;
@@ -2156,7 +2172,7 @@
     if (end.open) { drawEnd(); return; }   // THE END takes the whole page
     var r = state.ram;
     // the tabs: the game's title plates, the page's own lit (the Link: after an ending, THE END too). Always the plain
-    // plate (0.19, the user's): ART.plate drops the scroll ends only where a label is too long for them, so at
+    // plate (0.19): ART.plate drops the scroll ends only where a label is too long for them, so at
     // ORIGINAL's width MASTERY and QUESTS were plain and DROPS and TALK ornate
     // 0.39: in a boss fight none: the boss page takes the panel, a BOSS FIGHT plate where the tabs stand
     var shopping = !!(r && state.shopView && r.mode === SHOP), fighting = bossShown();
@@ -2205,7 +2221,7 @@
     // 0.61: DOMINUS's panel is the lower half of its column (the Duo's 240 x 180 at 3x): no text box there, only for a
     // shop's warning, and the box's thin edge for the page's frame, so a page has the room it had in the taller one
     var short = H < 220, warn = shopWarning(r);
-    // TALK has no text box (0.18, the user's): its frame runs to the bottom
+    // TALK has no text box (0.18): its frame runs to the bottom
     var noBox = !!r && !shopping && !fighting && page === 'talk' || short && !warn;
     var fh =Math.floor((H - fy - (noBox ? 4 : compact ? 44 : 52)) / 8) * 8, fw = Math.floor((W - 4) / 8) * 8, fx = Math.floor((W - fw) / 2);
     if (state.art && short) {
@@ -2264,7 +2280,9 @@
 
   function at(ev) {
     var bb = cv.getBoundingClientRect();
-    return { x: (ev.clientX - bb.left) / bb.width * W, y: (ev.clientY - bb.top) / bb.height * H };
+    var x = (ev.clientX - bb.left) / bb.width, y = (ev.clientY - bb.top) / bb.height;
+    if (lookOn) { var b = PorScreen.from(x, y); x = b[0]; y = b[1]; }   // 0.66: CRT CURVED's glass
+    return { x: x * W, y: y * H };
   }
   // the tabs' bands (top) first, then the rest, the last drawn first
   function find(p, scroll) {
@@ -2337,7 +2355,7 @@
     // a narrow column would leave the 8 px font at 1:1; there, pages of 300-480 page pixels across
     if (pw / S > 480) S = Math.max(1, Math.floor(pw / 300));
     // the app may ask for more (0.11, DOMINUS and the WIDE SINGLE SCREEN drawer on the Duo's 1920 x 1080
-    // display: 3, the user found 2 too small to read there); the page then lays out narrower
+    // display: 3, as 2 is too small to read there); the page then lays out narrower
     var want = 0;
     try { want = N && N.minScale ? +N.minScale() || 0 : 0; } catch (e) { want = 0; }
     if (want > S) S = want;
@@ -2475,6 +2493,7 @@
   };
 
   window.addEventListener('resize', resize);
+  if (lookOn) try { PorScreen.set(N && N.screen ? N.screen() : 'off'); } catch (e) { PorScreen.set('off'); }
   resize();
   boot();
   setInterval(function () { if (state.loaded && !window.__stopPoll && !gamePage.on) { poll(); if (!drag) draw(); } }, 250);

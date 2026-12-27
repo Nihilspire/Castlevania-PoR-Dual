@@ -1,9 +1,9 @@
 package com.jack.pordual;
 
-/** Where the panel's pull tab is drawn and where it takes a tap (0.25, the user: "increase the touch target on the
- *  slide out tab so its easier to hit").
+/** Where the panel's pull tab is drawn and where it takes a tap: two boxes since 0.25, as the tab as drawn is too
+ *  small to hit with ease.
  *
- *  The drawing keeps 0.7's size (the user asked for a smaller tab then): h/7 tall, 2/5 of that wide, on the panel's
+ *  The drawing keeps 0.7's size (the tab was made smaller then): h/7 tall, 2/5 of that wide, on the panel's
  *  left edge. That is about 27 dp wide on the Duo, under Android's 48 dp. The tap area adds an unseen margin, as the
  *  family's touch passes do: MARGIN_X_DP to the left (over the map, which takes no touches; in WIDE SINGLE SCREEN
  *  over the game's wide side while shut) and MARGIN_Y_DP above and below. It never reaches past the panel's edge, so

@@ -1,5 +1,5 @@
 #!/bin/bash
-# 0.17: QUIT TO TITLE then CONTINUE in one process (the user's crash on 0.16), in the desktop driver, from a copy of
+# 0.17: QUIT TO TITLE then CONTINUE in one process (0.16 crashed there), in the desktop driver, from a copy of
 # the 1000% save (state 1, Master's Keep). The driver's "restart N" does what MainActivity does: the core quits and its
 # thread returns, then a new game starts loading state slot N. Run twice:
 #   fixed  restart 8      nds_create again first, as porjni.c does from 0.17

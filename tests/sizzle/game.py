@@ -29,7 +29,7 @@ RAM_LO, RAM_HI = 0x020F0000, 0x02130000   # past 0x02122BE6 too: the room's own 
 # the made-up values (clips.py), as pokes over the save's own
 base = open(os.path.expanduser('~/por-work/dumps/save35480_keep.bin'), 'rb').read()
 pokes = []
-for q, v in clips.QUESTS.items():
+for q, v in {**clips.QUESTS, **c.get('quests', {})}.items():   # 0.64's patch notes: a clip's own quest states
     pokes.append('poke 0x%08X 0x%02X 1' % (0x02111EAC + q, v))
 # held counts: a block per kind from 0x02111BF8 (0.18, app.js HELD): [first global id, count, offset]
 HELD = [(0, 96, 0x00), (96, 73, 0x34), (169, 58, 0x5C), (227, 38, 0x7C), (265, 29, 0x90), (294, 42, 0xA0)]

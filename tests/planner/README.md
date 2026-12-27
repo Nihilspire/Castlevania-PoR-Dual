@@ -1,11 +1,9 @@
 # PLANNER's tests (0.47)
 
-The user: "Let's add the planner tab from Dawn of Sorrow and OoE to this game. Check to see interaction when a boss HP
-bar is also up", then "One change in planner, let it start by tapping on a drop listed in the DROP tab instead of its
-own tab". 0.52: "Let's make the TRACK auto pin to game screen. Remove the lowest menu and add the buttons needed for
-tracking and reset to the large card of the monster inside. This eliminates some menuing": the planner view under the
-enemy page is gone; TRACK on each drop's bar there, RESET and STOP beside BACK, and the app shows every target over
-the game (no PIN).
+The PLANNER of Dawn of Sorrow's and Order of Ecclesia's Duals, for this game (0.47): a drop tapped on DROPS starts it, so
+it has no tab, and its pin over the game keeps clear of a boss's HP bar. Since 0.52 it takes a page less: the planner
+view under the enemy page is gone; TRACK is on each drop's bar there, RESET and STOP beside BACK, and the app shows every
+target over the game (no PIN).
 
 What's tested: the count (`app/src/com/jack/pordual/TargetWatch.java`), the pin's place under the boss bars
 (`BossBars.pinTop`, `pinLowest`, `osdTop(bars, pin)`), and the panel's side (`app.js` sections "DROPS' enemy page" and

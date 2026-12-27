@@ -1,7 +1,7 @@
 package com.jack.pordual;
 
-/** BOSS HP (0.38; the user: "When in a boss room, can we have the boss HP bar pop up and a tip on how to defeat
- *  them"): which bosses are being fought and their HP, read from the game's memory. Plain Java (no Android), tested
+/** BOSS HP (0.38), for the bars over the game and the panel's hint on how to beat each boss (SETTINGS > BOSS HELP):
+ *  which bosses are being fought and their HP, read from the game's memory. Plain Java (no Android), tested
  *  on the PC's JVM over RAM dumps of every boss fight (tests/boss). Addresses are USA's (RAM-MAP.md "Bosses");
  *  Europe's are 0x3520 on (`shift`), as the panel's.
  *

@@ -1,8 +1,8 @@
 package com.jack.pordual;
 
-/** The game's status page beside its map (0.61; the user: "Here is how the official DOMINUS layouts. You can see MAP is
- *  upper right and half the size of the gap to the right of the GAME window. In our DOMINUS, Move link panel to bottom
- *  right. If LINK is switched off, replace that with the other menu that shows in select.").
+/** The game's status page beside its map (0.61). The official Dominus Collection shows the game, the map and this page
+ *  at once, the map in the upper half of the column beside the game and the page in the lower. DOMINUS is laid out
+ *  like that: the lower half is the Link panel's, and this page's while the panel is off.
  *
  *  SELECT swaps the DS's upper screen between the map and a page of the pair's stats, their gear and the last enemy hit.
  *  The game draws one of the two at a time, so with both shown the app draws the status page itself (status.js, from the

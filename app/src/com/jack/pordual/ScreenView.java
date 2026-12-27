@@ -167,8 +167,8 @@ final class ScreenView extends View {
     private final android.graphics.RectF cardImgAt = new android.graphics.RectF();
     private final Paint cardImgPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
 
-    // BOSS HP (0.38; the user: "When in a boss room, can we have the boss HP bar pop up and a tip on how to defeat
-    // them"): a bar for each boss in the fight (BossWatch), at the top right of the picture in the game's HUD row,
+    // BOSS HP (0.38; the hint on how to beat each boss is the panel's, app.js
+    // "BOSS"): a bar for each boss in the fight (BossWatch), at the top right of the picture in the game's HUD row,
     // right of the partner's portrait (DS x 184 on), stacked when there are two or three. How they come and go is
     // BossBars' (plain Java, tested on the PC); this draws them. The game's own HUD isn't touched: they're drawn over
     // the picture, like the OSD and the cards.
@@ -240,8 +240,8 @@ final class ScreenView extends View {
         }
     }
 
-    // PLANNER's pin (0.47; Order of Ecclesia Dual 0.18's, the user there: "with a way to pin it to the game screen once
-    // selected"): the target picked from a drop on DROPS, over the game in the boss bars' column at the top right (right
+    // PLANNER's pin (0.47, from Order of Ecclesia Dual 0.18: the target stays in sight over the game while the panel is
+    // shut): the target picked from a drop on DROPS, over the game in the boss bars' column at the top right (right
     // of the partner's portrait), lilac-edged where a bar is gold; two lines: its name and how many you hold, then the
     // kills since it was picked and the odds (or GOT ONE AFTER n KILLS in green). In a fight it sits under the bars and
     // slides with them as they pop up and fade (BossBars.pinTop). MainActivity hands the lines over as they change
@@ -323,7 +323,12 @@ final class ScreenView extends View {
     private void drawCursor(Canvas c) {
         float px = dst.height() / 192f;                // one DS pixel
         if (curA <= 0 || px <= 0) return;
-        float cx = dst.left + (curX + extra - shift + 0.5f) * px, cy = dst.top + (curY + 0.5f) * px, r = (curDown ? 4f : 6f) * px;
+        float cx = dst.left + (curX + extra - shift + 0.5f) * px, cy = dst.top + (curY + 0.5f) * px;
+        if (curved()) {
+            Look.seen((cx - dst.left) / dst.width(), (cy - dst.top) / dst.height(), bent);
+            cx = dst.left + bent[0] * dst.width(); cy = dst.top + bent[1] * dst.height();
+        }
+        float r = (curDown ? 4f : 6f) * px;
         for (int pass = 0; pass < 2; pass++) {         // the dark edge, then the colour on it
             curPaint.setColor(pass == 0 ? 0xFF0A0920 : curLead == SisterCursor.LORETTA ? 0xFF8CD8FF : 0xFFE8C15A);
             curPaint.setAlpha((int) (curA * (pass == 0 ? 200 : 255)));
@@ -350,6 +355,26 @@ final class ScreenView extends View {
         invalidate();
     }
 
+    // 0.66: the picture drawn by Gfx (the graphics modes, SCREEN LOOK), in place of the core's while it's of the same
+    // width. The last two stay open: the frame being put on screen may still read them.
+    private Gfx.Shot shot, was, was2;
+    private final Paint shotPaint = new Paint(Paint.FILTER_BITMAP_FLAG), pxPaint = new Paint();
+    private final Rect whole = new Rect();
+    private final float[] bent = new float[2];
+    /** UI thread. A new one, or null for the core's own picture; gives back one that's done with, or null. */
+    Gfx.Shot shot(Gfx.Shot s) {
+        Gfx.Shot done = was2;
+        was2 = was; was = shot; shot = s;
+        invalidate();
+        return done;
+    }
+    boolean hasShot() { return shot != null || was != null || was2 != null; }
+    int picW() { place(); return Math.round(dst.width()); }
+    int picH() { place(); return Math.round(dst.height()); }
+    private boolean shotOn() { return shot != null && shot.pw == srcW; }
+    /** SCREEN LOOK: CRT CURVED is what's seen: a touch's place in the picture, the cursor's on the glass. */
+    private boolean curved() { return shotOn() && shot.look == Look.CRT; }
+
     private void place() {
         int vw = getWidth() - 2 * frame, vh = getHeight() - 2 * frame;
         if (srcW == 0 || vw <= 0 || vh <= 0) return;
@@ -364,7 +389,14 @@ final class ScreenView extends View {
         if (bmp == null) return;
         place();
         paint.setFilterBitmap(smooth);
-        c.drawBitmap(bmp, src, dst, paint);
+        if (!shotOn()) c.drawBitmap(bmp, src, dst, paint);
+        else if (shot.look == 0) c.drawBitmap(shot.bmp, null, dst, shotPaint);
+        else {                                         // a look's pattern: its pixels on the screen's own, one to one
+            int l = Math.round(dst.left), t = Math.round(dst.top);
+            whole.set(l, t, l + shot.bmp.getWidth(), t + shot.bmp.getHeight());
+            boolean same = Math.abs(whole.width() - dst.width()) < 1.5f && Math.abs(whole.height() - dst.height()) < 1.5f;
+            if (same) c.drawBitmap(shot.bmp, null, whole, pxPaint); else c.drawBitmap(shot.bmp, null, dst, shotPaint);
+        }
         if (frame > 0) {                               // the pull tab's gold outside, its darker line inside
             float a = Math.max(1f, frame * 0.6f), b = frame - a;
             frameLine.setStyle(Paint.Style.STROKE);
@@ -385,8 +417,10 @@ final class ScreenView extends View {
     @Override public boolean onTouchEvent(MotionEvent e) {
         if (touch == null || srcW == 0) return solid;
         place();
-        float sy = (e.getY() - dst.top) / dst.height() * srcH;
-        float px = (e.getX() - dst.left) / dst.width() * srcW;
+        float ty = (e.getY() - dst.top) / dst.height(), tx = (e.getX() - dst.left) / dst.width();
+        boolean bend = curved();
+        float sy = (bend ? Look.fromY(tx, ty) : ty) * srcH;
+        float px = (bend ? Look.fromX(tx, ty) : tx) * srcW;
         // the room moves at a room's end, the HUD (its top rows) doesn't; since 0.48 the HUD moves by `hud` to the
         // picture's left edge (0.47 and before: sy < 32 ? 0 : shift)
         float sx = px - extra + (sy < 32 ? 0 : shift);

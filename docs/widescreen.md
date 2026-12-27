@@ -2,6 +2,56 @@
 
 Measured on the desktop driver (2026-11-30). Pictures: `..\Renders\dev\wide*.png` (game art, local only).
 
+## 0.65 (Dec 23): walls that jittered, and screen shakes, at a room's end
+
+Four faults left in 0.64: the walls in Dark Academy and Forest of Doom crept and snapped back near a room's end; two more
+rooms with a Treant showed seams as it stamps; the Griffon Wing against a ceiling split the frame round the portrait;
+Forgotten City's moon moved at a room's very end. All in `gpu3d/wide3d.c` (and `POR_HUD_ROWS_OF` in
+`gpu2d/wide.h`); the DS screens are never touched.
+
+**The walls.** Scenery in perspective is placed by the game's camera with its fraction (0x021119FC), the room by whole
+pixels. At a room's end the app moved both by the whole-pixel shift, so while the wide view stood still the walls crept
+up to 0.8 px with the camera's fraction and snapped back each time a pixel was crossed: every few frames of a walk.
+`persp_d` is the shift with the fraction (the wide camera's stop point less the game's fractional camera; at a right end
+the stop point is held at its pixel's last 4095/4096, where a walk leaves the view, so the walls stop without a step back).
+`tests/roomend`'s reference holds the game's camera at a whole pixel, so at a right end the walls now differ from it by up to
+a pixel: that is this, not a fault. Walked over the stop point both ways at both ends of 8:0:3: 0 pixels a step.
+
+**The shake.** The game keeps it at 0x020F621C (across) and 0x020F6220 (down), whole pixels, set each frame by 0x0201E9C0
+from a timer and two masks (0x02111A55-57, `RAM-MAP.md`). It is in every vertex and in none of the layer data. 0.51 knew
+only the Treant's, measured layer by layer. Now `shake_x` / `shake_y` are taken off wherever something is told by its
+place on the screen:
+
+- **the portrait's frame** (`hud_run`): the Griffon Wing hitting a ceiling shakes the screen up to 7 px down, which put the
+  frame's lower pieces below the HUD's rows, so they stayed at the old place; `hud3d >> 2` now also says how many more rows
+  to draw (`POR_HUD_ROWS_OF`);
+- **skies** (`backdrop_run`): a sky one pixel off the screen's edges was not known as one, so for that frame it moved with
+  the room, moon and all, by 43 px. A sky is held still under a sideways shake (`bj`): moved with it, it leaves a gap a
+  shake wide at the DS screen's edge, a dark line down the wide picture;
+- **the room's own layers**: the room ends at the picture's edge there, so a shake to the right pulled it off by a pixel and
+  the colour behind showed down the whole edge (the Treant in 7:1:3 and 7:1:14). In such a frame they are mirrored at
+  their end like the far layers (`shake_pick`).
+
+**Which frame's shake?** Two traps. (1) When a frame's vertices arrive the game may already have set the next frame's value:
+it has in 7:1:3 and 8:0:8, it hasn't in 7:0:5 and 4:0:26. `shake_pick` tells by the room's tiles, which lie on a 16 px grid.
+(2) Forgotten City's and the Sandy Grave's skies stand off by the frame before's shake **less** this frame's (measured in
+every frame of six shakes), so `backdrop_run` tries each value the offset can have.
+
+**The rooms with a Treant** (enemy 0x45, from the ROM's entity lists): 7:0:5, 7:1:3, 7:1:14, 7:1:17. Seams in 0.64 in 7:1:3
+and 7:1:14 at their left ends; 7:0:5's was 0.51's and 7:1:17 is clean at both ends.
+
+**Checked** (`tests/shake/shake.py`, 0.64's driver fails all of it): walls while the view stands still, pixels changing a step,
+median 8:0:3 1,297 to 0, 7:1:6 365 to 0, 8:0:7 430 to 18; the moon in the same columns in every frame of shakes up to 3 across
+and 7 down at both ends and mid-room; no portrait piece refused; no strip in the Treant rooms. The same at 16, 26 and 32 a
+side, on the Europe release and (moon, portrait and box, walls) on Richter's save. Skies under a shake in City of Haze and Sandy
+Grave, and a painting room's floor, which had dark patches in 0.64. The DS screens identical in every frame filmed.
+The room scan at all four widths against the kept scans of Dec 18-19 (3,709 shots each): 62 changed at 43 a side, 61 at each other width, no crash:
+the rooms with 3D walls or houses at a right end, the Keep's bridge, and a dark strip at the left edge gone in 2:1:16 and
+8:2:20. `offcheck.sh` 88 of 88, `rings.py` on both releases, `rewind/pictures.py` 26 of 26, the pause pages.
+
+Desktop switches: `POR_WIDE_EDGELOG=1` logs each frame's shift, cameras and shake; `POR_WIDE_OLDPERSP=1` moves walls by the
+whole-pixel shift, `POR_WIDE_OLDSHAKE=1` knows no shake. 0.51's `POR_WIDE_JOLT` and `POR_WIDE_NOJOLT` are gone with `layer_jolt`.
+
 ## 0.62 (Dec 20): rings, lines and the charging gauge at a room's end
 
 Found with the Eye for Decay's rings (`tests/rings/README.md` has the main fault, quads with no thickness). The game's routines that
@@ -32,7 +82,7 @@ Desktop switches: `POR_LINES=1` logs each thin quad drawn, `POR_NO_LINES=1` and 
 
 ## 0.55 (Dec 19): the sub-weapon box in the other modes
 
-The user: "The box around the SUBWEAPON in ritcher mode breaks in WIDE rooms". Richter, Maria and Old Axe Armor have a box
+In WIDE's rooms the sub-weapon's box fell apart. Richter, Maria and Old Axe Armor have a box
 under the HP bar for the sub-weapon: 3D quads like the portrait's (a 16 x 16 icon and four 8 x 8 corners, x 4-26, y
 18-38), which neither the main game nor the Sisters have. 0.48 moves the HUD's rows 0-33 only: `hud_run` (`wide3d.c`)
 took the top corners, refused the icon and the bottom corners for reaching below them, and the middle wasn't composed
@@ -48,8 +98,8 @@ Richter and Maria. Old Axe Armor's and Richter's pictures: `..\Renders\alt-modes
 
 ## 0.54 (Dec 18): the opening movie
 
-The user: "Opening anime cutscene shows bad data on side of teh 4:3 picture. It should stretch here, it should have
-borders". The film (game state `0x0A`, the attract movie after the logos) is display mode 2: engine A shows a bank of
+The opening film had stray colours beside its 4:3 picture where every other page has a border. The film
+(game state `0x0A`, the attract movie after the logos) is display mode 2: engine A shows a bank of
 video memory as it is, no layers, no 3D. Those lines come through `gpu2d/line.c` `por_wide_plain` (every path that isn't
 drawn from layers), which from the start carried the line's edge pixel out to both sides: a smear of the film's last
 column. Outside play (game state not 2) with room edges on it now draws the border, as `wide_compose_line` does beside
@@ -71,11 +121,9 @@ frames do (state, display mode), `POR_WIDE_OLDPLAIN=1` is the old way.
 
 ## 0.53 (Dec 18): Dark Academy's walls by a doorway, Forgotten City's moon, the rooms of paintings, 3D things
 
-The user: "A couple of 3d background errors. In the reverse painting (Dark academy) some of the interior rooms with 3d,
-like slam against the edge when near a doorway. In forgotten city, the moon sifts strangely when near the end of a wide
-room". Then: "The backdrop in the Reverse portrait rooms with all the painitngs (seen after a boss in a reverse
-painting ) is also messed up and slides. idk if newest fixed that as well", and "That's also the Whip's memory boss
-fight background". All in `gpu3d/wide3d.c`; the DS screens are never touched. Pictures `..\Renders\walls-moon-0.53` (game art,
+Backgrounds drawn in 3D that moved wrongly at a room's end: the walls of some rooms in Dark Academy near a doorway,
+Forgotten City's moon, and the backdrop of the rooms of paintings, which is the Whip's Memory fight's too.
+All in `gpu3d/wide3d.c`; the DS screens are never touched. Pictures `..\Renders\walls-moon-0.53` (game art,
 local only). Reproduced with `tests/roomend/walk.sh` from the rooms' own ends (a frame a picture).
 
 **The walls.** Dark Academy's walls are scenery in perspective, moved at a room's end by K (0.11, 0.20). K had to be
@@ -165,9 +213,8 @@ Checked on the PC, 0.52's driver against 0.53's:
 
 ## 0.51 (Dec 18): the Treant's thump and the dark rooms at a room's end (Forest of Doom)
 
-The user, with two Duo screenshots: "This two maps have issues. I believe its the forest of doom. First one with the
-Treant the background splits when it thumps, showing brown seams around the ruins.The second one has a darkness effect
-that runs out in wide rooms at near the end trantion screen". Both are in `gpu3d/wide3d.c`; the DS screens are never
+Two rooms of Forest of Doom: where the Treant stands, its stamp tore the background and left brown seams at the ruins;
+in another the darkness ended before the picture did, by the way out. Both are in `gpu3d/wide3d.c`; the DS screens are never
 touched. Pictures `..\Renders\shake-0.51` (game art, local only).
 
 **The thump.** The Treant (enemy 0x45, Forest of Doom 7:0:5 and 7:1:3) shakes the screen about every 76 frames when it
@@ -180,7 +227,8 @@ moved and its mirror image didn't, and 1-2 px of the brown colour behind showed 
 `layer_jolt` measures, per mirrored layer, how far the batch's own tile quads stand off the layer's 16 px grid (each
 quad's left edge, game x, against the layer's whole-pixel x; all must agree, 4 px at most, screen-fixed quads on whole
 pixels only), and `mirror_pass` moves that layer's axis by it. Off the shake it is 0. `POR_WIDE_JOLT=1` logs each
-correction, `POR_WIDE_NOJOLT=1` is 0.50's way (desktop only). Checked: 7:0:5's left end filmed frame by frame through a
+correction, `POR_WIDE_NOJOLT=1` is 0.50's way (desktop only). (**0.65 replaced `layer_jolt` and its switches:** the game's own
+shake value, above.) Checked: 7:0:5's left end filmed frame by frame through a
 thump (the Treant poked near, `seams.py`: one-to-two-column seams at wide x 16 and 37 in frames 9, 10 and 12 before,
 none after; the other 27 frames and all 30 DS screen pairs byte-identical with and without), its right end through a
 thump (no seams either way, identical: the capped right end already takes the layer's own quads, 0.20).
@@ -206,10 +254,10 @@ byte-identical in all eight).
 
 ## 0.48 (Dec 17): the HUD at the picture's left edge (from Order of Ecclesia Dual 0.6)
 
-The user: "Also slide over HP bar on display to left aligned in wide rooms". Through 0.47 the HUD stayed at its place
+Through 0.47 the HUD stayed at its place
 on the DS screen, so in WIDE it sat `extra` columns in from the picture's left edge (43 at 16:9) with the room showing
-beside it. Order of Ecclesia Dual 0.6 moved its HUD for the same words ("HP bar should be left aligned like in 4:3
-mode"); this is that change, with Portrait of Ruin's HUD.
+beside it. Order of Ecclesia Dual 0.6 moved its HUD to the edge, where a 4:3 picture has it; this is that change, with
+Portrait of Ruin's HUD.
 
 **What the HUD is here** (Forest of Doom 7:0:9, the 1000% save, the driver's `oam` and 3D logs):
 - **Sprites:** one run of 27 OAM entries, all priority 0, all inside the screen's top-left 116 x 24: the HP bar (8x8
@@ -278,7 +326,7 @@ by the border. Not in play (pages, menus, the title) nothing moves.
 **Only a device shows:** the HUD at the edge in play (the Duo at 16:9, the Konkr at 3:2), the cost (rows 0-33
 composed a third time and a quarter of a 3D frame each frame in play), touches on the HUD's corner.
 
-**0.49 (Dec 17): the partner's small portrait.** On the Duo (the user's screenshot) the HUD sat at the edge, but with
+**0.49 (Dec 17): the partner's small portrait.** On the Duo the HUD sat at the edge, but with
 the partner called out (A) the right half of the small partner portrait's frame stayed at the old place. The game
 draws that small portrait beside the big one only while the partner is out: four more quads, the frame's right two at
 x 181-193, y 2-24 (`POR_WIDE_POLY`). 0.48's box ended at x 192 exactly, so those two failed `hud_run`. 0.49 allows 16 px
@@ -291,8 +339,8 @@ pictures identical at each (the scan has one hero, so no partner portrait).
 
 ## Dec 10 (after 0.42, in 0.43): objects drawn by the generic draws in WIDE's sides
 
-The user, on 0.42 on the Duo: "on 0.42 in the meat room the meat hanging still pops in". That is City of Haze's
-butcher's room, 1:0:3: about 30 hanging carcasses, sausages and racks. They aren't pickups. They are static room
+In 0.42 the carcasses in City of Haze's butcher's room, 1:0:3, still appeared late in the sides: about 30 hanging carcasses,
+sausages and racks. They aren't pickups. They are static room
 objects (updates 0x022E969C, 0x022E9AA0, 0x022E9C98) whose draw (+4) is 0x021DB0A4, the routine most enemies and
 objects use.
 
@@ -426,8 +474,8 @@ of the few more 3D objects drawn at room ends.
 
 ## Dec 10 (after 0.41, in 0.42): pickups in WIDE's sides
 
-The user: some drops "seem to not render if off the original 4:3 size", worst in "the meat room in the first
-painting" (City of Haze's butcher's room, 1:0:3, with the pickup lying at x 64). Every pickup is drawn by one routine,
+Some drops vanished past the DS screen's own 256 columns, most of all in City of Haze's
+butcher's room (1:0:3, with the pickup lying at x 64). Every pickup is drawn by one routine,
 0x021E60A0 in overlay 0. That covers entity type 4: hearts, money, items and skills, whether lying in a room or
 dropped by an enemy. Every creator of a pickup sets it as the slot's draw (+4).
 
@@ -466,7 +514,7 @@ the code words.
 - The candles (0x021DB4F4): their -16..0x110 test also gates their hitbox (0x02013B10), which is game logic.
 - 0x021EBD48: its test is in an update.
 - The draw most enemies and objects use (0x021DB0A4): its bounds are -64..0x140. It may still drop something 64-86 px
-  past the game's screen at a room's end. Not seen; not checked. (After 0.42 the user saw it: the butcher's room's
+  past the game's screen at a room's end. Not seen; not checked. (It did, seen in 0.42: the butcher's room's
   carcasses. Widened since, with 23 of its 24 copies: the section above.)
 
 **Checked** (`docs/roomscan.md` "Dec 10"):
@@ -567,8 +615,7 @@ Desktop: `POR_WIDE_OLDSTRIPS=1` the old way, `POR_WIDE_STRIPS=1` logs each strip
 
 ## 0.36: the width fits the screen
 
-The user (Dec 9): "Can we adapt the Wide screen rendering to suppor 3:2 as well, without issues? Kinda of like how
-Secret of Mana will auto select widescreen rednering aspect based on used screen when toggled". Secret of Mana Dual
+WIDE at 3:2 and the shapes between, by the screen it's on. Secret of Mana Dual
 0.39 picks its width from the shape of the view the game is drawn in (`wideFit`, `wideFitNow`, `applyWide`,
 `gameSized`, `wideShape` in its `MainActivity`); 0.36 does the same here.
 
@@ -595,7 +642,7 @@ Secret of Mana will auto select widescreen rednering aspect based on used screen
 
 ## 0.20: Dark Academy's walls, and far layers, at a room's end
 
-The user saw it in the 0.19 showcase reel's clip 12: "the background runs out and its black background". At
+Seen in the 0.19 showcase reel's clip 12. At
 Dark Academy 8:0:3's right end the floor and the wooden end wall moved the full shift (43 px) but the grey
 walls and pillars stayed where the game's camera put them, so wide columns 297-325 were black. The game's
 own screen has none. Reproduced on the PC (`tests/roomend/walk.sh`), read pixel by pixel against the game's
@@ -659,7 +706,7 @@ screen (`pixmap.py`).
 
 ## 0.11: skies fixed to the screen, and 3D scenery at a room's end
 
-The user's report: City of Haze's red sky "doesn't stretch the full wide render". Reproduced on the PC in
+City of Haze's red sky stopped at the DS screen's edges. Reproduced on the PC in
 City of Haze's room 1 (768 wide; reached through the castle's portrait, `tests/parallax/README.md`).
 - **The sky is four 128 x 128 textured quads tiling exactly the DS screen** at the far plane (z 4091 of
   w 4096), tagged 1 (light bits) like the world. Not a room layer and not a 2D BG (BG2's map was empty).
@@ -696,7 +743,7 @@ Pictures: `..\Renders\parallax-0.11\` (game art, local only).
 
 ## 0.4: room edges and borders
 
-The user's ask (2026-11-30): "Work on room starts and ends. In narrow rooms, let's have borders."
+Since 2026-11-30: what WIDE shows at a room's start and end, and beside a room narrower than the picture.
 
 **Room ends: the picture stops at the room's edge, as a wide game's camera would.** The game clamps its
 camera to [0, room width - 256]; a wide view would clamp `extra` pixels sooner. Near an end the whole
@@ -718,7 +765,7 @@ shows any more.
   icon). Found by logging every 3D run over a walk (`tests/edges/polystat.py`). The game's sprites (OAM)
   of priority 0 are the HUD and message boxes and stay put; **priority 1-3 are pickups lying in the
   room** (the Change Cube on its pedestal; 0.4-0.7 left them put too, so at a room's end the cube slid
-  off its pedestal by the shift: the user's report, fixed in 0.8). In play (game state 2) those move
+  off its pedestal by the shift, fixed in 0.8). In play (game state 2) those move
   with the room (`obj.c`, `gpu2d_obj_scan_world`). The 2D layers never move.
 - **How it's drawn:** a third shadow 3D state, the middle, fed only in frames with a shift, drawn whole
   after the game's frame (`raster/workers.c`); the 2D line composed a third time with that 3D line,
@@ -765,8 +812,8 @@ border fades with the game's master brightness. Three looks, SETTINGS > BORDERS,
 ## Where it stood in 0.3: 3:2 by default, 16:9 as a setting (0.6-0.35: 16:9 only; 0.36: fitted)
 
 The play screen (DS lower screen) at 288 x 192 (3:2, 16 px a side) or 342 x 192 (16:9, 43 px a side):
-the DS's 256 in the middle exactly as the game draws it, the rest from the game's own picture. The user
-picked 3:2 first (2026-11-30) and is playtesting it; 16:9 was built alongside and is SETTINGS >
+the DS's 256 in the middle exactly as the game draws it, the rest from the game's own picture. 3:2 came
+first (2026-11-30); 16:9 was built alongside and is SETTINGS >
 WIDESCREEN 16:9 until it's made the default.
 
 **16:9 on the PC:** the same 640-frame walk: both sides fully drawn in all 16 frames, the middle
@@ -837,8 +884,8 @@ Layers in the forest room (`0x02112458`, 0x70 each): three, at full, half and qu
 ## Next steps
 
 1. **On a device:** speed (two extra small 3D passes and 384 extra line composes a frame; at a room's
-   end a whole extra 3D frame and 192 more), and a look; then make 16:9 the default if the user likes
-   it, and keep the border the user picks.
+   end a whole extra 3D frame and 192 more), and a look; then make 16:9 the default if it holds up,
+   and keep one of the borders.
 2. **Sprites:** enemies the game hides or freezes off-screen; check enemies at the edge.
 3. **Rooms with their own camera rules:** boss rooms that lock the camera inside a wider room (the view
    then shows the room past the lock, which is real room), rooms with autoscroll layers (variant 1, not

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The panel's tabs under a finger (0.26, the user: "The navigation tabs on top (MASTERY, QUESTS, DROPS, and TALK) are too
-hard to click when in a tab. For example scrolling down in DROPS tab makes hitting the others hard, and instead it scrolls
-up in drop."). The page in headless Chromium with the real ROM and a RAM dump (tests/linktest.py's mock), at the Duo's
+"""The panel's tabs under a finger (0.26). Until then they were easily missed: once a list like DROPS' was
+scrolled down, a finger meant for another tab often moved the list instead, back
+up. The page in headless Chromium with the real ROM and a RAM dump (tests/linktest.py's mock), at the Duo's
 pixel densities, every layout's panel size and every TAB SIZE, tapped with real pointer events (the mouse's: down, a
 move, up), as a finger would.
 

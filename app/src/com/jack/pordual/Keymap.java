@@ -7,13 +7,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** SETTINGS > CONTROLLER BUTTONS (0.21, the user's ask: "a remap buttons option in the launcher"): which key does
+/** SETTINGS > CONTROLLER BUTTONS (0.21, where the launcher lets the buttons be remapped): which key does
  *  what. Dual Playbook 05 "Controls": any key; a key already in use swaps with the one it replaces; pad and
  *  keyboard keys are separate (a keyboard key added to a function leaves its pad key); BACK is never bound (it
  *  always opens the menu, closes the panel, goes back and cancels a rebind).
  *
- *  Combos (0.23, from Secret of Mana Dual 0.23 / 0.29; the user: "bring over those (Fast forward toggle, etc.)
- *  Also make it so its remappable"): one COMBO KEY, and a key per combo pressed while it is held. The page's rows
+ *  Combos (0.23, from Secret of Mana Dual 0.23 / 0.29: quick save and load, fast forward and rewind by two keys at
+ *  once, remapped on the same page): one COMBO KEY, and a key per combo pressed while it is held. The page's rows
  *  are the functions (0 to COUNT-1), then the COMBO KEY (COMBO_KEY), then a row a combo (COMBO_FIRST + C_*).
  *
  *  Plain Java: only KeyEvent's constants, which javac copies in, so tests/keymap runs it on the PC.

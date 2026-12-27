@@ -9,7 +9,7 @@ import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.util.Arrays;
 
-/** The game's battery save (0.37; the user: "Where do i add my save game file", then "Yes, build 0.37"): the
+/** The game's battery save (0.37), brought in from another emulator or taken out to one: the
  *  launcher's SAVE FILE page imports one, exports the one in use and puts back one it replaced.
  *
  *  The core keeps it in User/backup/rom.dsv: the EEPROM's 64 KiB (game_database.xml, ACBE and ACBP alike; a USA save
@@ -36,7 +36,7 @@ final class SaveFile {
     static final int MAX_FILE = 4 << 20;
     /** SELECT DATA's six slots: byte 8 + n is set while slot n + 1 holds a game (found Dec 9: on five saves each flag
      *  matched the game's own SELECT DATA, a game or NEW GAME; a save the game made but never saved a game in has
-     *  none, like the .sav another emulator left beside the user's ROM). */
+     *  none, like the .sav another emulator left beside a ROM). */
     static final int SLOTS = 6, SLOT_FLAGS = 8;
 
     static final String CUR = "rom.dsv", TMP = "rom.dsv.tmp", REPLACED = "replaced";

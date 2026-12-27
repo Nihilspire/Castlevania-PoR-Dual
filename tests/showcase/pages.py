@@ -47,7 +47,7 @@ with sync_playwright() as p:
         return b.new_page(viewport={'width': w, 'height': h})
     # the launcher, before a game (CONTINUE first)
     menu(page(1920, 1080), False, 2, OUT + '/menu_launcher.png', [])
-    # SETTINGS (launcher: CONTINUE, START GAME, SAVE STATES, CHANGE ROM, SETTINGS; since 0.58 SETTINGS is a list of pages,
+    # SETTINGS (the launcher's row under CHANGE ROM; since 0.58 SETTINGS is a list of pages,
     # its SCREEN LAYOUT and BORDERS on the first: one more ok)
     menu(page(1920, 1080), False, 2, OUT + '/menu_settings_wide.png', ['down'] * 4 + ['ok'])
     menu(page(1920, 1080), False, 0, OUT + '/menu_settings_original.png', ['down'] * 4 + ['ok'])

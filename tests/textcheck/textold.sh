@@ -1,6 +1,6 @@
 #!/bin/bash
-# Does the text check catch the user's report? 0.11's panel (from its source zip) at the lower
-# display's size with a RAM like the user's.
+# Does the text check catch 0.11's overlapping texts? 0.11's panel (from its source zip) at the lower
+# display's size with a RAM dump like the one they showed with (mkpartial.py).
 P=$(cd "$(dirname "$0")/../../.." && pwd)
 D=~/por-work/dumps
 python3 ~/por-work/show/mkpartial.py $D/newgame_entrance.bin $D/partial.bin

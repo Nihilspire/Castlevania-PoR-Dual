@@ -31,7 +31,7 @@ and HELD DROPS IN GREEN (BACK and the pad's back to SETTINGS on its row), and SE
 HP BAR ONLY, OFF; the pref written); SETTINGS 9 rows in the WIDE modes, 8 in the others; both pages at five sizes.
 0.54: SIGNED CARDS (no row until a card is signed; both menus), a card at a time by pad and finger, the signature drawn
 in its own proportions inside its box, BACK on its row, five sizes.
-0.58 (the user: "Launcher Main Menu screen now is too clutered ..."): the launcher's six rows whatever is loaded or signed, the
+0.58: the launcher's six rows whatever is loaded or signed, the
 pause menu's as they were, SETTINGS in pages (PICTURE: SCREEN LAYOUT, SCREENS until then, BORDERS, SMOOTH PICTURE; GAMEPLAY: BOSS
 HELP, REWIND; LINK PANEL; CONTROLLER BUTTONS; RETROACHIEVEMENTS; the launcher's SAVE FILE and SIGNED CARDS), B and BACK one page up
 on the row that opened it, the line under the title; SIGNED CARDS' DELETE by pad and finger: asked twice, a double tap no answer,
@@ -66,7 +66,8 @@ PICS_JS = 'window.__pics = %s;' % json.dumps(['file://' + os.path.join(PICS, n) 
 
 STUB = """
 window.__prefs = {screenMode: 2, borderMode: 0, smooth: false, swap: false, rewind: true, tabSize: 0,
-                  followKills: true, markHeld: true, bossHelp: 0, linkOn: true, sisterPad: true};
+                  followKills: true, markHeld: true, bossHelp: 0, linkOn: true, sisterPad: true,
+                  gfxSharp: false, gfxLight: false, screen: 'off'};
 window.__started = false;
 window.__rom = true; window.__region = 'USA';   // 0.27: the release in (USA or EUROPE)
 window.Host = {
@@ -77,6 +78,7 @@ window.Host = {
         screenMode: m, borderMode: p.borderMode, smooth: p.smooth, rewind: p.rewind, tabSize: p.tabSize, second: true,
         followKills: p.followKills, markHeld: p.markHeld, bossHelp: p.bossHelp,   // 0.38: BOSS HELP
         linkOn: p.linkOn, sisterPad: p.sisterPad,   // 0.60
+        gfxCan: window.__gfxCan, gfxSharp: p.gfxSharp, gfxLight: p.gfxLight, screen: p.screen, lookCan: window.__lookCan,
         // 0.36: the WIDE modes' fitted shape (MainActivity.wideShape), only when the test sets one
         wideShape: (m === 2 || m === 4) ? window.__wideShape : undefined,
         dominus: m === 3, wideSingle: m === 4, swap: (m === 2 || m === 3 || m === 4) && p.swap, ra: window.__ra,
@@ -93,6 +95,7 @@ window.Host = {
     window.__cards = (window.__cards || []).filter(function(c){ return String(c.at) !== at; }); return window.__cards.length < n; },
   setInt: function(k, v){ window.__prefs[k] = v; if (k === 'screenMode') window.__prefs.swap = false; },
   set: function(k, v){ window.__prefs[k] = v; },
+  setScreen: function(k){ window.__prefs.screen = k; },
   start: function(c){ window.__calls.push('start ' + c); }, pickRom: function(){}, resume: function(){}, save: function(){},
   load: function(n){ window.__calls.push('load ' + n); },
   // SAVE FILE (0.37): the app answers with say() and refresh() once it has acted (the test calls them)
@@ -397,6 +400,55 @@ with sync_playwright() as p:
     page.evaluate("window.__started = false; show(false)")
     print('link panel:', lp['rows'], lp['back'], lp['pad_back'], 'boss help:', lp['boss_seen'], lp['counts'])
     print('pages:', lp['nest'])
+
+    # 0.66: PICTURE > GRAPHICS, from the launcher and in a game: each row's switch and its pref, B back
+    # onto GRAPHICS, the layout at four sizes; greyed and dead where the device can't
+    # 0.69: there for all again (0.67, 0.68: only after a code), SMOOTH ART gone; the old code on the launcher's first page only
+    # moves and picks, and a pref saved then changes nothing
+    page.evaluate("window.__started = false; window.__prefs.devUnlock = false; show(false)")
+    for q in 'up up down down left right left right back'.split(): page.evaluate("pad('%s')" % q)
+    dv = [page.evaluate("window.__prefs.devUnlock"), page.evaluate("document.querySelector('h2').textContent"), page.evaluate("document.getElementById('msg').textContent")]
+    page.evaluate("delete window.__prefs.devUnlock; show(false)"); to_page(page, 'PICTURE'); dv.append(rows(page)[-2:])
+    print('no code:', dv)
+    gx = {}
+    for started in ('false', 'true'):
+        page.evaluate("window.__started = %s; show(%s)" % (started, started))
+        to_page(page, 'PICTURE'); open_row(page, 'GRAPHICS')
+        g = [(page.evaluate("document.querySelector('h2').textContent"), rows(page))]
+        for k in range(2):
+            for _ in range(2):
+                page.evaluate("pad('ok')")
+                g.append((rows(page)[k], page.evaluate("[window.__prefs.gfxSharp, window.__prefs.gfxLight]")))
+            page.evaluate("pad('down')")
+        page.evaluate("pad('back')")
+        g.append(sel_text(page)); gx[started] = g
+    gx['layout'] = {}
+    for w, h in ((1920, 1080), (960, 540), (1024, 768), (640, 480)):
+        page.set_viewport_size({'width': w, 'height': h})
+        page.evaluate("show(true)"); to_page(page, 'PICTURE'); open_row(page, 'GRAPHICS')
+        gx['layout']['%dx%d' % (w, h)] = page.evaluate(LAYOUT)
+    page.set_viewport_size({'width': 960, 'height': 540})
+    page.evaluate("window.__gfxCan = false; show(true)"); to_page(page, 'PICTURE'); open_row(page, 'GRAPHICS')
+    page.evaluate("pad('ok')")
+    gx['cant'] = (page.evaluate("document.querySelectorAll('.it.off').length"), page.evaluate("window.__prefs.gfxSharp"))
+    page.evaluate("window.__gfxCan = undefined; window.__started = false; show(false)")
+    print('graphics:', gx)
+
+    # 0.66: SCREEN LOOK's four steps, the pref's words and the pattern over the pages; greyed and dead where it can't
+    looks = []
+    page.evaluate("window.__started = false; show(false)"); to_page(page, 'PICTURE')
+    LKROW = "[...document.querySelectorAll('.it')].map(e => e.textContent).find(s => /^SCREEN LOOK/.test(s))"
+    LKNOW = "[window.__prefs.screen, document.body.className, (document.getElementById('screen') || {style: {display: 'none'}}).style.display]"
+    k = [r.startswith('SCREEN LOOK') for r in rows(page)].index(True)
+    for _ in range(k): page.evaluate("pad('down')")
+    for _ in range(4):
+        page.evaluate("pad('ok')"); looks.append([page.evaluate(LKROW)] + page.evaluate(LKNOW))
+    page.evaluate("window.__lookCan = false; show(false)"); to_page(page, 'PICTURE')
+    for _ in range(k): page.evaluate("pad('down')")
+    page.evaluate("pad('ok')")
+    lkcant = page.evaluate("[document.querySelectorAll('.it.off').length, window.__prefs.screen]")
+    page.evaluate("window.__lookCan = undefined; show(false)")
+    print('screen look:', looks, lkcant)
 
     # 0.36: WIDE fitted to its screen; SCREENS says the shape in WIDE and WIDE SINGLE SCREEN (with R2's swap too),
     # not in the others; refresh() (the app's call when the game's view changes size) reads it again; the page fits
@@ -760,7 +812,7 @@ with sync_playwright() as p:
     print('achievements:', ac['groups'], ac['right'], ac['left'])
     print('pictures:', ac['pics'], 'the page with them:', os.path.join(PICS, 'achievements.png'))
 
-    # 0.54: SIGNED CARDS (the user: "signed cards should be able to be viewed in launcher menu, not as a tab")
+    # 0.54: SIGNED CARDS, which the launcher shows (the panel has no tab for them)
     sc = {}
     MSG0 = "document.getElementById('msg').textContent"
     card = lambda: page.evaluate("""() => ({head: document.querySelector('.sh').textContent, party: document.querySelector('.sp').textContent,
@@ -847,7 +899,7 @@ with sync_playwright() as p:
     page.evaluate("window.__started = false; window.__cards = []; show()")
     print('signed cards:', sc['first'][0]['cells'][:3], 'the page:', os.path.join(PICS, 'cards.png'))
 
-    # 0.37: SAVE FILE (the user: "Where do i add my save game file"): the launcher's SETTINGS (not the pause menu's), its
+    # 0.37: SAVE FILE: the launcher's SETTINGS (not the pause menu's), its
     # page's rows and lines, what each asks the app, the app's answer shown, EXPORT off with no save, PUT BACK only
     # with one kept and asking first, B back on its row; CONTINUE and a LOAD of a state made before the save changed
     # ask first, the others don't; the main menu, SETTINGS and the page fit at five sizes with their longest lines
@@ -1000,7 +1052,7 @@ need(lp['play'][0] == 'BOSS HELP: HP BAR AND HINTS', 'BOSS HELP starts HP BAR AN
 need(lp['boss_seen'] == [('BOSS HELP: HP BAR ONLY', 1, 'BOSS HELP: HP BAR ONLY'), ('BOSS HELP: OFF', 2, 'BOSS HELP: OFF'),
                          ('BOSS HELP: HP BAR AND HINTS', 0, 'BOSS HELP: HP BAR AND HINTS')],
      'BOSS HELP cycles, the pref written, the mark kept: %s' % lp['boss_seen'])
-need(lp['counts'] == {2: (7, 4), 4: (7, 4), 3: (7, 3), 0: (7, 3), 1: (7, 3)}, 'SETTINGS rows, PICTURE rows per mode (WIDE 4, others 3): %s' % lp['counts'])
+need(lp['counts'] == {2: (7, 6), 4: (7, 6), 3: (7, 5), 0: (7, 5), 1: (7, 5)}, 'SETTINGS rows, PICTURE rows per mode (WIDE 6, others 5): %s' % lp['counts'])
 PAUSE_SETTINGS = ['PICTURE', 'GAMEPLAY', 'LINK PANEL', 'CONTROLLER BUTTONS', 'RETROACHIEVEMENTS: OFF', 'BACK']
 need(lp['pause_settings'] == PAUSE_SETTINGS, 'the pause menu\'s SETTINGS: the same pages but the launcher\'s: %s' % lp['pause_settings'])
 want_nest = []
@@ -1013,6 +1065,20 @@ need(ts['seen'] == [('TAB SIZE: LARGE', 1), ('TAB SIZE: LARGER', 2), ('TAB SIZE:
      'TAB SIZE cycles, the pref written: %s' % ts['seen'])
 for size, bad in ts['layout'].items():
     need(not bad, 'SETTINGS layout at %s: %s' % (size, bad[:6]))
+# 0.69: GRAPHICS without a code
+need(dv == [False, 'DUAL', 'ROM: USA', ['GRAPHICS', 'BACK']], 'GRAPHICS for all, no code: %s' % (dv,))
+# 0.66: GRAPHICS
+for started in ('false', 'true'):
+    F = False; T = True
+    need(gx[started] == [('PICTURE · GRAPHICS', ['SHARP 3D: OFF', 'HD-2D LIGHT: OFF', 'BACK']),
+        ('SHARP 3D: ON', [T, F]), ('SHARP 3D: OFF', [F, F]),
+        ('HD-2D LIGHT: ON', [F, T]), ('HD-2D LIGHT: OFF', [F, F]), 'GRAPHICS'], 'GRAPHICS page: %s' % (gx[started],))
+for size, bad in gx['layout'].items():
+    need(not bad, 'GRAPHICS layout at %s: %s' % (size, bad[:6]))
+need(gx['cant'] == (2, False), 'GRAPHICS greyed where it can\'t: %s' % (gx['cant'],))
+need(looks == [['SCREEN LOOK: LCD GRID', 'lcd', 'look', 'block'], ['SCREEN LOOK: CRT CURVED', 'crt', 'look', 'block'],
+            ['SCREEN LOOK: CRT FLAT', 'crtflat', 'look', 'block'], ['SCREEN LOOK: OFF', 'off', '', 'none']], 'SCREEN LOOK steps: %s' % looks)
+need(lkcant == [1, 'off'], 'SCREEN LOOK greyed where it can\'t: %s' % lkcant)
 # 0.36: the SCREEN LAYOUT row with the fitted shape
 for (shape, mode, sw), label in ws['rows'].items():
     base = {2: 'WIDE', 3: 'DOMINUS', 4: 'WIDE SINGLE SCREEN', 0: 'ORIGINAL', 1: 'SWAPPED'}[mode]
@@ -1090,8 +1156,8 @@ need('THE SET IS FOR THE EUROPE ROM: YOUR ROM IS USA' in ra['usa_msg'], 'the USA
 need('COULD NOT LOG IN: NO RESPONSE' in ra['failed_msg'], 'a failed login says why: %r' % ra['failed_msg'])
 need(ra['back'][1].startswith('RETROACHIEVEMENTS') and ra['back'][0] == 'PICTURE', 'back to SETTINGS on its row: %s' % (ra['back'],))
 need(any(r.startswith('RETROACHIEVEMENTS') for r in ra['pause_settings']), 'in the pause menu SETTINGS too: %s' % ra['pause_settings'])
-# ACHIEVEMENTS (0.29)
-SIX = ['CONTINUE', 'START GAME', 'SAVE STATES', 'CHANGE ROM', 'SETTINGS', 'EXIT']   # 0.58, the user's list
+SIX = ['CONTINUE', 'START GAME', 'SAVE STATES',   # the launcher's six rows since 0.58; ACHIEVEMENTS (0.29) adds none
+       'CHANGE ROM', 'SETTINGS', 'EXIT']
 need(ac['launcher'] == ac['launcher_noset'] == ac['launcher_off'] == SIX[1:],
      'the launcher\'s rows with a set loaded, without, RA off: the same: %s %s %s' % (ac['launcher'], ac['launcher_noset'], ac['launcher_off']))
 p = ac['pause']
@@ -1186,7 +1252,7 @@ for size, (full, sett, srows, bad) in sv['layout'].items():
 need('SIGNED CARDS' not in sc['none'], 'no row with no card signed: %s' % sc['none'])
 need(sc['main'] == SIX[1:], 'none on the launcher\'s first page: %s' % sc['main'])
 need(sc['launcher'][-3:] == ['SAVE FILE', 'SIGNED CARDS', 'BACK'], 'the launcher\'s row, in SETTINGS: %s' % sc['launcher'])
-# the pause menu as 0.57 had it (the user: "Leave the in-game menu ... the same")
+# the pause menu as 0.57 had it : 0.58 changed the launcher's only
 need(sc['pause'] == ['RESUME', 'LINK PANEL', 'SAVE STATES', 'ACHIEVEMENTS', 'SIGNED CARDS', 'SETTINGS', 'QUIT TO TITLE'], 'the pause menu: %s' % sc['pause'])
 need(sc['pause_dominus'] == ['RESUME', 'SAVE STATES', 'ACHIEVEMENTS', 'SIGNED CARDS', 'SETTINGS', 'QUIT TO TITLE'], 'the pause menu in DOMINUS: %s' % sc['pause_dominus'])
 need('SIGNED CARDS' not in sc['pause_settings'], 'not twice there: %s' % sc['pause_settings'])

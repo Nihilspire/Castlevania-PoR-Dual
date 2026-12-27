@@ -3,7 +3,7 @@ frames each). Read by game.py (the driver script), panel.py (the Link panel's pa
 Duo's two displays). Playbook: Dual Playbook/11-showcase-reel.md.
 
 A clip:
-  k, name        number and working name (the title in the band is the user's to pick: TITLES)
+  k, name        number and working name (the title in the band is another thing: TITLES)
   room, at       warp target (area, sector, room) and the player's start (room pixels)
   hold           [(f0, f1, keys)]: game keys held over film frames f0..f1-1 (U D L R A B X Y T E Q W)
   press          [(f, key)]: a game button tapped at film frame f (4 game frames)
@@ -22,7 +22,7 @@ A clip:
   who            'J' Jonathan or 'C' Charlotte: the save comes up with Charlotte controlled; for Jonathan the
                  game's own switch button (X in this save) is pressed before filming starts
   caption        'mode' or 'border': the reel's own caption at the top screen's upper left naming the SCREENS
-                 mode or the BORDERS style on screen (the user's ask; the app draws no such label)
+                 mode or the BORDERS style on screen (the app draws no such label)
   still          which moment is the still (0-1)
   n              the clip's length in film frames (N when not given)
   launch         the launcher (app/assets/menu) fills the top display until this film frame, the lower one
@@ -50,14 +50,14 @@ Panel page geometry at 1100 x 960 (3 screen pixels a page pixel, page 366 x 320)
 y 14, x 63 / 182 / 301; DROPS cards at page x 183, y 90 + 74 i; the quest list's rows at page
 y 47 + 11 i - scroll; the back button from art.js (panel.py finds it).
 
-Eight sets: CLIPS (the 2026-12-03 reel, 0.19), MORE (the second takes, 0.20), NEW (0.31's GIFs, 2026-12-04), V34
+Nine sets: CLIPS (the 2026-12-03 reel, 0.19), MORE (the second takes, 0.20), NEW (0.31's GIFs, 2026-12-04), V34
 (0.33's and 0.34's GIFs, 2026-12-06), V39 (0.38's and 0.39's boss help, 2026-12-10), ALL (every feature of 0.42,
-2026-12-10), ONE (one 960 x 640 screen, 0.43, 2026-12-11) and V59 (0.56's extra modes and 0.57's signing pad, 0.59,
-2026-12-19): SIZZLE_SET=more, new, v34, v39, all, one or v59 in the environment makes that set the CLIPS every script
-reads (film.sh, reel.py)."""
+2026-12-10), ONE (one 960 x 640 screen, 0.43, 2026-12-11), V59 (0.56's extra modes and 0.57's signing pad, 0.59,
+2026-12-19) and V64 (0.64's patch notes, 2026-12-22, put together by reel64.py): SIZZLE_SET=more, new, v34, v39, all, one,
+v59 or v64 in the environment makes that set the CLIPS every script reads (film.sh, reel.py)."""
 import os
 
-N = 300          # film frames: 10 s at 30 fps (the user's ask; 12 s until 2026-12-02's second cut)
+N = 300          # film frames: 10 s at 30 fps (12 s until 2026-12-02's second cut)
 VERSION = '0.19'  # the app version the launcher and the panel's bridge say (MORE: 0.20, the driver it was filmed with)
 
 # The save used: the 1000% Jonathan save (hard, LV 50) at a Master's Keep save statue, with these made-up
@@ -78,8 +78,8 @@ ITEMS = {124: 1, 66: 1, 71: 2,        # Long Sword, Moldy Bread, Amanita (Poison
          84: 1, 85: 0, 86: 1, 87: 0, 88: 0}   # Spade, Diamond, Heart, Club, Joker (The Gambler)
 SP = {11: 640, 12: 1210, 13: 450, 15: 300, 17: 1100}   # Axe, Cross (equipped), Holy Water, Javelin, Boomerang
 
-# The band between the screens, the user's pick (2026-12-03): their 12-02 wording where the feature is the same,
-# the drafts for 01, 11, 12 and 13 approved as they were. The files are still named for what they show (`name`).
+# The band between the screens, picked 2026-12-03: the 12-02 reel's wording where the feature is the same,
+# words of their own for 01, 11, 12 and 13. The files are still named for what they show (`name`).
 # The 2026-12-03 untitled cut had TITLES = {}: a blank band.
 TITLES = {
     '01': 'Launcher with Built-In Settings',
@@ -96,7 +96,7 @@ TITLES = {
     '12': 'Save States with Picture Previews',
     '13': "A Signed End Card with Your Run's Stats",
 }
-SUBTITLE = 'A Portrait of Ruin Expanded Experience'   # the title card's line under the launcher picture (the user's)
+SUBTITLE = 'A Portrait of Ruin Expanded Experience'   # the title card's line under the launcher picture
 
 
 def lowxy(px, py):
@@ -108,8 +108,8 @@ CARD = [lowxy(183, 90 + 74 * i) for i in range(3)]
 
 # Astarte's fight (Sandy Grave 3:0:12, two screens wide; she is enemy 0x8D, bit 0x80 of the boss flags at
 # 0x021119DC). The save has her beaten (low byte 0xFE): clearing her bit before the warp brings the fight back.
-# The fight sets the room's own talk (0x02122BE6) to 0x733 at once, Jonathan's "So beautiful..." (the user: "the
-# egyption one where Jonahthan says shes' beautiful"); about 16 s in she charms him and it becomes 0x734.
+# The fight sets the room's own talk (0x02122BE6) to 0x733 at once, Jonathan's "So beautiful...", which
+# the clip is there for; about 16 s in she charms him and it becomes 0x734.
 ASTARTE = dict(room=(3, 0, 12), setup=['poke 0x021119DC 0x7E 1'])
 
 
@@ -147,8 +147,8 @@ CLIPS = [
          hold=[(318, 333, 'R')], press=[], layout=[(0, 'wide')], page=[], still=0.35),
     # the main promise: 16:9 with the room drawn out to the sides, in Forest of Doom's long outdoor room (7:0:9, six
     # screens: the ruined chapel, the forest, the evening sky). Jonathan walks right from mid-room whipping the
-    # Maneating Plant (x 640) and the Moldy Corpses (848, 976), never near a room end. (The user, 12-03: not in
-    # Astarte's room, as the first titled take had it)
+    # Maneating Plant (x 640) and the Moldy Corpses (848, 976), never near a room end. (The first titled take was in
+    # Astarte's room, which is TALK's)
     dict(k='02', name='Widescreen 16x9 - Forest of Doom drawn out to the sides', who='J', room=(7, 0, 9),
          at=(470, 150), tab='mastery', open=False, hold=[(10, 40, 'R'), (90, 140, 'R'), (195, 235, 'R')],
          press=[(45, 'Y'), (60, 'Y'), (75, 'Y'), (145, 'Y'), (160, 'Y'), (175, 'Y'), (240, 'Y'), (255, 'Y'),
@@ -179,7 +179,7 @@ CLIPS = [
     # Shades on top; below, the place's list (by id: Bat, Mud Man, Merman, Une, Skull Archer, Frozen Shade,
     # Invisible Man, Golem, Slime, Dragon Zombie), scrolled to the three on screen and each card's description:
     # card i's middle is at page y 90 + 74 i less the scroll, and a drag scrolls by its length (130, then 260,
-    # then 390 + 92 = 482). (The user, 12-03: not in Astarte's room, as the first titled take had it)
+    # then 390 + 92 = 482). (The first titled take was in Astarte's room, as 02's was)
     dict(k='07', name='Drops - every drop chance at your LCK, in the Buried Chamber', who='C', room=(0, 2, 16),
          at=(250, 150), tab='drops', open=True, hold=[(30, 60, 'R'), (120, 150, 'R'), (215, 240, 'R')],
          press=[(68, 'Y'), (80, 'Y'), (92, 'Y'), (158, 'Y'), (170, 'Y'), (182, 'Y'), (250, 'Y'), (262, 'Y'),
@@ -212,7 +212,7 @@ CLIPS = [
          hold=[(10, 95, 'R'), (140, 165, 'L'), (190, 225, 'R'), (262, 290, 'L')],
          press=[(98, 'Y'), (108, 'Y'), (118, 'Y'), (228, 'Y'), (238, 'Y'), (248, 'Y')],
          layout=[(0, 'wide')], page=[('drag', 200, 235) + lowxy(180, 230) + lowxy(180, 120)], still=0.4),
-    # TALK (0.18) in Astarte's fight (the user's pick, 12-03): the tab shows the fight's own talk, Jonathan's
+    # TALK (0.18) in Astarte's fight: the tab shows the fight's own talk, Jonathan's
     # "So beautiful...", each speech with its portrait. Then the game's own pause menu (START, its fifth row TALK,
     # as tests/talk/talk.sh) plays those lines on the top screen, and START again goes back to the fight
     dict(k='11', name='Talk - what TALK would say in a boss fight, with portraits', who='C', **ASTARTE,
@@ -221,7 +221,7 @@ CLIPS = [
                 (305, 'T'), (335, 'Y'), (347, 'Y')], layout=[(0, 'wide')], page=[], still=0.5),
     # the pause menu over the game: SAVE STATES, a save into an empty slot (its picture is the paused game),
     # back, RESUME. After RESUME Jonathan turns back to the zombies: walking on right reached the room's right end,
-    # where WIDE leaves Dark Academy's 3D pillars behind and the side goes black (the user saw it in the 12-03 titled
+    # where WIDE leaves Dark Academy's 3D pillars behind and the side goes black (as in the 12-03 titled
     # reel; an app fault, docs/roomscan.md had it as a dark doorway)
     dict(k='12', name='Pause menu - save states with pictures', who='J', room=(8, 0, 3), at=(60, 110),
          tab='mastery', open=False, n=360, pause=(75, 273),
@@ -248,7 +248,7 @@ SIGNATURE2 = [
     [(0.08, 0.86), (0.30, 0.80), (0.55, 0.84), (0.84, 0.74)],
 ]
 
-# The second takes (2026-12-03, the user: "some more sizzle of the topics, gifs only"): every feature again in
+# The second takes (2026-12-03): every feature again in
 # another place, mostly with the other character, filmed with 0.20's driver; GIFs only (reel.py gif). Places from
 # the room scan's busy rooms (enemies placed: type 1 entities), checked by a shot of each first.
 MORE = [
@@ -286,7 +286,7 @@ MORE = [
          tab='mastery', open=False, hold=[(10, 95, 'R'), (160, 215, 'L'), (270, 295, 'R')],
          press=[(100, 'Y'), (112, 'Y'), (124, 'Y'), (136, 'Y'), (220, 'Y'), (232, 'Y'), (244, 'Y'), (256, 'Y')],
          layout=[(0, 'wide'), (65, 'wideswap'), (140, 'dominus'), (215, 'domswap')], page=[], still=0.3),
-    # the panel's tour in the Forgotten City (4:1:18): Charlotte at the Gorgon and the Jack O'Bones
+    # the panel's tour in the Forgotten City (4:1:18): Charlotte at a Gorgon and a skeleton
     dict(k='06', name='Link panel - slides out over the Forgotten City', who='C', room=(4, 1, 18), at=(200, 150),
          tab='mastery', open=False, n=360,
          hold=[(10, 45, 'R'), (100, 130, 'R'), (195, 240, 'L'), (265, 290, 'R'), (330, 355, 'L')],
@@ -366,9 +366,9 @@ MORE = [
          still=0.6),
 ]
 
-# The 0.31 GIFs (2026-12-04; the user: "Okay make some sizzle gifs of the new features", then "Just film 14, 17, 18,
-# 19, 19 and 21 combined": of the eight drafted, rewind, remapping, TAB SIZE, the Europe ROM, and RetroAchievements'
-# unlock card with the ACHIEVEMENTS page as one clip). GIFs only, numbered on from 13 as drafted; filmed with 0.31's
+# The 0.31 GIFs (2026-12-04), for what was new since the set before. Of the eight clips drafted
+# five were filmed: rewind, remapping, TAB SIZE, the Europe ROM, and RetroAchievements'
+# unlock card with the ACHIEVEMENTS page as one clip. GIFs only, numbered on from 13 as drafted; filmed with 0.31's
 # driver. SIZZLE_SET=new, frames in ~/por-work/reel-new. New keys:
 #   rewind      [(f0, f1)]: REWIND held from film frame f0 to f1 (the driver's rwhold; the app's L3 & X); the
 #               history is kept from the first filmed frame (rewind 1 2 64, the app's REWIND_EVERY / REWIND_MB)
@@ -386,7 +386,7 @@ RA_SET = os.path.expanduser('~/por-work/reel-new/ra/set9407.json')
 RA_BADGES = os.path.expanduser('~/por-work/reel-new/ra/badges')
 # made-up unlocks (the README says so): a 1000% file at LV 50 would have the story's bosses (0-17), every area's map
 # (18-27), the levels (29-33) and the key items (34-39); "Legendary explorer" (28, the 1000% map) is the one the clip
-# unlocks. None of the user's own unlocks are used.
+# unlocks. No player's own unlocks are used.
 RA_UNLOCKED = list(range(0, 28)) + list(range(29, 40))
 RA_RECENT = 28
 UNLOCK_CARD = ('ACHIEVEMENT UNLOCKED · 25 POINTS', 'Legendary explorer', 'Get 1000% total map completion', 'b:103790')
@@ -462,8 +462,8 @@ NEW = [
          layout=[(0, 'wide')], page=[], still=0.3),
 ]
 
-# The 0.34 GIFs (2026-12-06; the user: "sizzle gif the new features, Save state fix, Auto focus drop card, and obtained
-# drops highlighted"): 0.33's save state pictures and 0.34's two DROPS settings. GIFs only, numbered on from 20; filmed
+# The 0.34 GIFs (2026-12-06), a clip for each thing the two versions
+# brought: 0.33's save state pictures and 0.34's two DROPS settings. GIFs only, numbered on from 20; filmed
 # with the 0.33/0.34 driver (the core is the same). SIZZLE_SET=v34, frames in ~/por-work/reel-34. New keys:
 #   follow, mark  the panel's Native.followKills() / markHeld() (SETTINGS > HIGHLIGHT LAST KILL / HELD DROPS IN GREEN,
 #                 both on in the app; earlier sets were filmed without them)
@@ -525,16 +525,16 @@ V34 = [
          layout=[(0, 'wide')], page=[], still=0.6),
 ]
 
-# The 0.39 boss GIF (2026-12-10; the user: "Make a sizzle reel 20 seconds gif that shows the boss mechanics we added.
-# Have it show the options in menu, HP bar only, Hint before tap, hint after tap. Put what option is current enabled in
-# the upper left in a box"). One 20 s take, numbered on from 23; filmed with 0.41's driver (the newest build: its app
+# The 0.39 boss GIF (2026-12-10): BOSS HELP, from its row in the menu to the fight: the HP bar alone,
+# the plate that hides the hint, the hint open. A box at the upper left says which of the setting's values is
+# on. One 20 s take, numbered on from 23; filmed with 0.41's driver (the newest build: its app
 # pages are 0.39's for all of this). SIZZLE_SET=v39, frames in ~/por-work/reel-39. New keys:
 #   pause       a list of (f0, f1): two pause menus in one take
 #   bosshelp    [(f, n)]: SETTINGS > BOSS HELP from film frame f (0 HP BAR AND HINTS, 1 HP BAR ONLY, 2 OFF; the pref
 #               bossHelp), the first its value as the clip starts; menu.py checks the menu's presses give these
 #   boss        True: the bars over the game and the panel's boss page, from the real BossWatch and BossBars on the
 #               PC's JVM fed game.py's RAM (bossfilm.py, BossFilm.java); compose.py draws the bars as ScreenView does
-#   caption     'bosshelp': the reel's plate names BOSS HELP's value, over the pause menu too (the user's box)
+#   caption     'bosshelp': the reel's plate names BOSS HELP's value, over the pause menu too
 #   page        ('hit', f, name): a tap on the page's named tap area (__test.hits: 'hint', the TAP FOR HINT plate)
 # The scene: the Werewolf in 13th Street (2:2:20, tests/boss/mkdumps.py's room and start), his beaten bit (0x100 of
 # the boss flags 0x021119DC, 0x00F9FFFE in this save) cleared so the warp starts the fight. He drops in once the
@@ -571,8 +571,8 @@ V39 = [
          hold=[],
          press=[(f, 'Y') for f in range(150, 300, 10)] + [(f, 'Y') for f in range(404, 600, 12)],
          layout=[(0, 'wide')], page=[('hit', 474, 'hint')], still=0.9),
-    # The same with Dullahan (the user, Dec 10: "After werewolf, do the same but with the dullhan boss since it happens
-    # nearer the start of the game"): City of Haze, the first boss (tests/boss/mkdumps.py's room and start)
+    # The same with Dullahan, whose fight every player meets
+    # early on: City of Haze, the first boss (tests/boss/mkdumps.py's room and start)
     dict(k='25', name='Boss help with Dullahan - the options, HP bar only, the hint before and after a tap', who='J',
          **DULLAHAN, tab='drops', open=False, n=600, boss=True, caption='bosshelp', pokes=False,
          pause=[(0, 125), (300, 400)],
@@ -585,11 +585,11 @@ V39 = [
          layout=[(0, 'wide')], page=[('hit', 474, 'hint')], still=0.9),
 ]
 
-# The all-features reel (2026-12-10; the user: "Let's make a new sizzle reel of all the features. Include png and gif, no
-# mp4 file, except for the combination reel, that can be mp4"): every feature of 0.42 in one reel, refilmed with 0.42's
+# The all-features reel (2026-12-10), a GIF and a still of each clip
+# and one MP4 for the reel they make: every feature of 0.42 in one reel, refilmed with 0.42's
 # driver, menu and panel (every reel before 0.32 has the old 2D colours). Each clip a GIF and a still PNG (reel.py
 # gifstill), the reel one MP4 (reel.py reel). The clips come from the sets above, renumbered in the order a player meets
-# the features; the approved titles where the feature is the same, the drafted ones for the rest. SIZZLE_SET=all
+# the features; the earlier titles where the feature is the same, new ones for the rest. SIZZLE_SET=all
 # (VERSION 0.42), frames in ~/por-work/reel-42. What 0.42 changes in them:
 #   - the launcher lists SAVE FILE (0.37) above CHANGE ROM: 01's and 20's paths down take one more step
 #   - SETTINGS > LINK PANEL (0.38) holds TAB SIZE: 14 goes through it
@@ -667,8 +667,8 @@ for _c in ALL:
     _c.setdefault('follow', True)   # SETTINGS > LINK PANEL's two DROPS settings, on as the app starts
     _c.setdefault('mark', True)
 
-# The one-screen GIF (2026-12-11; the user, of the features with no GIF yet: "Just 2. Gif only", that is 0.40's one-screen
-# devices and 0.36's WIDE fitted to the screen's shape): the app on a single 960 x 640 display, the Konkr's, as
+# The one-screen GIF (2026-12-11), for two features that had no GIF yet, 0.40's one-screen
+# devices and 0.36's WIDE fitted to the screen's shape: the app on a single 960 x 640 display, the Konkr's, as
 # MainActivity lays it out there (no second display: WIDE SINGLE SCREEN by default; wideFit(960, 640) = 16, WIDE at 3:2;
 # panelScale() = 640 / 320 = 2, the drawer max(DOMINUS's 384, 256 x 2) = 512 px, 256 x 320 page pixels). Filmed with the
 # PC driver at wide 16 and 0.43's menu and panel, not on the Konkr. SIZZLE_SET=one (VERSION 0.43), frames in
@@ -699,8 +699,8 @@ ONE = [
          still=0.5),
 ]
 
-# The 0.59 GIFs (2026-12-19; the user: "generates some sizzle gifs of Extra mod link page, Sisters mode on controller, more
-# room to sign. Aim for 10 second clips; gifs only"): 0.56's other modes (the panel's RUN, ENEMIES and MAP; the Sisters by
+# The 0.59 GIFs (2026-12-19), one for each of three features,
+# 10 s long: 0.56's other modes (the panel's RUN, ENEMIES and MAP; the Sisters by
 # pad) and 0.57's signing pad over the whole display. GIFs only, numbered on from 26. SIZZLE_SET=v59 (VERSION 0.59), frames
 # in ~/por-work/reel-59, the states tests/altmode's (~/por-work/alt/root) and THE END's. New keys:
 #   kept     what the app had kept before the clip, as RunWatch.save writes it: "B|1h|total|boss bit=time,..." the best run
@@ -814,6 +814,70 @@ V59 = [
          page=[('field', 48), ('sig', 68, 170, SIGNATURE3), ('btn', 192, 'save')], still=0.6),
 ]
 
+# The 0.64 patch notes (2026-12-22): what 0.64 has that v0.62, the release before it on GitHub,
+# hadn't. One GIF of eight titled clips,
+# put together by reel64.py (Secret of Mana Dual's reel53.py's look: DUAL v0.64 / Patch Notes, a title between the screens, a
+# small box naming the kind). SIZZLE_SET=v64, frames in ~/por-work/reel-64. All at the Duo's lower density (dpr 2), HIGHLIGHT LAST
+# KILL and HELD DROPS IN GREEN on (the app's defaults). `page` coordinates are CSS pixels here (550 x 480). New keys:
+#   quests   {q: bits}: this clip's own quest states over QUESTS (as `items` over ITEMS)
+#   plan     True: TRACK's target counted as the app counts it: its own TargetWatch on the PC's JVM over the take's RAM
+#            (PlanFilm.java, run by panel.py when the page hands a target over), given back to the page (Native.plan) and
+#            drawn over the game as ScreenView.drawPin does (compose.py)
+#   page     ('questn', f, i): a tap on the i-th row of QUESTS' list on show, from the top
+V64_TITLES = {
+    '30': 'Fixed: scenery in REWIND',
+    '31': 'Quests in four views',
+    '32': 'A full page for each quest',
+    '33': 'One big card in DROPS',
+    '34': 'TRACK right from DROPS',
+    '35': 'Filter for drops you need',
+    '36': 'Pink Q: a quest needs it',
+    '37': 'Icons on the tabs',
+}
+_V = dict(layout=[(0, 'wide')], dpr=2, follow=True, mark=True, plan=True, still=0.5)
+V64 = [
+    # 0.63's fix, in Sandy Grave's tomb hall (3:1:15): Jonathan whips the Red Skeletons to bones, then L3 & X held takes him back
+    # in WIDE, the sides drawn all through (0.24-0.62 left them black on every held frame: 14 had to be filmed in SWAPPED)
+    dict(_V, k='30', name='Rewind in WIDE keeps its scenery', who='J', room=(3, 1, 15), at=(240, 150), tab='mastery', open=False,
+         n=215, rewind=[(130, 188)], hold=[(6, 60, 'R')],
+         press=[(66, 'Y'), (78, 'Y'), (90, 'Y'), (102, 'Y'), (114, 'Y')], page=[]),
+    # QUESTS in Forest of Doom (7:0:9), where three accepted quests have something to do: ACTIVE, IN THIS AREA, READY, ALL
+    dict(_V, k='31', name='QUESTS - the four views', who='C', room=(7, 0, 9), at=(900, 150), tab='quests', open=True, n=180,
+         quests={25: 3, 11: 7}, items={70: 0, 71: 0}, hold=[(8, 24, 'L')], press=[(f, 'Y') for f in range(30, 175, 14)],
+         page=[('hit', 30, 'qview:here'), ('hit', 78, 'qview:ready'), ('hit', 116, 'qview:list')]),
+    # a quest's page in 13th Street (2:2:16): The Gambler, its five cards with who drops them and where; a finger scrolls to the
+    # reward; BACK
+    dict(_V, k='32', name='QUESTS - a quest\'s own page', who='C', room=(2, 2, 16), at=(300, 150), tab='quests', open=True, n=180,
+         items={71: 0}, hold=[(8, 24, 'R')], press=[(f, 'Y') for f in range(34, 175, 14)],
+         page=[('questn', 26, 3), ('drag', 78, 104, 300, 330, 300, 150), ('hit', 140, 'quest:back')]),
+    # DROPS in the Buried Chamber (0:2:16): a kill goes on the large card; then a row tapped, its page, BACK: on the large card
+    dict(_V, k='33', name='DROPS - one large card, the others in rows', who='C', room=(0, 2, 16), at=(250, 150), tab='drops', open=True,
+         n=240, hold=[(20, 50, 'R')], press=[(f, 'Y') for f in range(56, 235, 12)],
+         page=[('cardn', 150, 5), ('hit', 190, 'enemy:back')]),
+    # TRACK on DROPS' large card in City of Haze's square (V34's 23, its moves and its bag: a Zombie drops the Hobo's Clothes,
+    # picked up at film frame 92): tracked at 24, four kills counted over the game, then GOT ONE
+    dict(_V, k='34', name='DROPS - TRACK on the large card, counted over the game', who='C', room=(1, 0, 19), at=(200, 150),
+         tab='drops', open=True, n=210, items={72: 0, 171: 0, 71: 0}, pre=['run %d' % CITY_WAIT],
+         hold=[(10, 35, 'R'), (85, 115, 'R'), (170, 200, 'R')],
+         press=[(40, 'Y'), (52, 'Y'), (64, 'Y'), (76, 'Y'), (120, 'Y'), (132, 'Y'), (144, 'Y'), (156, 'Y'), (205, 'Y')],
+         page=[('hit', 24, 'quick:171')]),
+    # FILTER in the Nation of Fools (5:0:28): all, QUEST ONLY (The Gambler's Diamond and Joker), MISSING (those and three
+    # pieces of clothing taken out of the bag). No Amanita from here on (71): with it Poison vs. Poison is done as the clip runs
+    dict(_V, k='35', name='DROPS - FILTER, quest drops and missing drops', who='J', room=(5, 0, 28), at=(250, 150), tab='drops', open=True,
+         n=180, items={85: 0, 88: 0, 71: 0, 203: 0, 217: 0, 244: 0}, hold=[(8, 26, 'L')], press=[(f, 'Y') for f in range(34, 175, 14)],
+         page=[('hit', 40, 'drops:filter'), ('hit', 95, 'drops:filter')]),
+    # the pink Q in Burnt Paradise (6:0:4), the Yoricks overhead: the Spade (The Gambler) and the New York Steak (Build Your
+    # Strength 2) marked in the rows; the Gorgon's page, BACK, its large card with Q x1
+    dict(_V, k='36', name='DROPS - the pink Q on drops a quest needs', who='C', room=(6, 0, 4), at=(200, 150), tab='drops', open=True, n=200,
+         quests={26: 3}, items={84: 0, 12: 0, 71: 0}, hold=[(8, 30, 'R')], press=[(f, 'Y') for f in range(40, 195, 14)],
+         page=[('cardn', 50, 5), ('hit', 100, 'enemy:back')]),
+    # the tab icons, a page each, in the Nest of Evil (9:0:42), Jonathan among the Cave Trolls (Dark Academy's rain, tried first,
+    # took half the GIF's size)
+    dict(_V, k='37', name='The tabs - an icon on each', who='J', room=(9, 0, 42), at=(420, 150), tab='mastery', open=True, n=170, items={71: 0},
+         hold=[(10, 30, 'L')], press=[(f, 'Y') for f in range(40, 165, 12)],
+         page=[('tabn', 32, 'quests'), ('tabn', 64, 'drops'), ('tabn', 96, 'talk'), ('tabn', 136, 'mastery')]),
+]
+
 MAIN = CLIPS
 if os.environ.get('SIZZLE_SET') == 'more':
     CLIPS, VERSION = MORE, '0.20'
@@ -829,6 +893,8 @@ elif os.environ.get('SIZZLE_SET') == 'one':
     CLIPS, VERSION, TITLES = ONE, '0.43', ONE_TITLES
 elif os.environ.get('SIZZLE_SET') == 'v59':
     CLIPS, VERSION, TITLES = V59, '0.59', V59_TITLES
+elif os.environ.get('SIZZLE_SET') == 'v64':
+    CLIPS, VERSION, TITLES = V64, '0.64', V64_TITLES
 OVERVIEW = 'png' if os.environ.get('SIZZLE_SET') == 'all' else 'jpg'   # the all-features reel: PNG and GIF only
 
 

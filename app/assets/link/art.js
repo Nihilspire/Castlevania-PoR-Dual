@@ -139,7 +139,7 @@
     }
     return button ? { x: x + (C - 3) * 8, y: y + (R - 3) * 8, w: 24, h: 24 } : null;
   };
-  /** The text box's back button alone, for the TALK tab, which has no text box (0.18, the user's). It is in the box's
+  /** The text box's back button alone, for the TALK tab, which has no text box (0.18). It is in the box's
    *  corner tiles (rows 9-11, columns 13-15), with the box's fill and bits of its border round it: only the button,
    *  the 19 x 18 pixels from (3, 5) of those 24 x 24, is drawn, at that place in the 24 x 24 square at x, y. */
   var backCv = null;

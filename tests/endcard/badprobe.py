@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""badprobe.py: where each of the user's test saves stands, for the bad ending (WSL python3, about a minute a
+"""badprobe.py: where each of the test saves stands, for the bad ending (WSL python3, about a minute a
 save). Copies each save's root to ~/por-work/badend/probe/<save>, loads its state 1 and prints the place,
 the boss flags (0x021119DC), the story flags (0x02111BB0 / B4), the mode, the level and the play time."""
 import os

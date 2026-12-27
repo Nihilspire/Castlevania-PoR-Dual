@@ -18,6 +18,7 @@ import http.server
 import json
 import os
 import shutil
+import subprocess
 import sys
 import threading
 import urllib.parse
@@ -113,6 +114,14 @@ def mock(minscale, fixed):
         boss += "  window.__run = %s; Native.run = function(){ return window.__run; };\n" % json.dumps(json.dumps(RUN[0]))
     if c.get('aim'):
         boss += "  Native.rightStick = function(){ return true; };\n"
+    if c.get('plan'):   # 0.64's: the app counts TRACK's target (plan_state, below) and keeps THE END's cards (no tab for them)
+        boss += ("""  window.__nplan = null; window.__plans = [];
+  Native.plan = function(){ return window.__nplan ? JSON.stringify(window.__nplan) : 'null'; };
+  Native.planSet = function(j){ window.__plans.push(['set', j]); };
+  Native.planReset = function(){ window.__plans.push(['reset']); };
+  Native.planInfo = function(n, o){ window.__plans.push(['info', n, o]); };
+  Native.saveCards = function(){}; Native.signedCards = function(){ return '[]'; }; Native.goneCards = function(){ return '[]'; };
+""")
     if c.get('full'):
         boss += ("""  window.__full = false; window.__cards = [];
   Native.saveCards = function(j){ window.__cards = JSON.parse(j); };
@@ -161,6 +170,44 @@ JS_HIT = """(function(name){ var h = __test.hits().filter(function(x){ return x.
 # the i-th DROPS card on show, top down (the one-screen GIF's 'cardn': the 2x page's cards aren't where lowxy puts them)
 JS_CARD = """(function(i){ var h = __test.hits().filter(function(x){ return x.card >= 0 && x.r[3] > 20; })
   .sort(function(a, b){ return a.r[1] - b.r[1]; })[i]; return h ? [h.r[0] + h.r[2] / 2, h.r[1] + h.r[3] / 2] : null; })"""
+
+# the i-th row of QUESTS' list on show, from the top (0.64: its rows are the unnamed areas inside the list's own)
+JS_QUEST = """(function(i){ var hs = __test.hits(), L = hs.filter(function(x){ return /^(q[.]|quests)/.test(x.scroll || ''); })[0];
+  if (!L) return null;
+  var h = hs.filter(function(x){ return !x.top && !x.scroll && x.act && !x.name && x.r[1] >= L.r[1] - 0.5 && x.r[1] + x.r[3] <= L.r[1] + L.r[3] + 0.5; })
+    .sort(function(a, b){ return a.r[1] - b.r[1]; })[i]; return h ? [h.r[0] + h.r[2] / 2, h.r[1] + h.r[3] / 2] : null; })"""
+
+# TRACK's target as the app keeps it (MainActivity.planSetNow, planFrame, planPush): the app's own TargetWatch run over the take's
+# RAM from the frame the page hands the target over (PlanFilm.java); per film frame its state for the page and the pin's lines
+PLAN = {'at': None, 'states': {}, 'name': '', 'odds': '', 'g': -1}
+
+
+def plan_set(j, g):
+    o = json.loads(j)
+    PLAN.update(g=o['g'], name=o.get('name', ''), odds=o.get('odds', ''), states={}, at=g - g % 4)
+    if o['g'] < 0:
+        return
+    cls = os.path.join(W, k, 'javac')
+    os.makedirs(cls, exist_ok=True)
+    here = os.path.dirname(os.path.abspath(__file__))
+    subprocess.check_call(['javac', '-nowarn', '--release', '8', '-encoding', 'UTF-8', '-d', cls,
+                           os.path.join(P, 'app', 'src', 'com', 'jack', 'pordual', 'TargetWatch.java'), os.path.join(here, 'PlanFilm.java')])
+    r = subprocess.check_output(['java', '-cp', cls, 'com.jack.pordual.PlanFilm', raw, str(o['g']), ','.join(str(i) for i in o['enemies']),
+                                 str(PLAN['at']), str(clips.gcount(c))], text=True)
+    PLAN['states'] = {int(a): json.loads(b) for a, b in (ln.split(' ', 1) for ln in r.splitlines())}
+
+
+def plan_at(g):
+    return PLAN['states'].get(g - g % 4) if PLAN['g'] >= 0 and g is not None else None
+
+
+def pin_of(s):
+    if not s or not PLAN['name']:
+        return None
+    h = max(0, s['heldNow'] if s['heldNow'] >= 0 else s['held'])
+    got = s['got'] >= 0 and h > s['held']
+    return [PLAN['name'], 'HELD %d' % h if h else 'NOT HELD',
+            'GOT ONE AFTER %d KILL%s' % (s['got'], '' if s['got'] == 1 else 'S') if got else 'KILLED %d' % s['kills'], PLAN['odds'], h > 0, got]
 
 
 def sig_schedule(rect, f0, f1, strokes, sub=1):
@@ -232,6 +279,7 @@ with sync_playwright() as p:
     drag = {}
     sigs = {}
     t_prev = 0
+    pins = []
     NF = clips.n_of(c)
     for f in range(NF):
         g = clips.gframe(c, f)
@@ -270,6 +318,13 @@ with sync_playwright() as p:
                     events['fingers'].append([f, v, xy[0], xy[1], 'tap'])
                 else:
                     errors.append('%d: no tap area %s on the page' % (f, e[2]))
+            if kind == 'questn' and e[1] == f:
+                xy = pg.evaluate('%s(%d)' % (JS_QUEST, e[2]))
+                if xy:
+                    pg.mouse.click(xy[0], xy[1])
+                    events['fingers'].append([f, v, xy[0], xy[1], 'tap'])
+                else:
+                    errors.append('%d: no quest row %d on the page' % (f, e[2]))
             if kind == 'cardn' and e[1] == f:
                 xy = pg.evaluate('%s(%d)' % (JS_CARD, e[2]))
                 if xy:
@@ -329,6 +384,17 @@ with sync_playwright() as p:
                 if f == e[2]:
                     pg.mouse.up()
                 events['fingers'].append([f, v, x, y, 'drag'])
+        if c.get('plan'):
+            for m in pg.evaluate('var p = window.__plans; window.__plans = []; p'):
+                if m[0] == 'set':
+                    plan_set(m[1], g)
+                elif m[0] == 'info':
+                    PLAN['name'], PLAN['odds'] = m[1], m[2]
+                else:
+                    errors.append('%d: RESET is not filmed' % f)
+            s = plan_at(g)
+            pg.evaluate('window.__nplan = %s' % json.dumps(s))
+            pins.append(pin_of(s))
         t_now = round((f + 1) * 1000 / 30)
         for vv, pp in pages.items():
             pp.clock.run_for(t_now - t_prev)
@@ -359,6 +425,13 @@ srv.shutdown()
 if DPR != 1:
     events['fingers'] = [[f, v, x * DPR, y * DPR, kind] if kind != 'tab' else [f, v, x, y, kind] for f, v, x, y, kind in events['fingers']]
 json.dump(events, open(os.path.join(out, 'events.json'), 'w'))
+if c.get('plan'):
+    json.dump(pins, open(os.path.join(W, k, 'pin.json'), 'w'))
+    was = None
+    for f, s in enumerate(pins):
+        if s != was:
+            print('%s %3d pin %s' % (k, f, s))
+        was = s
 print('%s: panel frames done, open changes %s, page errors %d' % (k, events['open'], len(errors)))
 if events.get('log'):
     print('   THE END:', ' | '.join('%d %s' % (f, s) for f, s in events['log']))

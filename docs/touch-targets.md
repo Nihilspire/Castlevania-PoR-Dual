@@ -1,6 +1,6 @@
 # Touch targets: a review (Dec 18, the source at 0.49)
 
-The user: "Do a review of touch targets sizes". Every tap area of the Link panel, the launcher and pause menu, and the
+Every tap area of the Link panel, the launcher and pause menu, and the
 pull tab, measured at each device's real size and density, against Android's 48 dp. Review only: nothing was
 changed for it, and nothing was run on a device. **0.50 made fixes 2, 5 and part of 6 and 10; 0.52 fix 4** ("Fixes"
 below).
@@ -157,14 +157,11 @@ SINGLE SCREEN, 2.5 on the Pocket S (worked out, not measured).
 
 ## Fixes, smallest change first
 
-**Made in 0.50** (the user's "For the DROPS, we can make it nested so tapping on the card opens it full panel, then
-you can tap the drop there to start tracking. Quest LOG we can increase the sizing a little bit to help. Let the panel
-scale up one more step"): 2 (the cap 4), 5 in another way (a card opens its enemy page, where each drop is a bar 48 dp
+**Made in 0.50:** 2 (the cap 4), 5 in another way (a card opens its enemy page, where each drop is a bar 48 dp
 or more), 6 in part (rows 15 page px; a tap acts where the finger went down), and 10's `tabtap.py` layouts (the
 Konkr's and the Pocket S's drawers and DOMINUS). The rest stand. The numbers above are 0.49's.
 
-**Made in 0.52** (the user's "Let's make the TRACK auto pin to game screen. Remove the lowest menu and add the buttons
-needed for tracking and reset to the large card of the monster inside"): 4 the second way. The PLANNER view is gone:
+**Made in 0.52:** 4 the second way. The PLANNER view is gone:
 RESET and STOP are plates beside BACK on the enemy page (TAB SIZE's height, tap areas 48 dp or more, `tabtap.py`), and
 TRACK is the drop's whole bar (48 dp or more, as 0.50's). The PLANNER rows in the table above no longer exist.
 

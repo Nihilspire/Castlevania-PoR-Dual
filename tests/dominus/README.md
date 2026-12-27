@@ -13,7 +13,7 @@ edge; the other modes have no such page, and the map stands alone there, halfway
 **WIDE SINGLE SCREEN** (0.11): the game at 16:9 fills the main display; L2 or the pull tab slides
 DOMINUS's column in from the right as a drawer, the panel over the map. R2 does nothing there.
 
-In both the panel draws at 3x (`LinkBridge.minScale`; the user found 2x unreadable on the 1920 x 1080
+In both the panel draws at 3x (`LinkBridge.minScale`; 2x can't be read on the 1920 x 1080
 display): the drawer a 256 x 360 page, DOMINUS 256 x 180, in the page's short layout (0.61: plain tab plates, a thin
 frame, no text box but for a shop's warning, no back button, `LinkBridge.fixed`).
 

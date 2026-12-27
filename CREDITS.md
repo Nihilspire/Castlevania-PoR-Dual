@@ -19,6 +19,8 @@ source with the changes in `native/seedless-dual.patch` (the wide picture, rewin
 `native/rcheevos` with the disc, zip and encrypted hashing left out. The app's glue (`native/ra.c`) follows
 upstream SeedlessDS's `ra_client.c` (GPL-3.0-or-later). Not affiliated with RetroAchievements.org.
 
+**The graphics modes** (0.66, `native/gfx`): Khronos's OpenGL ES 3 headers (MIT, `native/gfx/khr`).
+
 **Game data formats** from LagoLunatic's **DSVEdit** (https://github.com/LagoLunatic/DSVEdit) and its
 RAM map. Quest hints from the Castlevania Wiki and the GameFAQs guides by Nyst and Crypt
 (see `research/por-research-notes.md`).

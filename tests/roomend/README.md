@@ -1,6 +1,6 @@
 # Room ends with 3D scenery in perspective (0.20)
 
-The showcase reel's clip 12 (2026-12-03, the user: "the background runs out and its black background"): at
+The showcase reel's clip 12 (2026-12-03) showed a black strip where the scenery ends: at
 Dark Academy 8:0:3's right end, WIDE moved the floor and the wooden end wall the full shift (43 px) but left
 the grey walls and pillars where the game's camera put them, so about 29 columns of the right side were
 black. The game's own screen has none. Results and the fix: `docs/widescreen.md` "0.20" and
@@ -77,3 +77,7 @@ makes its own copies. Pictures are game art: they stay in `~/por-work/roomend`.
 area 8 sector 020f0748`; the second word says where it came from (`object` since 0.53, `learnt`, `room` its own from
 before, `sector` its sector's, `none`). `POR_WIDE_NOKTABLE=1` learns it as 0.20-0.52 did.
 `POR_WIDE_NOPERSP=1` turns the perspective move off (0.19's picture where K wasn't known).
+
+**Since 0.65** the walls at a right end rest at the last fraction of the stop pixel (`docs/widescreen.md` "0.65"), while `endref.sh`
+holds the game's camera at its start: `endcmp.py` and `colcheck.py` show up to a pixel's difference all over the walls there. For the
+walls standing still use `../shake/shake.py`.

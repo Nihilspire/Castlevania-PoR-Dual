@@ -5,8 +5,8 @@
 #
 # README.md = the project's RELEASE.md as it is now (the players' page; GitHub shows it), DEVELOPMENT.md = the
 # project's README.md (build, test, changes), LICENSE = GPL-3.0. Left out: the Link and Guide apps with their builds,
-# tests and icons (the user: "Only include DUAL for now"), RELEASE-discord.txt, out/ (prebuilt, in .gitignore), and
-# CLAUDE.md (the sessions' notes, with a Windows path and device serials; the user's "Yes, remove it", Dec 11).
+# tests and icons (the repo holds the Dual alone), RELEASE-discord.txt, out/ (prebuilt, in .gitignore), and
+# CLAUDE.md (the sessions' notes, with a Windows path and device serials).
 # The source zip is make_source_zip.py's, which refuses keys and passwords; this only takes files away and renames,
 # then checks again for key files and the ROM's kinds of files.
 set -euo pipefail
@@ -23,7 +23,7 @@ cp -a "$T/por-dual/." "$OUT/"; rm -rf "$T"
 cd "$OUT"
 rm -rf linkapp guideapp tests/link tests/guide tools/icon/link-lab out
 rm -f tools/build_link_apk.sh tools/build_guide_apk.sh tools/guide_page.sh RELEASE-discord.txt CLAUDE.md
-# No CLAUDE.md on GitHub, ever (the user, Dec 16: "There should be no claude.md in github ever"): Claude's notes at
+# No CLAUDE.md on GitHub, ever: Claude's notes at
 # any depth and in any case (CLAUDE.md, CLAUDE.local.md, any claude*.md, a .claude folder) are left out, and the zip
 # is checked for them again at the end.
 cl=$(find . \( -iname 'claude*.md' -o -iname '.claude' \) -print)

@@ -1,9 +1,8 @@
 # DROPS: HIGHLIGHT LAST KILL and HELD DROPS IN GREEN (0.34; skill drops 0.35)
 
-The user's requests (Dec 6): "an option toggles on that will auto highlight the last enemy killed in DROPS tab. The
-player can still selection others and scroll but this would make grinding easier as you can see the drop rates", then
-"highlight if the player has that drop in their inventory, like change the text color to green or something. Also be a
-toggable option".
+Two settings for DROPS (0.34), each ON or OFF. HIGHLIGHT LAST KILL picks the enemy killed last and scrolls to its card, so
+that its drop rates stay in view while you farm it (the others can still be picked, and the list still scrolls). HELD
+DROPS IN GREEN shows the name of a drop you hold or wear in green.
 
 ## What the page does (`app/assets/link/app.js`)
 
@@ -23,7 +22,7 @@ toggable option".
   - **Skill drops (0.35):** a drop with global id 0x150 (336) or more is a skill, index id - 0x150: Jonathan's
     sub-weapons below 0x27, Charlotte's spells from 0x27. It is held once owned: the owned-skills counts (0x02111A6C,
     a 4-bit count per skill for both characters, the same `owned()` MASTERY uses). 0.34 left all 20 skill drops
-    white (the user saw Summon Skeleton white in the 0.34 GIF 23).
+    white (Summon Skeleton is white in the 0.34 GIF 23).
 - **Settings:** SETTINGS > HIGHLIGHT LAST KILL and HELD DROPS IN GREEN, both ON at first. They are the prefs
   `followKills` and `markHeld`, which the page reads through `Native.followKills()` / `Native.markHeld()`. A page
   without them (the Link, the Guide) has both off.

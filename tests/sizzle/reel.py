@@ -5,7 +5,7 @@
   gif     each clip's GIF alone (the second takes: SIZZLE_SET=more, --work ~/por-work/reel-more)
   reel    the title card, every clip cross-faded, 00 Overview.jpg
   all     make, then reel
-Writes WORK/config.json from clips.py: the band titles are clips.TITLES (the user's; the 2026-12-03 untitled cut had
+Writes WORK/config.json from clips.py: the band titles are clips.TITLES (the 2026-12-03 untitled cut had
 none, a blank band), the file names each clip's `name` (what it shows), the subtitle clips.SUBTITLE; the
 game's 8 px font (font.py); the title card's
 picture is the launcher's night castle (app/assets/menu/scene.js, drawn in code, not game art), taken

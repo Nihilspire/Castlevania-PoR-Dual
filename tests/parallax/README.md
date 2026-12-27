@@ -1,6 +1,6 @@
 # Backgrounds and parallax (0.11)
 
-The user's report: City of Haze's sky "doesn't stretch the full wide render". Found and fixed in the core
+City of Haze's sky stopped short of the wide picture's edges. Found and fixed in the core
 (`gpu3d/wide3d.c`); `docs/widescreen.md` "0.11". Run from WSL with the material in `~/por-work` (see
 `CLAUDE.md`); copies of the scripts kept here, as run in `~/por-work/show` and `~/por-work/edge`.
 

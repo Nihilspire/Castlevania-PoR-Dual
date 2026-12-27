@@ -8,7 +8,7 @@ them), its window.Host a stand-in for MainActivity.Host (as tests/sizzle/menu.py
 inside that APK (assets/menu, unpacked to WORK/menu-X.Y), else the source tree's; the footer's version is the APK
 name's, or MainActivity's VERSION.
 
-Stand-ins, never the user's own: the Europe ROM in, three save states with made-up dates (their pictures are frames of
+Stand-ins, never a player's own: the Europe ROM in, three save states with made-up dates (their pictures are frames of
 the 0.34 showcase GIFs, ~/por-work/reel-34, cut to RGB565 as Native.stateShot keeps them), RetroAchievements logged in
 as PLAYER with RA's public set 9407 and the showcase reels' made-up unlocks (tests/sizzle/clips.py; the set and its
 badges in ~/por-work/reel-new/ra). The text in Roboto, the Duo's sans-serif (pulled from the Duo for the reels into
@@ -55,11 +55,11 @@ W, H = 1920, 1080
 menu, version = A.menu, A.version
 if A.apk:
     version = version or re.search(r'(\d+\.\d+)\.apk$', A.apk).group(1)
-    menu = os.path.join(A.work, 'menu-' + version)
+    at = os.path.join(A.work, 'menu-' + version); menu = os.path.join(at, 'menu')   # link/screen.js beside it (0.66: SCREEN LOOK)
     with zipfile.ZipFile(A.apk) as z:
         for n in z.namelist():
-            if n.startswith('assets/menu/') and not n.endswith('/'):
-                p = os.path.join(menu, n[len('assets/menu/'):])
+            if n.startswith(('assets/menu/', 'assets/link/')) and not n.endswith('/'):
+                p = os.path.join(at, n[len('assets/'):])
                 os.makedirs(os.path.dirname(p), exist_ok=True)
                 with open(p, 'wb') as f:
                     f.write(z.read(n))
@@ -221,8 +221,12 @@ PAGES = [
      BASE, [('to', 'SAVE STATES'), ('pad', 'ok'), ('pad', 'ok')], 'PRESS AGAIN TO LOAD SLOT 1'),
     ('05 SETTINGS', 'SETTINGS as the app starts (0.58: in pages), no card signed yet.',
      BASE, SETTINGS, 'CONTROLLER BUTTONS'),
-    ('05a SETTINGS, PICTURE', 'PICTURE: SCREEN LAYOUT at WIDE, with its BORDERS row, SMOOTH PICTURE.',
+    ('05a SETTINGS, PICTURE', 'PICTURE: SCREEN LAYOUT at WIDE, with its BORDERS row, SMOOTH PICTURE, SCREEN LOOK, GRAPHICS.',
      dict(BASE, wideShape='16:9'), SETTINGS + [('to', 'PICTURE'), ('pad', 'ok')], 'BORDERS: GILDED FRAME'),
+    ('05a2 SETTINGS, PICTURE, SCREEN LOOK', 'PICTURE with SCREEN LOOK at CRT CURVED: the look over the page (0.66).',
+     dict(BASE, wideShape='16:9', screen='crt'), SETTINGS + [('to', 'PICTURE'), ('pad', 'ok'), ('to', 'SCREEN LOOK')], 'SCREEN LOOK: CRT CURVED'),
+    ('05a3 SETTINGS, PICTURE, GRAPHICS', 'PICTURE > GRAPHICS: the two modes the GPU draws, HD-2D LIGHT on (0.66; SMOOTH ART gone since 0.69).',
+     dict(BASE, gfxLight=True), SETTINGS + [('to', 'PICTURE'), ('pad', 'ok'), ('to', 'GRAPHICS'), ('pad', 'ok')], 'HD-2D LIGHT: ON'),
     ('05b SETTINGS, GAMEPLAY', 'GAMEPLAY: BOSS HELP, REWIND and SISTERS ON CONTROLLER.',
      BASE, SETTINGS + [('to', 'GAMEPLAY'), ('pad', 'ok')], 'BOSS HELP: HP BAR AND HINTS'),
     ('05c SETTINGS, LINK PANEL', 'LINK PANEL: the panel ON or OFF, TAB SIZE and the two DROPS settings.',

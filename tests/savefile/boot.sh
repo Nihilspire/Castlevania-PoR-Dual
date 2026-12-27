@@ -9,7 +9,7 @@
 #     loads with the time just saved;
 #   - DUO_SAV=path (optional; a real .sav from another emulator, kept outside the tree): imported, then booted
 #     against the same file given to the core raw: the same SELECT DATA and the same memory after file 1. A .sav
-#     with no games in it (all six slots NEW GAME, as the one beside the user's ROM on the Duo, Dec 9) must be
+#     with no games in it (all six slots NEW GAME, as one found beside a ROM on the Duo, Dec 9) must be
 #     refused, and the core reading it raw must find no saved game.
 # Usage: DUO_SAV=~/por-work/import/duo.sav bash tests/savefile/boot.sh     (WSL; about 4 minutes under qemu)
 # Pictures (game art) and memory dumps stay in ~/por-work/savefile.

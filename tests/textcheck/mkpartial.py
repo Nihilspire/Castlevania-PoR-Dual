@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mkpartial.py IN.bin OUT.bin: a RAM dump like the user's 0.11 report (MASTERY: Knife and Axe owned,
+"""mkpartial.py IN.bin OUT.bin: a RAM dump like the one 0.11's overlaps showed with (MASTERY: Knife and Axe owned,
 Knife 6 SP, Axe 0), from the new game's dump: the owned nibbles of skills 10 (Knife) and 11 (Axe) and
 their SP."""
 import sys

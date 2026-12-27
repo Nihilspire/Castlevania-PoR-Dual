@@ -120,7 +120,7 @@ final class BossBars {
     /** The pin's top under `bars` bars all shown: the most it goes down. (Not an overload of pinTop(long): an int
      *  time would pick it.) */
     static float pinLowest(int bars) { return TOP + (ROW + GAP) * bars; }
-    /** The pin's top now (0.47; the user: "Check to see interaction when a boss HP bar is also up"): under the lowest bar
+    /** The pin's top now (0.47), for a pin and boss bars up at the same time: under the lowest bar
      *  shown, each bar holding its row by its alpha, so the pin slides down as a bar pops up (POP_MS) and back up as the
      *  bottom one fades (FADE_MS, or FADE_DEAD_MS after DEFEATED) instead of jumping a row when a bar is dropped
      *  (Ecclesia's 0.18 counts the bars). A bar shown whole is never under it: bar i holds TOP + (ROW + GAP) * i to

@@ -1,7 +1,7 @@
 # TALK tab (0.18)
 
 The panel's TALK tab shows what the pause menu's TALK command would say now (`app/assets/link/app.js`, section
-"TALK"; the conversations parsed by `POR.speeches` in `por.js`). The user's layout: that talk only (no list of those
+"TALK"; the conversations parsed by `POR.speeches` in `por.js`). It shows that talk only (no list of those
 heard before, no text box under the page), each speech with its speaker's portrait (Jonathan's on the right,
 Charlotte's on the left, mirrored to face the text; `docs/panel-art.md` "Dialogue portraits"). When the game would
 pick at random, the tab shows one of the talks it picks from, picked again on a room change, the panel opening or a

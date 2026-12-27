@@ -2,8 +2,8 @@
 feature's name in the game's lettering in the band between them. Guide: 11-showcase-reel.md. Python 3, PIL, ffmpeg, gifsicle.
 
 Portrait of Ruin Dual's copy of Dual Playbook/templates/showcase/duo_reel.py. One change: a clip is
-[k, title, name]; the title goes in the band (empty: a blank band, for the first scene grab before the user
-picks the words), the name in the file names. Temp files per clip under /tmp/duo_reel_por_*.
+[k, title, name]; the title goes in the band (empty: a blank band, for a first scene grab before the
+words are picked), the name in the file names. Temp files per clip under /tmp/duo_reel_por_*.
 
   python3 duo_reel.py sheet CONFIG.json OUTDIR            a contact sheet per clip, to check the takes first
   python3 duo_reel.py make  CONFIG.json OUTDIR [clip...]  each clip: PNG still, MP4 (30 fps), GIF (540 wide, 15 fps)
@@ -139,8 +139,8 @@ def gif(a):
 
 
 def gifstill(a):
-    """the GIF and the still PNG, no MP4 (Portrait of Ruin Dual's all-features reel, 2026-12-10: the user's "Include png
-    and gif, no mp4 file, except for the combination reel")"""
+    """the GIF and the still PNG, no MP4 (Portrait of Ruin Dual's all-features reel, 2026-12-10, whose one
+    video is the reel itself)"""
     r = gif(a); k, title, nm, out = a[1:]; c = Clip(k, title)
     c.at(c.m.get('still', .5)).save(os.path.join(out, name(k, nm)) + '.png'); return r
 

@@ -1,7 +1,7 @@
 # The room scan: every room in WIDE (0.14 DEV, fixes in 0.15)
 
-_2026-12-02. The user's ask: "Make a separate dev build that allows for god mode and phasing so enemies
-don't interrupt the test. Then scan each room with it to check rendering at WIDE mode."_
+_2026-12-02. Does WIDE draw every room right? A DEV build with GOD and PHASE walks through all of them, so that no enemy
+and no wall stops the scan._
 
 Every room of every area was visited with the DEV build's GOD and PHASE on, in WIDE (`wide 43`,
 `edges 1`, the gilded border), and panned end to end on each of its screen rows. Each wide picture was
@@ -170,7 +170,7 @@ That is why most of the remaining `truth` flags are in rooms of class A (below).
 - **`black` / `blackcols` (83 shots, 38 rooms)**: read in 0.15 as real dark places in the room.
   - Forest of Doom sector 1's and Dark Academy's doorways and walls (7:1:5-8, 7:1:18-19, 8:0:3,
     8:2:2-25, …).
-  - **Wrong for most of them, found 2026-12-03 (the showcase reel's clip 12; the user saw it).** At 8:0:3's
+  - **Wrong for most of them, found 2026-12-03 (the showcase reel's clip 12).** At 8:0:3's
     right end the game's own screen has no black: the pillars and grey walls (3D in perspective) stayed put
     while the room moved, and 29 columns of the right side stayed empty. Rechecked column by column against
     the game's own screens, 27 of 90 room ends in these rooms had columns black where the game's screen
@@ -222,8 +222,7 @@ where the game's screen isn't is a fault (`endcol.py`).
 
 ## 0.36: every width the app can pick (3:2, 16:10, 5:3)
 
-The user (Dec 9): "Can we adapt the Wide screen rendering to suppor 3:2 as well, without issues? Kinda of like how
-Secret of Mana will auto select widescreen rednering aspect based on used screen when toggled". Since 0.36 WIDE
+WIDE took its width from the screen's shape first in Secret of Mana Dual. Since 0.36 it does here too: it
 picks the widest of 43 (16:9), 32 (5:3), 26 (16:10), 16 (3:2) and 0 (4:3) px a side that fits the game's view
 (`MainActivity.wideFit`); 0.6-0.35 always used 43, so every fix since 0.6 had been checked at 43 only. The code
 reads the width generically; the scan proves it. Same DEV driver (0.35's library), same script but for `wide`
@@ -359,7 +358,7 @@ doors-only scan (tags `d43` / `p43`, `d16` / `p16`):
 
 `cheats/engine.c` `por_gdraw_frame` and `por_gdraw_ov0_frame` widen the -64..0x140 bound of the generic draws
 (0x021DB0A4, the one most enemies and objects use, and 23 of its 24 copies) by WIDE's reach (`docs/widescreen.md`
-"objects drawn by the generic draws"). The user saw the butcher's room's carcasses (1:0:3) pop in at a room's end on
+"objects drawn by the generic draws"). The butcher's room's carcasses (1:0:3) popped in at a room's end on
 0.42. The scan run again against 0.42's scan (tags `gd43` / `p43`, `gd16` / `p16`).
 
 **The first version's scan found a fault.** It widened all 25 in place. Its scan changed the game's own screen in 20
@@ -634,3 +633,11 @@ layer no other screen can confirm.
   - 9:0:36, 9:0:51, 9:0:61 2x1: k3, k4 truth-left [-]
 - **10 Boss Rush**
   - 10:2:5 2x1: k1 sh 27 truth-right [-]
+
+## 0.65 (Dec 23): walls and screen shakes at a room's end
+
+All 806 rooms at 43, 26, 32 and 16 a side against the kept scans (`n43`, `n16`, `k26`, `k32`): 62, 61, 61 and 61 of 3,709 shots changed,
+37 are another frame (the kept scans are older than 0.62's lines), no crash. Changed: Dark Academy 8:0 and 8:2 and Forest of Doom 7:1 at
+their right ends (the walls), City of Haze 1:0:1, the Keep's bridge 0:9:3, a few pixels of 3D in 7:0:5 and 3:1:21, and one column at the
+left edge of 2:1:16 and 8:2:20: a dark strip in a shake, gone. 0:10:18 and 0:11:3 are 0.62's. The new scans are kept as `q43`, `q16`, `q26`, `q32`. Two
+scans can run at once (`--root` with a copy of `root`, `--jobs 9` each: 7 1/2 minutes a pair).

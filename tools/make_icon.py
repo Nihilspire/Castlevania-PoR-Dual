@@ -1,5 +1,5 @@
 # The adaptive app icon of Portrait of Ruin Dual and Portrait of Ruin Link (only the word differs), in the
-# family's format (the user's Pixel Icon Lab icons for Tomb Raider and Shantae, after Spyro 2 Link's
+# family's format (the Pixel Icon Lab icons of Tomb Raider and Shantae, after Spyro 2 Link's
 # tools/make_icon.py): a 54 x 54 pixel grid (2 dp a pixel), pixel art of something from the game over a
 # five-step banded background, DUAL or LINK in pixel letters across the bottom, a monochrome layer for
 # themed icons. The art is one of the game's cursed paintings: a gilded frame round a moonlit castle,

@@ -1,4 +1,4 @@
-# Portrait of Ruin Dual 0.64
+# Portrait of Ruin Dual 0.70
 
 *Castlevania: Portrait of Ruin* (Nintendo DS, USA or Europe) companion application: A guide panel slides out over the screen with information taken from the running game's RAM addresses. It shows what the game keeps to itself or allows for easier access to the information:
 Sub-weapon mastery, what each of Wind's quests needs and where to find it, and every enemy's drops with your real chance of getting them, a dialogue log and some more improvements (Like widescreen support).
@@ -16,6 +16,9 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 - **Five screen layouts,** Original, Swapped, Wide Rendering, Wide Rendering Single screen and Dominus. Supports single screen handhelds.
   
   <img width="540" height="605" alt="04 Screen modes - Original, Swapped, Wide, Dominus, Wide Single Screen" src="https://github.com/user-attachments/assets/12a60611-29da-44e2-a0f8-9414afa9127c" />
+
+- **Screen looks and graphics effects:** make every screen look like an LCD or a CRT (SCREEN LOOK), draw the 3D scenery at your
+  screen's resolution (SHARP 3D), and have lamps, candles and spells light the room (HD-2D LIGHT). All off until you turn them on.
 
 - **MASTERY:** each sub-weapon you own, its SP against what mastering it takes, and the enemy in the current area worth the most
   SP.
@@ -78,7 +81,7 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 
 
 ## What you need
-- **Android 8.0 or newer**, 64-bit (arm64-v8a).
+- **Android 8.0 or newer**, 64-bit (arm64-v8a). SCREEN LOOK and GRAPHICS need Android 10 or newer.
 - **Two screens** for the two-screen layouts. Playtested with the Retroid Pocket Duo and Microsoft Surface Duo. On one-screen devices it starts in WIDE
   SINGLE SCREEN; DOMINUS works there too (see Screens).
 - **Your own *Castlevania: Portrait of Ruin* (USA or Europe) game file:** a plain `.nds` file, not zipped, 64 MB.
@@ -88,7 +91,7 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
 - **For RetroAchievements:** the Europe ROM, an internet connection and a RetroAchievements.org account.
 
 ## Install
-1. Download `Portrait.of.Ruin.Dual.0.64.apk` from the Assets of
+1. Download `Portrait.of.Ruin.Dual.0.70.apk` from the Assets of
    [the latest release](https://github.com/Nihilspire/Castlevania-PoR-Dual/releases/latest).
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
@@ -169,6 +172,10 @@ of each course.
   - **BORDERS** (WIDE and WIDE SINGLE SCREEN): GILDED FRAME, STONE or ROOM MIRRORED, for rooms one screen wide and for
     menus. Default GILDED FRAME.
   - **SMOOTH PICTURE:** ON or OFF. Default OFF.
+  - **SCREEN LOOK:** OFF, LCD GRID, CRT CURVED or CRT FLAT, over both screens, the panel and the menus. Default OFF.
+  - **GRAPHICS:** two effects for the game's picture, each ON or OFF. Default OFF. If the game runs slowly with one on, turn it off again.
+    - **SHARP 3D:** 3D scenery and enemies at your screen's resolution instead of the DS's.
+    - **HD-2D LIGHT:** lamps, candles and spells light the room around them, with fog, dust and glow to suit the place.
 - **GAMEPLAY:**
   - **BOSS HELP:** HP BAR AND HINTS (default), HP BAR ONLY (the bars over the game, the panel left alone), or OFF.
   - **REWIND:** ON or OFF. Default ON. Off, nothing is kept for rewinding.
@@ -207,7 +214,7 @@ of each course.
 - **CONTINUE** starts where you left off: the app saves your place when it goes to the background.
 - **SAVE STATES:** four slots, each with a picture and the date. Press SAVE or LOAD, then again to confirm.
 - **Quick save and load** (L3 / R3) use a separate slot. L3 + L1 and L3 + L2 save and load slot 1.
-- **Rewind** (L3 + X held) doesn't undo the game's own save at a statue. Loading a state forgets what can be rewound.
+- **Rewind** (L3 + X held) goes back about half as far with a GRAPHICS effect on. It doesn't undo the game's own save at a statue. Loading a state forgets what can be rewound.
 - **USA and Europe:** the game's own save is shared, so a USA save file carries on in the Europe game. Save states
   belong to one or the other: changing the ROM to the other region puts the current states away and brings back that
   region's.
@@ -245,6 +252,7 @@ SETTINGS > RETROACHIEVEMENTS: turn it ON, then LOG IN with your RetroAchievement
 ## Known issues
 - No wireless: the DS's local wireless features are left out of this build. Low importance.
 - WIDE: one Forest of Doom room's scenery doesn't quite line up at the room's end.
+- SCREEN LOOK: at some screen sizes a few of LCD GRID's lines are fainter than the rest, and colours can come out a little brighter or darker.
 - The Sisters' mode in WIDE: the cursor, like a finger, only reaches the middle of the picture, the part the DS shows.
 - Save states made before 0.33 keep a picture with red and blue swapped until you save over that slot.
 - RetroAchievements: unlocks made offline wait in memory; if the app is closed before the connection comes back,
@@ -252,7 +260,7 @@ SETTINGS > RETROACHIEVEMENTS: turn it ON, then LOG IN with your RetroAchievement
 
 ## Source and licence
 Portrait of Ruin Dual is free software under the GNU General Public License, version 3 or later (`LICENSE`). The
-source for this version is this repository, and `Portrait.of.Ruin.Dual.0.64.source.zip` beside the APK.
+source for this version is this repository, and `Portrait.of.Ruin.Dual.0.70.source.zip` beside the APK.
 `DEVELOPMENT.md` says how to build it.
 
 ## Credits

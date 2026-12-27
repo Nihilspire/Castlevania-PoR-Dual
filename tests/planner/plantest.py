@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """PLANNER (0.47) on the panel page, in headless Chromium, fed tests/lastkill's RAM dumps of real kills (WSL python3;
-README.md here). The user: "Let's add the planner tab from Dawn of Sorrow and OoE to this game", then "let it start
-by tapping on a drop listed in the DROP tab instead of its own tab".
+README.md here). The planner of the DS Castlevania Duals; in this one a tap on a drop on
+DROPS starts it, and it has no tab.
 
   python3 tests/planner/plantest.py ROM LASTKILL_DUMPS [--java=CLASSDIR] [PICDIR]
 
 Two pages, each with real pointer taps on the DROPS cards (0.50: a card opens its enemy page) and the drops there
-(0.52, the user: "Let's make the TRACK auto pin to game screen. Remove the lowest menu and add the buttons needed for
-tracking and reset to the large card of the monster inside": no planner view; TRACK on a drop's bar, RESET and STOP
+(0.52, a page less to go through and the pin with no
+button for it: no planner view; TRACK on a drop's bar, RESET and STOP
 beside BACK on the enemy page, the app showing every target over the game):
   A. the Link's (no Native.plan: the page counts by its own polls), its count after every poll checked against the
      app's own counter (TargetWatch, run by TargetWatchTest --seq from CLASSDIR) over the same dumps: real kills,

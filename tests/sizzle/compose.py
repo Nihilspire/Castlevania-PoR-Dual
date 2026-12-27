@@ -191,7 +191,7 @@ def caption_plate(text, maxw=212):
 
 
 def boss_plate(value):
-    """0.39's GIF (the user: "Put what option is current enabled in the upper left in a box"): BOSS HELP's value
+    """0.39's GIF (a box at the upper left that says which option is on): BOSS HELP's value
     as the menu words it, 'BOSS HELP' over it at 3x in lilac and the value at 4x in gold, wrapped at spaces to 196
     px, so the plate stays in WIDE's left strip (its right edge at about 242, the HUD from about 264)"""
     def line(t, sc):
@@ -442,6 +442,51 @@ def with_bosses(img, f, src_w):
     return out.convert('RGB')
 
 
+# TRACK's box (0.47; ScreenView.drawPin) from what the app's TargetWatch counted (panel.py's pin.json): in the bars' column,
+# 4 DS px down with no fight, 21 tall, lilac edge; the name in gold bold 7 px (letter spacing 0.04), what you hold at the
+# right; under it the kills (green once a copy came) and the odds where they fit
+PIN = json.load(open(os.path.join(W, k, 'pin.json'))) if c.get('plan') else None
+
+
+def with_pin(img, f, src_w):
+    p = PIN[f] if PIN else None
+    if not p:
+        return img
+    w, h = img.size
+    px = min(w / src_w, h / 192)
+    L, T = (w - src_w * px) / 2, (h - 192 * px) / 2
+    ex = max(0.0, round((src_w - 256) / 2))
+    right, left = src_w - 4.0, max(ex + 184.0, src_w - 4.0 - 124.0)
+    if right - left < 48:
+        left = right - 48
+    left, right, pad, top = L + left * px, L + right * px, 3 * px, T + 4 * px
+    bottom = top + 21 * px
+    o = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(o)
+    sw = max(1, round(px * 0.75))
+    d.rectangle([left, top, right, bottom], fill=(0x0A, 0x09, 0x20, 0xC0))
+    d.rectangle([left - sw / 2, top - sw / 2, right + sw / 2, bottom + sw / 2], outline=(0xB4, 0xA6, 0xFF, 255), width=sw)
+    fn, fh, sp, inner = roboto(7 * px, True), roboto(7 * px, False), 0.04 * 7 * px, right - left - 2 * pad
+    name, held, kills, odds, has, got = p
+
+    def cut(s, fo, s0, room):
+        if text_w(s, fo, s0) <= room:
+            return s
+        while len(s) > 1 and text_w(s + '..', fo, s0) > room:
+            s = s[:-1]
+        return s + '..'
+    hw = text_w(held, fh, 0)
+    draw_text(d, left + pad, top + 8 * px, cut(name, fn, sp, inner - hw - 4 * px), fn, sp, (0xE8, 0xC1, 0x5A, 255))
+    draw_text(d, right - pad - hw, top + 8 * px, held, fh, 0, (0x78, 0xD8, 0x88, 255) if has else (0x78, 0x80, 0xA0, 255))
+    kw, ow = text_w(kills, fh, 0), text_w(odds, fh, 0)
+    draw_text(d, left + pad, top + 17 * px, cut(kills, fh, 0, inner), fh, 0, (0x78, 0xD8, 0x88, 255) if got else (0xF2, 0xF0, 0xFF, 255))
+    if not got and odds and kw + 6 * px + ow <= inner:
+        draw_text(d, right - pad - ow, top + 17 * px, odds, fh, 0, (0xB8, 0xC4, 0xE0, 255))
+    out = img.convert('RGBA')
+    out.alpha_composite(o)
+    return out.convert('RGB')
+
+
 def with_caption(top, f):
     p, a = caption_at(f)
     if p is None:
@@ -632,7 +677,8 @@ for f in range(NF):
     if SIS and mode == 'wide':   # the ring under the bars and the OSD, as ScreenView.onDraw
         top = with_cursor(top, f, wide.width)
     if mode in ('wide', 'swapped'):
-        top = with_messages(with_bosses(top, f, wide.width if mode == 'wide' else 256), f, wide.width if mode == 'wide' else 256)
+        sw_ = wide.width if mode == 'wide' else 256
+        top = with_messages(with_pin(with_bosses(top, f, sw_), f, sw_), f, sw_)
     elif mode in ('original', 'wideswap'):
         lw = wide.width if mode == 'wideswap' and clips.VERSION < '0.36' else 256
         low = with_messages(with_bosses(low, f, lw), f, lw)

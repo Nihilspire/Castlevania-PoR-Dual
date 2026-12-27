@@ -50,7 +50,9 @@ CC := clang --target=aarch64-linux-android23 --sysroot=$(SYS)
 CFLAGS := $(CFLAGS_COMMON) -DANDROID -ffunction-sections -fdata-sections -fvisibility=hidden \
     -isystem $(SYS)/usr/include
 EXTRA_OBJS :=
-APP_SRCS := rom_plain.c nowifi.c porjni.c ra.c rajni.c
+APP_SRCS := rom_plain.c nowifi.c porjni.c ra.c rajni.c gfxjni.c gfx/por_gl.c gfx/look.c
+# 0.66: Khronos's GLES3 headers (native/gfx/khr); the functions are looked up at run time
+CFLAGS += -I$(NATIVE)gfx/khr
 CORE_SRCS += platform/android/audio.c
 endif
 
@@ -88,6 +90,15 @@ $(OBJDIR)/lua/%.o: $(LUA)/%.c
 $(OBJDIR)/zlib/%.o: $(ZLIB)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) -O2 -fPIC -w -I$(ZLIB) -c -o $@ $<
+
+# 0.66: what the graphics are made of besides their own .c (a changed shader or frame layout must not leave an old object)
+$(NATIVE)/gfx/glsl.h $(NATIVE)/gfx/look_glsl.h &: $(NATIVE)/gfx/shaders.glsl $(NATIVE)/../app/assets/link/screen.js
+	python3 $(ROOT)/tools/mkglsl.py
+	touch $(NATIVE)/gfx/glsl.h $(NATIVE)/gfx/look_glsl.h
+$(OBJDIR)/app/gfx/look.o: $(NATIVE)/gfx/look.h $(NATIVE)/gfx/look_glsl.h
+$(OBJDIR)/app/gfx/por_gl.o: $(NATIVE)/gfx/por_gl.h $(NATIVE)/gfx/glsl.h $(NATIVE)/porcap.h
+$(OBJDIR)/app/gfxjni.o: $(NATIVE)/gfx/look.h $(NATIVE)/gfx/por_gl.h $(NATIVE)/porcap.h
+$(OBJDIR)/app/drive.o: $(NATIVE)/porcap.h
 
 $(OBJDIR)/app/%.o: $(NATIVE)/%.c
 	@mkdir -p $(dir $@)

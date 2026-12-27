@@ -10,7 +10,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
 
-/** RetroAchievements, softcore only (0.28; the user: "look at softcore support now", then "Yes, build 0.28").
+/** RetroAchievements, softcore only (0.28).
  *  native/ra.c owns rcheevos' rc_client; this drives it: the network (each request rc_client makes, sent over HTTPS
  *  by a worker thread and answered), the login (a password typed by the player passes through once; only the token
  *  RetroAchievements gives back is kept), the set at each game, and the events as messages over the game.
@@ -334,8 +334,8 @@ final class Ra {
             B_ALMOST = 7, B_UNSYNCED = 8;
     static final int T_STANDARD = 0, T_MISSABLE = 1, T_PROGRESSION = 2, T_WIN = 3;
 
-    /** The ACHIEVEMENTS page's list (the user: "We need a way to check the whole list of achivements on device as
-     *  well"), or null while no set is loaded. */
+    /** The ACHIEVEMENTS page's list: the whole set to read on the device, not only what was just unlocked. Null
+     *  while no set is loaded. */
     AchSet achievements() {
         if (game != GAME_IN) return null;
         byte[] b = core.list();
@@ -402,7 +402,7 @@ final class Ra {
 
     // ------------------------------------------------------------------ RA's pictures (0.29)
 
-    /** The user: "Can we use the images RA provides on first load with enabled?". When a set loads with
+    /** The list and the cards show RetroAchievements' own pictures. When a set loads with
      *  RetroAchievements on, each achievement's badge and the game's icon are fetched once from RA's media host
      *  (/Badge/<name>.png, /Images/<name>.png) and kept in the app's own storage; the ACHIEVEMENTS page and the cards
      *  show them from there. Only RA's host is asked (the URL is built here from the name, never taken from the

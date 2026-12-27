@@ -1,10 +1,8 @@
 # The other modes (0.56)
 
-The user: "The alt modes unlocked after beating the game with certain requirements all don't have items drops, talk
-mechanic, mastery, etc. Would it be possible to switch over LINK to a timer and maybe some other things for those modes?
-Also Sisters requires touch controls. Would it be possible, ONLY in sisters mode to have DUEL draw a cursor on game screen
-that can be controlled with right stick, that would simulate touch when R is press?" (the study:
-`..\research\alt-modes.md`), then "Go ahead with alt modes".
+In the modes unlocked after the ending nothing drops, nobody talks and nothing is mastered, so there the panel times the
+run and shows the mode's enemies and map. The Sisters' mode is fought by touch: a cursor over the game, moved with the
+right stick, makes the touch while R is held. The study behind both: `..\research\alt-modes.md`.
 
 What it is in the app:
 - `RunWatch.java` reads the mode and the run on the game's frames: when each boss fell, the best run of each mode. Kept in

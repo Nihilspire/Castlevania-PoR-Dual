@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PLANNER's pin with the boss bars (0.47; the user: "Check to see interaction when a boss HP bar is also up"), drawn
+"""PLANNER's pin with the boss bars (0.47), how the two share the picture's corner, drawn
 as ScreenView draws them (drawBosses, drawPin, drawOsd) at moments of a made-up fight that the app's own BossBars plays
 (TargetWatchTest --pinframes), at WIDE's 4:3, 3:2 and 16:9 widths. The game picture is a plain stand-in (the DS
 screen's middle 256 px lighter), so the sheet holds no game art.

@@ -53,32 +53,32 @@ import java.util.Locale;
 /** Portrait of Ruin Dual: the game (the DS lower screen, where it's played) on this display, the DS upper screen
  *  (map and status) with the Link page sliding over it on the second display. */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.64";
+    static final String VERSION = "0.70";
     static final int PICK_ROM = 7, PICK_SAVE = 8, MAKE_SAVE = 9;   // 0.37: SAVE FILE's IMPORT and EXPORT
     static final int SLOT_AUTO = 8, SLOT_QUICK = 7;   // core state slots; the player's are 1-4
-    /** SCREENS (0.6, the user's three): ORIGINAL as on the DS (the map on the top display, the game on the
+    /** SCREENS (0.6): ORIGINAL as on the DS (the map on the top display, the game on the
      *  lower one, 4:3), SWAPPED (the game on top, 4:3), WIDE (the game on top at 16:9, docs/widescreen.md; since
      *  0.36 at its display's shape, wideFit: 16:9 on the Duo, 3:2 on a 960 x 640 screen).
      *  Portrait of Ruin is played on the DS's lower screen.
-     *  DOMINUS (0.9 as SINGLE SCREEN, named for the Dominus Collection's layout the user asked for):
+     *  DOMINUS (0.9 as SINGLE SCREEN, renamed for the Dominus Collection, whose layout it follows):
      *  everything on the main display, the game on the left at 4:3, the DS's other screen (the map) at the top right
      *  and the Link panel, always open, at the bottom right (0.61, as the official collection has its three; the panel
      *  was above the map till then; L2 does nothing); with the panel off the game's status page there, the one SELECT
      *  swaps the map for (StatusPage). A second display stays black.
-     *  R2 swaps the DS screens (0.10, the user's): ORIGINAL and SWAPPED into each other; in WIDE and DOMINUS
+     *  R2 swaps the DS screens (0.10): ORIGINAL and SWAPPED into each other; in WIDE and DOMINUS
      *  the `swap` pref (WIDE: the game on the lower display, at its shape since 0.36, the map on top; DOMINUS: the map large
      *  on the left, the game in its place). Picking a mode in SETTINGS clears `swap`.
-     *  WIDE SINGLE SCREEN (0.11, the user's): one display, the game widened to fill it (wideFit); L2 or the pull tab
-     *  slides in the Link panel alone, DOMINUS's column wide and the display's height (0.12, the user's: 0.11
-     *  had the map under it); R2 swaps the game for the map, filling the display (0.12, the user's: "the
-     *  second screen is covered there by R2").
+     *  WIDE SINGLE SCREEN (0.11): one display, the game widened to fill it (wideFit); L2 or the pull tab
+     *  slides in the Link panel alone, DOMINUS's column wide and the display's height (0.12: in 0.11 it had
+     *  the map under it, which R2 shows here); R2 swaps the game for the map, filling the display
+     *  (0.12).
      *  In DOMINUS and the drawer the panel draws at 3x (Native.minScale), the size of the lower display's; since 0.40
      *  less on a display under 960 px tall (panelScale), and the drawer at least 256 of its columns wide; since 0.50
      *  4x on one 1280 px tall or more.
      *  With no mode picked, WIDE SINGLE SCREEN when there is one display (0.40, screenMode; Order of Ecclesia Dual 0.9's). */
     static final int SCREEN_ORIGINAL = 0, SCREEN_SWAPPED = 1, SCREEN_WIDE = 2, SCREEN_DOMINUS = 3, SCREEN_WIDE_SINGLE = 4;
-    /** WIDE's width (0.36; the user: "adapt the Wide screen rendering to suppor 3:2 as well ... auto select widescreen
-     *  rendering aspect based on used screen", as Secret of Mana Dual 0.39 does): the DS pixels each side (the core's
+    /** WIDE's width (0.36): 3:2 screens are filled as well as 16:9 ones, the shape taken from the display the game
+     *  is on (as Secret of Mana Dual 0.39 does): the DS pixels each side (the core's
      *  `extra`) that give the picture the shape of the view it's drawn in, at most 43 (16:9, 342 x 192, which 0.6-0.35
      *  always used) and 0 on a view 4:3 or narrower. The Duo's top display gives 43; its lower one (1280 x 960, WIDE with
      *  R2's swap) 0; the Konkr's 960 x 640 16 (288 x 192, 3:2, 0.2-0.5's default). The core takes any width to 64,
@@ -125,8 +125,8 @@ public class MainActivity extends Activity {
     }
 
     /** The mode picked in SETTINGS, else the default: WIDE with a second display (the Duo), WIDE SINGLE SCREEN on
-     *  one (0.40, from Order of Ecclesia Dual 0.9: the user on the Konkr, where WIDE left the menu on two thirds of
-     *  the screen and the lower screen's third black: "Yes, make it default"). With no mode picked it follows the
+     *  one (0.40, from Order of Ecclesia Dual 0.9: on a single display, the Konkr's, WIDE left the menu on two thirds
+     *  of the screen and the lower screen's third black). With no mode picked it follows the
      *  displays as they come and go. */
     int screenMode() {
         if (prefs.contains("screenMode")) return Math.max(0, Math.min(4, prefs.getInt("screenMode", SCREEN_WIDE)));
@@ -163,8 +163,8 @@ public class MainActivity extends Activity {
     boolean oneDisplay() { return dominus() || wideSingle(); }
     boolean wideRender() { int m = screenMode(); return m == SCREEN_WIDE || m == SCREEN_WIDE_SINGLE; }
 
-    /** SETTINGS > LINK PANEL > LINK PANEL (0.60, the user: "Let's have an option to disable the link panel. If disabled,
-     *  the slide out panel is the second screen"; ON by default). Off: WIDE SINGLE SCREEN's drawer holds the DS screen that
+    /** SETTINGS > LINK PANEL > LINK PANEL (0.60, ON by default): for play without the panel, which leaves the drawer free
+     *  for the DS's other screen. Off: WIDE SINGLE SCREEN's drawer holds the DS screen that
      *  isn't filling the display (sideScreen), DOMINUS has the game's status page in the panel's place (0.61, statusOn),
      *  and the layouts that show both DS screens anyway have no drawer and no tab. The page is asked for nothing and told
      *  nothing meanwhile (LinkBridge), but for the status page, which it draws. */
@@ -202,9 +202,9 @@ public class MainActivity extends Activity {
     /** The Link panel's pixel scale on one display (DOMINUS, the WIDE SINGLE SCREEN drawer): the page is made for
      *  320 rows, the Duo's lower display at 3x, so the display's height / 320, at most 4 (the Duo's 1080: 3, as
      *  0.11-0.39 always used; the Konkr's 640: 2; a 1440p screen such as the Pocket S's: 4). 0.40, from Order of
-     *  Ecclesia Dual 0.9, the user on the Konkr there: "text is too cramped on the konkr screen in the link panel.
-     *  Can't really read as it cuts off" (at 3x its drawer was 128 columns). 0.50, the user: "Let the panel scale up one
-     *  more step": 0.40-0.49 stopped at 3, 1 dp a page pixel on the Pocket S's density 3.0 against 1.30-1.33 on the Duo
+     *  Ecclesia Dual 0.9: at 3x the Konkr's drawer was 128 columns wide, so on its small screen the panel's text was
+     *  cramped and cut off. 0.50, one step more, to 4x:
+     *  0.40-0.49 stopped at 3, 1 dp a page pixel on the Pocket S's density 3.0 against 1.30-1.33 on the Duo
      *  and the Konkr, so its tab bands were 42 dp and its quest rows 11 (docs/touch-targets.md). At 4 its drawer is the
      *  Duo's page, 256 x 360, in the same 1024 px. */
     int panelScale() {
@@ -244,8 +244,8 @@ public class MainActivity extends Activity {
         evalLink("window.onPanelShut&&onPanelShut()");
     }
 
-    /** THE END's signing pad is up (0.57, the user's "it fills the whole screen that Link page is on, not just the whole
-     *  link panel"): the panel covers the display it's on, over the map or the game, in every SCREENS mode. */
+    /** THE END's signing pad is up (0.57: the whole display to sign on, not only the panel's part
+     *  of it): the panel covers the display it's on, over the map or the game, in every SCREENS mode. */
     boolean panelFull;
 
     /** The page's pad opens and folds (LinkBridge.panelFull). */
@@ -273,9 +273,9 @@ public class MainActivity extends Activity {
     /** BACK and PAUSE MENU: the signing pad folds first (0.57), then the panel shuts, then the menu opens. */
     void stepBack() { if (panelFull) dropFull(); else if (panelOpen) setPanel(false); else openMenu(); }
 
-    /** DOMINUS on a w x h window: { game, panel, map } as left, top, right, bottom (0.61; the user: "Here is how the
-     *  official DOMINUS layouts. You can see MAP is upper right and half the size of the gap to the right of the GAME
-     *  window. In our DOMINUS, Move link panel to bottom right"). The game gets 60% of the width at most (4:3, as tall as
+    /** DOMINUS on a w x h window: { game, panel, map } as left, top, right, bottom (0.61: laid out as the official
+     *  Dominus Collection does it, the map at the top right in one half of the column beside the game, and the Link
+     *  panel in the other half, at the bottom right). The game gets 60% of the width at most (4:3, as tall as
      *  fits: 1152 x 864 of the Duo's 1920 x 1080, 4.5x; 0.9-0.10 gave it two thirds, 5x, and the panel a column too narrow
      *  to read at 3x), the column on its right the rest: the map in its upper half (720 x 540 there), the panel in the
      *  lower (768 x 540: a 256 x 180 page at 3x; the page has a layout for one so short). Swapped, the game and the map
@@ -295,7 +295,7 @@ public class MainActivity extends Activity {
         return new int[][] { { x, y, x + gw, y + bh }, { x + gw, y + half, x + bw, y + bh }, { x + gw, my, x + bw, my + half } };
     }
 
-    /** BORDERS beside one-screen rooms and full-screen pages (0.4, the user's pick from renders to come):
+    /** BORDERS beside one-screen rooms and full-screen pages (0.4):
      *  the core's styles 3 gilded frame, 1 stone with a gold edge, 4 the room mirrored and dimmed. */
     static final int[] BORDER_STYLE = { 3, 1, 4 };
     int borderMode() { return Math.max(0, Math.min(BORDER_STYLE.length - 1, prefs.getInt("borderMode", 0))); }
@@ -399,6 +399,7 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         if (presentation != null) presentation.dismiss();
         if (running) Native.quit();
+        if (gfx != null) gfx.finish();
         super.onDestroy();
     }
 
@@ -772,11 +773,69 @@ public class MainActivity extends Activity {
             game.hud = info[2];   // 0.48: the HUD's move in the wide picture
             game.set(gameBuf, w);
             map.set(mapBuf, 256);
+            gfxFrame(w);
             bossFrame();
             runFrame();
             planFrame();
         }
     };
+
+    // ------------------------------------------------------------------ the graphics modes and SCREEN LOOK (0.66)
+
+    /** The graphics modes and the screen filters, each with a switch of its own (0.66, from a test branch; its 3D view is
+     *  benched: native/gfx/por_gl.c). SETTINGS > PICTURE > GRAPHICS: prefs gfxSharp and gfxLight, both off at
+     *  first (the test branch's gfxView and 0.66's gfxSmooth are ignored). Behind a code on the launcher in 0.67 and 0.68;
+     *  since 0.69 plain rows there, without SMOOTH ART, which didn't look good. SCREEN LOOK: the pref `screen` (Look.KEYS), off at first. With none
+     *  on, nothing here runs and the screens are drawn as ever (docs/gfx-modes.md). */
+    Gfx gfx;
+    int gfxModes, gfxLook;
+    boolean gfxNoModes, gfxDead;    // the modes can't run on this GPU; nothing can
+
+    int lookNow() { return Gfx.can() && !gfxDead ? Look.of(prefs.getString("screen", "off")) : 0; }
+    boolean gfxCan() { return Gfx.can() && !gfxDead && !gfxNoModes; }
+
+    void gfxSettings() {
+        gfxModes = !gfxCan() ? 0 : (prefs.getBoolean("gfxSharp", false) ? Gfx.SHARP : 0)
+            | (prefs.getBoolean("gfxLight", false) ? Gfx.LIGHT : 0);
+        int look = lookNow();
+        if (look != gfxLook) evalLink("window.onScreen&&onScreen('" + Look.KEYS[look] + "')");
+        gfxLook = look;
+        Native.gfxCapture(gfxModes != 0);
+        if (gfxModes == 0 && gfxLook == 0) gfxShot(Gfx.GAME, null);
+        if (gfxLook == 0) gfxShot(Gfx.MAP, null);
+    }
+
+    void gfxFrame(int w) {
+        if (gfxModes == 0 && gfxLook == 0) return;
+        if (gfx == null) {
+            gfx = new Gfx(ui, new Gfx.Out() {
+                public void picture(int which, Gfx.Shot s) {
+                    boolean on = gfxLook != 0 || gfxModes != 0 && which == Gfx.GAME;
+                    gfxShot(which, on ? s : null);
+                    if (!on && s != null) gfx.give(s);
+                }
+                public void failed(String why, boolean all) {
+                    if (all) gfxDead = true; else gfxNoModes = true;
+                    gfxSettings();
+                    game.showOsd("GRAPHICS CAN'T RUN HERE");
+                }
+            });
+            gfx.start();
+        }
+        // a screen that's hidden (the drawer in, the other one shown) isn't drawn
+        if (game.isShown()) gfx.frame(Gfx.GAME, gfxModes, gfxLook, game.smooth, gameBuf, w, game.picW(), game.picH());
+        if (gfxLook != 0 && map.isShown()) gfx.frame(Gfx.MAP, 0, gfxLook, map.smooth, mapBuf, 256, map.picW(), map.picH());
+    }
+
+    void gfxShot(int which, Gfx.Shot s) {
+        ScreenView v = which == Gfx.MAP ? map : game;
+        if (s == null) {
+            if (gfx != null) gfx.forget(which);
+            if (!v.hasShot()) return;
+        }
+        Gfx.Shot done = v.shot(s);
+        if (done != null && gfx != null) gfx.give(done);
+    }
 
     /** DOMINUS with the LINK panel off (0.61): the keys for the game this frame, SELECT kept from it while both its upper
      *  pages are up, and the layout made again as the status page comes and goes. */
@@ -791,9 +850,9 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ the other modes (0.56)
 
-    /** The user: "The alt modes unlocked after beating the game with certain requirements all don't have items drops,
-     *  talk mechanic, mastery, etc. Would it be possible to switch over LINK to a timer and maybe some other things for
-     *  those modes?", then "Go ahead with alt modes". RunWatch reads the mode and the run on the frames (when each boss
+    /** The modes unlocked after the ending (0.56): nothing drops in them, nobody talks and nothing is mastered, so the
+     *  panel's own tabs have nothing to show there. It has a run timer with splits instead, the mode's enemies
+     *  and the map. RunWatch reads the mode and the run on the frames (when each boss
      *  fell, the best of each mode), kept in the preferences; the panel's RUN page shows it (LinkBridge.run). */
     final RunWatch run = new RunWatch();
     boolean altMode;
@@ -819,15 +878,15 @@ public class MainActivity extends Activity {
         prefs.edit().putString("runs", keep).apply();
     }
 
-    /** "Sisters requires touch controls. Would it be possible, ONLY in sisters mode to have DUEL draw a cursor on game
-     *  screen that can be controlled with right stick, that would simulate touch when R is press?" SisterCursor moves it
+    /** The Sisters' mode is fought by touch, so there, and only there, a cursor is drawn over the game for play on a
+     *  controller: the right stick moves it and R is the touch (0.56). SisterCursor moves it
      *  and makes the touch; R is whatever key has R (and still goes to the game, which has no use for it there). */
     final SisterCursor cursor = new SisterCursor();
     float stickX, stickY;
     boolean cursorSaid;
 
-    /** SETTINGS > GAMEPLAY > SISTERS ON CONTROLLER (0.60, the user: "Also have controller Sisters a toggle in settings, on by
-     *  default"). Off: no cursor and no touch from R, only the finger's. */
+    /** SETTINGS > GAMEPLAY > SISTERS ON CONTROLLER (0.60, ON by default): the cursor above, for those who would rather
+     *  touch the screen. Off: no cursor and no touch from R, only the finger's. */
     boolean sisterPad() { return prefs.getBoolean("sisterPad", true); }
 
     /** One frame of it; whether it has the touch. A finger on the screen comes first. */
@@ -868,14 +927,14 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ PLANNER (0.47)
 
-    /** The user: "Let's add the planner tab from Dawn of Sorrow and OoE to this game", then "let it start by tapping on
-     *  a drop listed in the DROP tab instead of its own tab". A drop tapped on DROPS (app.js "PLANNER") makes that item
+    /** The drop planner of Dawn of Sorrow's and Order of Ecclesia's Duals (0.47). It is a tab there; here it starts from
+     *  the drop itself, so it needs none. A drop tapped on DROPS (app.js "PLANNER") makes that item
      *  the target and hands it over (LinkBridge.planSet: its enemies, name, odds); TargetWatch counts its enemies'
      *  kills on the frames and sees a copy come, kept in the preferences across sessions; the panel reads the count
      *  (LinkBridge.plan) and the target goes over the game (ScreenView.setPin), where it stays with the panel shut,
      *  under the boss bars in a fight (BossBars.pinTop). Order of Ecclesia Dual 0.18's, on Portrait of Ruin's own kill
-     *  counts. 0.47-0.51 showed it only after PIN TO GAME (pref planPin); since 0.52 whenever there's a target (the
-     *  user: "Let's make the TRACK auto pin to game screen"): STOP on the panel takes it away. */
+     *  counts. 0.47-0.51 showed it only after PIN TO GAME (pref planPin); since 0.52 whenever there's a target, so
+     *  TRACK is the one tap it takes: STOP on the panel takes it away. */
     final TargetWatch plan = new TargetWatch();
     volatile String planName = "", planOdds = "";
     final TargetWatch.Ram planRam = new TargetWatch.Ram() { public byte[] read(int a, int n) { return Native.ram(a, n); } };
@@ -968,7 +1027,7 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ BOSS HP (0.38)
 
-    /** The user: "When in a boss room, can we have the boss HP bar pop up and a tip on how to defeat them".
+    /** A boss fight (0.38): the boss's HP as a bar over the game, and on the panel a hint on how to beat it.
      *  BossWatch reads the fight every other frame (the 28 KB of entity slots only in a boss's room, 4 bytes of
      *  flags elsewhere); the bars go over the game (ScreenView.setBosses), the bosses to the panel, whose boss page
      *  takes it over while the fight is on (0.39; LinkBridge.boss, read by its poll). SETTINGS > BOSS HELP: HP BAR AND
@@ -1016,6 +1075,7 @@ public class MainActivity extends Activity {
         synchronized (run) { run.begin(bossShift); }   // 0.56
         status.shift = bossShift; status.clear();      // 0.61
         altMode = cursorSaid = false;
+        gfxShot(Gfx.GAME, null); gfxShot(Gfx.MAP, null);   // the last game's pictures
         applySettings();        // REWIND's setting too (Native.rewind); the core frees the last game's history
         // RetroAchievements (0.28): logged in and the set for this ROM asked for; START GAME starts its progress
         // again, a state brings back its own as it loads
@@ -1040,6 +1100,7 @@ public class MainActivity extends Activity {
         Native.border(BORDER_STYLE[borderMode()]);
         game.smooth = prefs.getBoolean("smooth", false);
         map.smooth = game.smooth;
+        gfxSettings();   // 0.66
         // REWIND (0.24): a state every 2 frames (so going back runs at twice the speed), 64 MB of history (over a
         // minute of play in the tests); off frees it all
         Native.rewind(rewindOn(), REWIND_EVERY, REWIND_MB);
@@ -1052,15 +1113,15 @@ public class MainActivity extends Activity {
 
     boolean rewindOn() { return prefs.getBoolean("rewind", true); }
 
-    /** SETTINGS > TAB SIZE (0.26, the user's, as Shantae's LINK BUTTONS): the panel's tabs NORMAL, LARGE or LARGER
+    /** SETTINGS > TAB SIZE (0.26, as Shantae's LINK BUTTONS): the panel's tabs NORMAL, LARGE or LARGER
      *  (0-2); the page asks Native.tabSize() when it lays out, which applySettings' arrangeViews makes it do. */
     int tabSize() { return Math.max(0, Math.min(2, prefs.getInt("tabSize", 0))); }
 
-    /** SETTINGS > HIGHLIGHT LAST KILL (0.34, the user's ask, ON by default): the panel's DROPS tab picks the enemy just
+    /** SETTINGS > HIGHLIGHT LAST KILL (0.34, ON by default): the panel's DROPS tab picks the enemy just
      *  killed and scrolls its card into view; the page asks Native.followKills() at each kill. */
     boolean followKills() { return prefs.getBoolean("followKills", true); }
 
-    /** SETTINGS > HELD DROPS IN GREEN (0.34, the user's ask, ON by default): a DROPS card's drop you hold or wear
+    /** SETTINGS > HELD DROPS IN GREEN (0.34, ON by default): a DROPS card's drop you hold or wear
      *  has its name in green; the page asks Native.markHeld() as it draws DROPS. */
     boolean markHeld() { return prefs.getBoolean("markHeld", true); }
 
@@ -1152,8 +1213,8 @@ public class MainActivity extends Activity {
 
     void swallow(int code) { swallowCode = code; swallowUntil = android.os.SystemClock.uptimeMillis() + 250; }
 
-    // Combos (0.23, as Secret of Mana Dual 0.23 / 0.29; the user: "See if we can bring over those (Fast forward
-    // toggle, etc.) Also make it so its remappable"): while the COMBO KEY is held, a combo's key does the combo
+    // Combos (0.23, as Secret of Mana Dual 0.23 / 0.29: quick save and load, fast forward and rewind by two keys at
+    // once, each remapped on the CONTROLLER BUTTONS page): while the COMBO KEY is held, a combo's key does the combo
     // instead of its own job, until it is let go. The COMBO KEY's own job (L3's: QUICK SAVE) is done when it is let
     // go with no combo made; one that is a DS button goes to the game as ever. Only in play: in the menu a combo's
     // key or the COMBO KEY let go only ends what it began.
@@ -1213,7 +1274,7 @@ public class MainActivity extends Activity {
         else if (c == Keymap.C_LOAD1) loadSlot(1, "LOADED SLOT 1", "SLOT 1 IS EMPTY");
     }
 
-    // REWIND (0.24; the user: "Yes, build rewind"): held by its key (CONTROLLER BUTTONS, none at first) or its combo
+    // REWIND (0.24): held by its key (CONTROLLER BUTTONS, none at first) or its combo
     // (L3 & X); the core (core/rewind.c) goes one state (2 frames) back at each frame boundary while it's held, with
     // the sound stopped, and play goes on from there when it's let go.
     boolean rwKey, rwCombo;
@@ -1245,8 +1306,8 @@ public class MainActivity extends Activity {
         if (!m.equals(rwMsg) || t - rwMsgAt > 1000) { rwMsg = m; rwMsgAt = t; game.showOsd(m); }
     }
 
-    /** Fast forward on or off (the FAST FORWARD button and combo; Secret of Mana Dual 0.29: "make FF hotkey a toggle
-     *  not hold", "Button combo should toggle it as well"): the core's own, x2 with frames skipped (Ds.config). */
+    /** Fast forward on or off (the FAST FORWARD button and the combo both switch it and neither is held down, as in
+     *  Secret of Mana Dual since 0.29): the core's own, x2 with frames skipped (Ds.config). */
     void toggleFast() {
         if (!running) return;
         ffOn = !ffOn;
@@ -1435,7 +1496,7 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ SAVE FILE (0.37)
-    // The user: "Where do i add my save game file", then "Yes, build 0.37". The launcher's SAVE FILE page: IMPORT a
+    // A way in and out for the game's own save. The launcher's SAVE FILE page: IMPORT a
     // .sav / .dsv / .duc from another emulator or a flash cart (SaveFile.read checks it), EXPORT the save in use as a
     // raw .sav, PUT BACK the last save replaced. Only while no game runs: the core reads rom.dsv as a game starts and
     // writes into it while it runs (and flushes it before Native.run returns, so `running` false = written).
@@ -1725,6 +1786,11 @@ public class MainActivity extends Activity {
                 if (wideRender()) o.put("wideShape", wideShape(wideFitNow()));   // 0.36: SCREEN LAYOUT: WIDE 16:9 / 3:2 / ...
                 o.put("borderMode", borderMode());
                 o.put("smooth", prefs.getBoolean("smooth", false));
+                o.put("gfxCan", gfxCan());             // 0.66: GRAPHICS
+                o.put("gfxSharp", prefs.getBoolean("gfxSharp", false));
+                o.put("gfxLight", prefs.getBoolean("gfxLight", false));
+                o.put("lookCan", Gfx.can() && !gfxDead);   // 0.66: SCREEN LOOK
+                o.put("screen", Look.KEYS[lookNow()]);
                 o.put("rewind", rewindOn());
                 o.put("tabSize", tabSize());
                 o.put("followKills", followKills());   // 0.34
@@ -1765,6 +1831,11 @@ public class MainActivity extends Activity {
             SharedPreferences.Editor ed = prefs.edit().putInt(k, v);
             if ("screenMode".equals(k)) ed.putBoolean("swap", false);   // a mode picked in SETTINGS comes plain
             ed.apply();
+            ui.post(new Runnable() { public void run() { applySettings(); } });
+        }
+        /** SCREEN LOOK (0.66): one of Look.KEYS. */
+        @JavascriptInterface public void setScreen(String k) {
+            prefs.edit().putString("screen", Look.KEYS[Look.of(k)]).apply();
             ui.post(new Runnable() { public void run() { applySettings(); } });
         }
         @JavascriptInterface public void panel() { ui.post(new Runnable() { public void run() { closeMenu(); setPanel(true); } }); }
@@ -1817,6 +1888,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public int minScale() { return oneDisplay() ? panelScale() : 0; }
         /** The game's status page instead of the panel (0.61): 0 no, 1 as it is, 2 smoothed (as the DS screens beside it). */
         @JavascriptInterface public int statusPage() { return !statusOn() ? 0 : game.smooth ? 2 : 1; }
+        /** SCREEN LOOK (0.66) as the page opens; window.onScreen(k) when it changes. */
+        @JavascriptInterface public String screen() { return Look.KEYS[lookNow()]; }
         /** The panel can't be shut (DOMINUS): no back button in its text box. */
         @JavascriptInterface public boolean fixed() { return dominus(); }
         /** SETTINGS > TAB SIZE (0.26): 0 NORMAL, 1 LARGE, 2 LARGER. */

@@ -1,4 +1,4 @@
-/* The launcher's backdrop (0.14, the user's ask after Shantae Dual's night city): a distant castle at
+/* The launcher's backdrop (0.14, in the manner of Shantae Dual's night city): a distant castle at
  * night, in pixel art drawn here (nothing from the game). A low-resolution canvas (about 180 pixels tall)
  * behind the menu, scaled up without smoothing: a banded sky, stars that twinkle, a full moon behind a
  * castle on a crag with lit windows, mountain ridges, drifting mist and clouds, a few bats, a graveyard

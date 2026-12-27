@@ -1,11 +1,10 @@
 # The panel in the game's own art (0.7)
 
-The user's ask (2026-12-01): theme the slide-out menu "more like it's an in game menu and not just
-tacked on", from a screenshot of the pause menu's CONFIG page ("ornate silver, maroon, and dark with
-white text"); the game's enemy pages with their sprites; the MASTERY tab with each sub-weapon's
-sprite, only the owned ones; a smaller, brown and gilded pull tab. Then: no separate enemy tab;
-DROPS shows a card for each enemy in the area, with everything the game's enemy card shows and the
-sprite, themed rather than copied, and the cards "rotate out" when the area changes.
+The panel belongs to the game's pause menu instead of lying on top of it. From the CONFIG page it takes the silver
+frame, the maroon and dark fill and the white letters; from the enemy pages their sprites. MASTERY shows each owned
+sub-weapon's sprite; the pull tab is small, brown and gilded. Enemies have no tab of their own: DROPS shows a card for each
+one in the area, with everything the game's enemy card has and the sprite, in the same theme but laid out anew, and the
+cards turn over as the area changes.
 
 Nothing from the game ships: every piece below is read from the player's ROM by `app/assets/link/por.js`
 and drawn by `art.js`. The panel keeps only tile numbers and layouts.
@@ -38,7 +37,7 @@ right all along.
 - **Title plate:** the scroll ends (tiles 0x46-0x49 / 0x56-0x59, mirrored on the right) round a middle
   made of the plate's blank pixel column (sheet x 0, y 96-111), the title in the game's font. Used for
   the four tabs; the page's own plate is lit, the others at 55%. The tabs use the plain plate (the middle
-  alone) since 0.19, at the user's word: the scroll ends fit only the shorter titles at ORIGINAL's width, so
+  alone) since 0.19: the scroll ends fit only the shorter titles at ORIGINAL's width, so
   the row was half ornate, half plain. A row of plates should take one look for all of them (`endButtons`
   decides it for the row; the Guide's tabs too).
 - **Text box:** sheet tile rows 6-11; the right four columns hold the game's back button (back to the
@@ -51,7 +50,7 @@ right all along.
   chance at your LCK, then WEAK and RESISTS. Tap a card for its description in the text box. A new
   place turns the cards over (each scales to nothing and back as the next, 45 ms apart).
 - The game's full card (32 x 10 tiles, rows 4-13 of the enemy page) and where its text goes were
-  worked out for 0.7's first try (an ENEMIES tab, dropped at the user's word): number right to x 52,
+  worked out for 0.7's first try (an ENEMIES tab, dropped since): number right to x 52,
   name at 64 (y 8), drops at 88 (y 32, 40), HP and EXP right to 150, SP to 236, kills to 230
   (`tests/panelart/textpos.py`).
 

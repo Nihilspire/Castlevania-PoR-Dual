@@ -22,7 +22,7 @@ The code is in `app/assets/link/app.js`, section "THE END". The RAM it reads is 
 | `endtest.py ROM DUMPDIR [states] [live] [shapes]` | The panel page in headless Chromium, fed those dumps (default: all three parts) |
 | `mkbadending.py [OUTDIR]` | (0.20) The bad ending in the driver: Stella and Loretta beaten without Sanctuary, RAM dumped all the way through. Default OUTDIR `~/por-work/badend/dumps` |
 | `endtest.py ROM BADDUMPDIR bad` | (0.20) Those dumps in order to the page: the timeline of game state, area and the card, and the checks below |
-| `badprobe.py [SAVE...]` | (0.20) Where each of the user's test saves stands: place, boss and story flags, mode, level, play time |
+| `badprobe.py [SAVE...]` | (0.20) Where each of the test saves stands: place, boss and story flags, mode, level, play time |
 | `badwarp.py NAME CLEAR [BB0 BB4] [ROOM]` | (0.20) The 1000% save with boss flag bits cleared (and story flags set), warped into a room: the live entities. How the sisters' bit was found |
 | `badorder.py [ROOT]` | (0.22) From `mkbadending.py`'s state 6, 2 frames at a time: which comes first in the bad ending, area 12 or story bit 15. Seen: the same frame (f1726). About 1 min |
 | `tabcheck.sh` | The panel's text check (`tests/linktest.py --textcheck=1`) with THE END's tab in the row, at the four panel sizes |

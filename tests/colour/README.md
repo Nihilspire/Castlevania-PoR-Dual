@@ -2,7 +2,7 @@
 
 ## 0.33: the save states' pictures
 
-The user on 0.32: "Savestates images still show the inverted coloring". A state's picture (the launcher's and the
+In 0.32 a save state's picture still had red and blue swapped. A state's picture (the launcher's and the
 pause menu's LOAD list) isn't the screen at the time you look: the core packs both screens into RGB565 when it
 saves (`state_save_slot_with_screens` → `video_out_dump_screen_rgb565`, `frontend/video_out.c` `a565`), and the app
 reads them back red on top (`porjni.c` stateShot). `a565` took red from the third byte, as upstream's did: through
@@ -21,9 +21,8 @@ the picture they were saved with.
 
 ## 0.32: every 2D colour was swapped, and 0.13 had only half the story
 
-The user on 0.31: "The ui colors are still swapped. e.g. health bar is blue instead of read. the gilded picture on
-second screen when startng a new game menu should be golden not blue, and cbes are blue not red" (the Change Cube
-is blue; 0.31 drew it orange-red).
+In 0.31 the 2D colours were still swapped: the health bar was blue, not red; the gilded frame on the second screen as a
+new game starts was blue, not gold; and the Change Cube, which is blue, was drawn orange-red.
 
 0.13 checked only 3D pixels against their palettes and took the screen buffer to be blue-first. Checked against
 palette RAM (the driver's `vdump`), the 2D layers and sprites came out with red and blue swapped too: the HP bar's
@@ -46,7 +45,7 @@ screen. Pictures (game art): `..\..\..\Renders\colour-0.32`.
 
 ## 0.13: the 3D colours
 
-Through 0.12 every 3D-drawn picture had red and blue swapped (the user saw it on the players: Jonathan's
+Through 0.12 every 3D-drawn picture had red and blue swapped (plainest on the players: Jonathan's
 red coat and blond hair blue, Charlotte's blue outfit red, the HUD portraits grey-blue; the rooms too, the
 forest orange where the game's palettes are blue). The texture palettes in VRAM were right; the core's
 native 3D rasterizer writes red in the low byte, as display capture reads it, but `gpu2d/compose.c`

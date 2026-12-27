@@ -19,6 +19,8 @@
 #include "gpu/gpu2d/wide.h"
 #include "ra.h"
 
+void por_gfx_live(int live);   /* gfxjni.c: the graphics modes' frames, only while a game is up */
+
 #define TAG "PorDual"
 #define J(name) Java_com_jack_pordual_Native_##name
 
@@ -33,7 +35,7 @@ static uint32_t api_level;
  * SeedlessDS calls it before every game (attachSurface). Until 0.17 it was called
  * once a process here, so the second game in a process (CONTINUE or START GAME after
  * QUIT TO TITLE) locked the destroyed mutex at its first frame: bionic aborts
- * ("FORTIFY: pthread_mutex_lock called on a destroyed mutex", the user's report on
+ * ("FORTIFY: pthread_mutex_lock called on a destroyed mutex", a crash report from
  * 0.16). Now every game after the first gets nds_create first.
  * live: a game is up and its RAM and pictures may be read. quit clears it under
  * live_lock before asking the core to stop, so no frame or RAM read from the UI or
@@ -85,7 +87,9 @@ JNIEXPORT jboolean JNICALL J(run)(JNIEnv *env, jclass c, jstring rom, jint slot,
     { extern void por_rewind_release(void); por_rewind_release(); }   /* nothing of the last game's REWIND */
     set_live(1);
     por_ra_live(1);   /* RetroAchievements (0.28) looks at each frame from the core's frame boundary */
+    por_gfx_live(1);
     int ok = nds_load_rom(N, &o);
+    por_gfx_live(0);
     por_ra_live(0);
     set_live(0);
     (*env)->ReleaseStringUTFChars(env, rom, p);
@@ -97,6 +101,7 @@ JNIEXPORT void JNICALL J(quit)(JNIEnv *env, jclass c)
     (void)env; (void)c;
     if (!N) return;
     set_live(0);
+    por_gfx_live(0);
     por_ra_live(0);   /* waits for a frame rc_client is looking at; none after, before the RAM goes */
     nds_quit(N);
 }

@@ -1,8 +1,8 @@
 package com.jack.pordual;
 
-/** PLANNER's target (0.47; Dawn of Sorrow Dual 0.4's and Order of Ecclesia Dual 0.18's PLANNER, the user: "Let's add
- *  the planner tab from Dawn of Sorrow and OoE to this game", then "let it start by tapping on a drop listed in the DROP
- *  tab instead of its own tab"): the kills of the target's enemies since it was picked, how many of it you hold, and the
+/** PLANNER's target (0.47; the PLANNER of Dawn of Sorrow Dual 0.4 and Order of Ecclesia Dual 0.18, brought over. It is
+ *  a tab there; here a tap on a drop on DROPS starts it, where the drop is being read
+ *  anyway): the kills of the target's enemies since it was picked, how many of it you hold, and the
  *  count when a copy came. Counted here, on the game's frames, so it goes on while the panel's page is hidden (a hidden
  *  WebView's timers may be slowed); the panel reads it (LinkBridge.plan) and the pin over the game shows it
  *  (ScreenView.setPin). Plain Java, no Android: tested on the PC's JVM (tests/planner, TargetWatchTest).

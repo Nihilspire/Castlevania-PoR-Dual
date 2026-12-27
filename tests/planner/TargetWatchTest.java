@@ -6,8 +6,8 @@ import java.util.Arrays;
 import java.util.Random;
 
 /** PLANNER (0.47) on the PC's JVM: TargetWatch (the count) on made-up memory and on the desktop driver's RAM dumps of
- *  real kills (tests/lastkill's), and BossBars' place for the pin under the boss bars (the user: "Check to see
- *  interaction when a boss HP bar is also up").
+ *  real kills (tests/lastkill's), and BossBars' place for the pin under the boss bars, for a fight
+ *  that starts while a drop is tracked.
  *    java com.jack.pordual.TargetWatchTest [LASTKILL_DUMPS [BOSS_DUMPS]]
  *    java com.jack.pordual.TargetWatchTest --held DUMP   (what heldOf answers for every item and skill, as JSON) */
 public class TargetWatchTest {

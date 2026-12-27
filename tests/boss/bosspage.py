@@ -283,7 +283,7 @@ with sync_playwright() as p:
     for name, fight, ram, want in (
             ('trio', [b(0x87, 3800, 3800), b(0x88, 3500, 3500), b(0x89, 3200, 3200)], BASE, 'trio'),
             ('Grant left', [b(0x88, 900, 3500)], BASE, 'trio'),
-            # the user's rule (0.50): her solo fight's tip until Wind has told his name and the cog is in
+            # 0.50: her solo fight's tip until Wind has told his name and the cog is in
             ('Stella, neither flag', stella, neither, str(0x91)),
             ('Stella, the cog in, Wind not named', stella, cog, str(0x91)),
             ('Stella, Wind named, no cog', stella, named, str(0x91)),

@@ -1,8 +1,8 @@
 package com.jack.pordual;
 
-/** The Sisters' mode by pad (0.56; the user: "Sisters requires touch controls. Would it be possible, ONLY in sisters
- *  mode to have DUEL draw a cursor on game screen that can be controlled with right stick, that would simulate touch
- *  when R is press?"): a point on the DS screen that the right stick moves, and the touch that R makes there. Plain Java,
+/** The Sisters' mode by pad (0.56). That mode, alone of them all, is fought by touching the screen, which the buttons
+ *  can't do; this stands in for the finger while it is played, and only then:
+ *  a point on the DS screen that the right stick moves, and the touch that R makes there. Plain Java,
  *  no Android, timed in milliseconds so a display's rate doesn't matter: tested on the PC's JVM (tests/altmode,
  *  SisterCursorTest). MainActivity feeds it each frame and gives its touch to the core; ScreenView draws it.
  *

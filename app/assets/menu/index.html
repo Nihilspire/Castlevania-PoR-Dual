@@ -7,6 +7,9 @@ html,body{margin:0;height:100%;background:#0a0920;color:#f2f0ff;
   font-family:"Trebuchet MS","DejaVu Sans",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
 /* the night castle behind everything (scene.js, 0.14) */
 #scene{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;z-index:0}
+/* SCREEN LOOK (0.66): the pattern on top, drawn from a grey of 0.7 */
+#screen{z-index:9;mix-blend-mode:multiply}
+.look #scene,.look #wrap,.look #foot{filter:brightness(1.43)}
 #wrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1}
 h1{margin:0;font-size:7vh;letter-spacing:.12em;color:#e8c15a;text-shadow:0 .3vh 0 #2a0c18,0 0 1.6vh rgba(10,6,24,.9)}
 h2{margin:.4vh 0 3vh;font-size:3vh;letter-spacing:.5em;color:#c8bcff;font-weight:normal;text-shadow:0 .25vh 0 #10081e}
@@ -98,6 +101,7 @@ h2.at{letter-spacing:.24em}
 </style></head>
 <body><div id="wrap"></div><div id="foot"></div>
 <script src="scene.js"></script>
+<script src="../link/screen.js"></script>
 <script>
 /* Launcher and pause menu. Controller: window.pad('up'|'down'|'left'|'right'|'ok'|'back'). */
 (function(){
@@ -106,6 +110,19 @@ h2.at{letter-spacing:.24em}
   // CONTROLLER BUTTONS (0.21): the functions and their keys from the app; the row waiting for a key, or -1
   var binds = [], waiting = -1;
   function I(){ try { info = JSON.parse(H.info()); } catch(e) { info = {}; } }
+  // SCREEN LOOK over these pages (0.66). They're HTML, which a shader can't take, so the Link page's own shader
+  // (screen.js) draws its pattern on plain grey, and the pages, made as much brighter, are multiplied by it: the same
+  // grid, scanlines, mask and dark corners; only what's under the curved glass stays straight.
+  var LOOKS = ['off', 'lcd', 'crt', 'crtflat'];
+  function look(){
+    if (!window.PorScreen) return;
+    var k = info.lookCan === false ? 'off' : info.screen || 'off', on = false;
+    PorScreen.set(k);
+    if (k !== 'off') on = PorScreen.pattern(innerHeight * (window.devicePixelRatio || 1) / 192);
+    document.body.className = on ? 'look' : '';
+  }
+  window.addEventListener('resize', look);
+  window.addEventListener('screenlook', look);      // the context came back, or went
   function loadBinds(){
     try { binds = JSON.parse(H.binds()) || []; } catch(e) { binds = []; }
     // 0.60: with the LINK panel off its button brings in the second screen
@@ -114,10 +131,10 @@ h2.at{letter-spacing:.24em}
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function keysOf(b){ return b.keys && b.keys.length ? b.keys.join(' · ') : 'NONE'; }
   // The pages under SETTINGS (0.58): where B and BACK go from each, and the row there that opened it.
-  var UP = {settings: ['main', ''], picture: ['settings', 'PICTURE'], play: ['settings', 'GAMEPLAY'], panel: ['settings', 'LINK PANEL'],
+  var UP = {settings: ['main', ''], picture: ['settings', 'PICTURE'], gfx: ['picture', 'GRAPHICS'], play: ['settings', 'GAMEPLAY'], panel: ['settings', 'LINK PANEL'],
     buttons: ['settings', 'CONTROLLER BUTTONS'], ra: ['settings', 'RETROACHIEVEMENTS'], save: ['settings', 'SAVE FILE']};
   // The line under the title there, so a page says where it is (DUAL elsewhere).
-  var TITLES = {settings: 'SETTINGS', picture: 'SETTINGS · PICTURE', play: 'SETTINGS · GAMEPLAY', panel: 'SETTINGS · LINK PANEL',
+  var TITLES = {settings: 'SETTINGS', picture: 'SETTINGS · PICTURE', gfx: 'PICTURE · GRAPHICS', play: 'SETTINGS · GAMEPLAY', panel: 'SETTINGS · LINK PANEL',
     buttons: 'SETTINGS · CONTROLLER BUTTONS', ra: 'SETTINGS · RETROACHIEVEMENTS', save: 'SETTINGS · SAVE FILE'};
   /** What a row that opens page p does. */
   function go(p){ return function(){ page = p; sel = 0; msg = ''; render(); }; }
@@ -195,8 +212,8 @@ h2.at{letter-spacing:.24em}
         a.push(['QUIT TO TITLE', function(){ H.quit(); }]);
         return a;
       }
-      // the launcher: these six (0.58; the user: "Launcher Main Menu screen now is too clutered. Should have (Continue, Start
-      // Game, Save States, Change ROM, Settings, and Exit). The other options should be nestled in under setting")
+      // the launcher: these six (0.58), what is used at each start; the rest has its place under SETTINGS,
+      // so that the first page stays short
       // 0.37: CONTINUE made before SAVE FILE changed the save holds the old one (states keep the battery save)
       if (info.canContinue) a.push(['CONTINUE', function(){ H.start(true); }, false, info.continueOld ? OLD_CONTINUE : '']);
       a.push(['START GAME', function(){ H.start(false); }, !info.rom]);
@@ -207,8 +224,8 @@ h2.at{letter-spacing:.24em}
       return a;
     }
     if (page === 'settings') {
-      // 0.58, the user: "Settings we can clean up to be in catergories, like PICTURE having BORDERS and SCREEN LAYOUT nestled
-      // under it". A new setting goes on one of these pages, not here: SETTINGS has 8 rows at most.
+      // 0.58: SETTINGS is a list of pages by subject (PICTURE has SCREEN LAYOUT and BORDERS, and so
+      // on). A new setting goes on one of these pages, not here: SETTINGS has 8 rows at most.
       var s = [['PICTURE', go('picture')], ['GAMEPLAY', go('play')], ['LINK PANEL', go('panel')]];
       if (H.binds) s.push(['CONTROLLER BUTTONS', openButtons]);
       // RETROACHIEVEMENTS (0.28): its own page (on / off, log in and out, what's loaded; ACHIEVEMENTS while a set is)
@@ -235,12 +252,23 @@ h2.at{letter-spacing:.24em}
       var v = [['SCREEN LAYOUT: ' + name, function(){ H.setInt('screenMode', (mode + 1) % 5); I(); render(); }]];
       if (mode === 2 || mode === 4) v.push(['BORDERS: ' + ['GILDED FRAME', 'STONE', 'ROOM MIRRORED'][info.borderMode || 0], function(){ H.setInt('borderMode', ((info.borderMode || 0) + 1) % 3); I(); render(); }]);
       v.push(['SMOOTH PICTURE: ' + (info.smooth ? 'ON' : 'OFF'), function(){ H.set('smooth', !info.smooth); I(); render(); }]);
+      // SCREEN LOOK (0.66): the DS screens, the LINK panel and these pages as on an LCD or a CRT. GRAPHICS: the modes the
+      // GPU draws (Gfx.java). Both greyed below Android 10
+      var lk = Math.max(0, LOOKS.indexOf(info.screen || 'off'));
+      v.push(['SCREEN LOOK: ' + ['OFF', 'LCD GRID', 'CRT CURVED', 'CRT FLAT'][lk], function(){ H.setScreen(LOOKS[(lk + 1) % 4]); I(); look(); render(); }, info.lookCan === false]);
+      v.push(['GRAPHICS', go('gfx')]);     // behind a code in 0.67 and 0.68; for all again since 0.69
       v.push(['BACK', goUp]);
       return v;
     }
+    if (page === 'gfx') {
+      var x = [['SHARP 3D', 'gfxSharp'], ['HD-2D LIGHT', 'gfxLight']].map(function(r){
+        return [r[0] + ': ' + (info[r[1]] ? 'ON' : 'OFF'), function(){ H.set(r[1], !info[r[1]]); I(); render(); }, info.gfxCan === false]; });
+      x.push(['BACK', goUp]);
+      return x;
+    }
     if (page === 'play') {
-      // BOSS HELP (0.38, the user: "When in a boss room, can we have the boss HP bar pop up and a tip on how to defeat
-      // them"): the bosses' HP bars over the game and the panel's BOSS page with a tip; the bars alone; neither
+      // BOSS HELP (0.38): the bosses' HP bars over the game and the panel's
+      // BOSS page with a tip; the bars alone; neither
       var bh = Math.max(0, Math.min(2, info.bossHelp || 0));
       // 0.60: the hints are the LINK panel's, so with it off there's the bars or nothing
       var nl = info.linkOn === false;
@@ -248,22 +276,22 @@ h2.at{letter-spacing:.24em}
         function(){ H.setInt('bossHelp', nl ? (bh === 2 ? 0 : 2) : (bh + 1) % 3); I(); render(); }]];
       // REWIND (0.24): hold its combo (L3 & X) or key to go back; off, nothing is kept (and no time spent)
       g.push(['REWIND: ' + (info.rewind === false ? 'OFF' : 'ON'), function(){ H.set('rewind', info.rewind === false); I(); render(); }]);
-      // SISTERS ON CONTROLLER (0.60, the user's ask; ON unless turned off): the cursor on the right stick and R's touch (0.56)
+      // SISTERS ON CONTROLLER (0.60; ON unless turned off): the cursor on the right stick and R's touch (0.56)
       g.push(['SISTERS ON CONTROLLER: ' + (info.sisterPad === false ? 'OFF' : 'ON'), function(){ H.set('sisterPad', info.sisterPad === false); I(); render(); }]);
       g.push(['BACK', goUp]);
       return g;
     }
     if (page === 'panel') {
-      // LINK PANEL (0.38): the slide-out panel's settings. 0.60 (the user: "Let's have an option to disable the link panel. If
-      // disabled, the slide out panel is the second screen"): the panel itself ON or OFF; off, the rest wait for it
+      // LINK PANEL (0.38): the slide-out panel's settings. 0.60 (without the panel, the
+      // drawer holds the DS's second screen): the panel itself ON or OFF; off, the rest wait for it
       var lo = info.linkOn === false;
       var p = [['LINK PANEL: ' + (lo ? 'OFF' : 'ON'), function(){ H.set('linkOn', lo); I(); render(); }]];
       // TAB SIZE (0.26, as Shantae's LINK BUTTONS): the Link panel's MASTERY / QUESTS / DROPS / TALK tabs taller
       var ts = Math.max(0, Math.min(2, info.tabSize || 0));
       p.push(['TAB SIZE: ' + ['NORMAL', 'LARGE', 'LARGER'][ts], function(){ H.setInt('tabSize', (ts + 1) % 3); I(); render(); }, lo]);
-      // HIGHLIGHT LAST KILL (0.34, the user's ask; ON unless turned off): the panel's DROPS picks the enemy just killed
+      // HIGHLIGHT LAST KILL (0.34; ON unless turned off): the panel's DROPS picks the enemy just killed
       p.push(['HIGHLIGHT LAST KILL: ' + (info.followKills === false ? 'OFF' : 'ON'), function(){ H.set('followKills', info.followKills === false); I(); render(); }, lo]);
-      // HELD DROPS IN GREEN (0.34, the user's ask; ON unless turned off): DROPS shows a drop you hold or wear in green
+      // HELD DROPS IN GREEN (0.34; ON unless turned off): DROPS shows a drop you hold or wear in green
       p.push(['HELD DROPS IN GREEN: ' + (info.markHeld === false ? 'OFF' : 'ON'), function(){ H.set('markHeld', info.markHeld === false); I(); render(); }, lo]);
       p.push(['BACK', goUp]);
       return p;
@@ -280,7 +308,7 @@ h2.at{letter-spacing:.24em}
       return a;
     }
     if (page === 'save') {
-      // SAVE FILE (0.37; the user: "Where do i add my save game file"): the game's own save (the battery save, the
+      // SAVE FILE (0.37): the game's own save (the battery save, the
       // game's three files), not the app's save states. IMPORT opens Android's file picker; the app checks the file
       // and keeps the save it replaces. EXPORT writes the save in use as a raw .sav. PUT BACK swaps in the last one
       // replaced (again: swaps back). Launcher only: never while a game runs.
@@ -307,7 +335,7 @@ h2.at{letter-spacing:.24em}
                    : 'NO SAVE FILE YET: START GAME MAKES ONE, OR IMPORT ONE',
       'IMPORT TAKES A .SAV, .DSV OR .DUC OF THE USA OR EUROPE GAME · THE SAVE IT REPLACES IS KEPT'];
   }
-  // ACHIEVEMENTS (0.29; the user: "We need a way to check the whole list of achivements on device as well"): the
+  // ACHIEVEMENTS (0.29), the whole set to read on the device, locked ones too: the
   // loaded set's every achievement (Host.raList, Ra.achievementsJson), grouped as rc_client groups it for a player.
   // From the pause menu and SETTINGS > RETROACHIEVEMENTS while a set is loaded (the launcher's own row went in 0.58).
   var ach = null, achSel = 0, achFrom = 'main', achScroll = false;
@@ -406,10 +434,10 @@ h2.at{letter-spacing:.24em}
     if (top < al.scrollTop) al.scrollTop = top;
     else if (bot > al.scrollTop + al.clientHeight) al.scrollTop = bot - al.clientHeight + 4;
   }
-  // SIGNED CARDS (0.54; the user: "signed cards should be able to be viewed in launcher menu, not as a tab"): the THE END
+  // SIGNED CARDS (0.54), kept in the launcher so that they need no tab on the panel: the THE END
   // cards signed on the panel, newest first, one at a time, to look at only. The panel's page sends them ready to draw
   // (assets/link/app.js cardView: the words and numbers it shows, and the ink in shares of the width it was written on).
-  // 0.58 (the user: "Have a way to delete signed cards"): DELETE beside the signature, pressed twice. Up picks it, down BACK.
+  // 0.58 : DELETE beside the signature, pressed twice. Up picks it, down BACK.
   var cards = [], cardAt = 0, cardsFrom = 'main', cardsRow = 0, cardDel = false, cardArm = null, cardArmAt = 0, cardArmTimer = 0;
   function loadCards(){ try { cards = JSON.parse(H.cards()) || []; } catch(e) { cards = []; } if (!Array.isArray(cards)) cards = []; }
   function openCards(){ cardsFrom = page; cardsRow = sel; page = 'cards'; cardAt = 0; cardDel = false; msg = ''; disarmCard(); loadCards(); render(); }

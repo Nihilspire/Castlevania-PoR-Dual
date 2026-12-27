@@ -51,4 +51,16 @@ final class Native {
     static native void stateLoad(int slot);
     static native boolean stateBusy();
     static native boolean stateShot(int slot, int[] out);
+
+    /** 0.66, the graphics modes and SCREEN LOOK (native/gfxjni.c; Gfx.java's thread but the first, which any thread may
+     *  call). gfxCapture: the core hands over each frame's layers. gfxInit, then gfxModes before the first mode: null, or
+     *  why it can't. gfxDraw: modes bit 0 sharp, 1 smooth, 2 light; the look over it (Look, 0 none); the picture's width
+     *  in DS pixels, the surface's size, seconds since the last, `again` even if it's the frame drawn last; 0 nothing
+     *  new, 1 or 2 drawn, -1 it can't draw this one. gfxLook: a look over pw x 192 finished pixels. */
+    static native void gfxCapture(boolean on);
+    static native String gfxInit();
+    static native String gfxModes();
+    static native int gfxDraw(int modes, int look, int pw, int w, int h, float dt, boolean again);
+    static native boolean gfxLook(int look, int[] px, int pw, boolean smooth, int w, int h);
+    static native void gfxGone();
 }

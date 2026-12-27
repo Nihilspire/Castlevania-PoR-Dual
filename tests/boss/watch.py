@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """watch.py [NAME...]: each boss fight filmed in the desktop driver, to check the panel's hints (app.js BOSS_TIPS)
-against what the boss really does (Dec 10; the user: "Yes check them"). WSL python3 -I; README.md here.
+against what the boss really does (Dec 10). WSL python3 -I; README.md here.
 
 Each fight starts as mkdumps.py's does (the 1000% save, the boss's beaten bit and story bits cleared, a warp in, a few
 steps), but with GOD only: the player loses no HP, while hits still land, knock back, grab and petrify (PHASE off).

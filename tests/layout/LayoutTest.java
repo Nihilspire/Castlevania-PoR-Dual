@@ -3,7 +3,7 @@ package com.jack.pordual;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The app's screen layouts (MainActivity's own code, mkharness.py) on the user's three devices, in every SCREEN LAYOUT.
+/** The app's screen layouts (MainActivity's own code, mkharness.py) on three devices' screens, in every SCREEN LAYOUT.
  *    LayoutTest dump    every state with the LINK panel on, a line each (layout.sh compares two releases' lines)
  *    LayoutTest         LINK PANEL OFF (0.60): what's shown, where, over what; DOMINUS (0.61) with it on and off */
 final class LayoutTest {

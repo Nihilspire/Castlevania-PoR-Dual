@@ -74,6 +74,8 @@
 
 #include "seedlessds/control.h"
 #include "seedlessds/nds.h"
+#include <stddef.h>
+#include "porcap.h"
 #include "gpu/gpu2d/wide.h"
 #include "frontend/video_out_gl.h"
 #include "ra.h"
@@ -576,6 +578,28 @@ int main(int argc, char **argv)
             for (long i = 0; px && i < (long)w * h; i++) { hv ^= px[i]; hv *= 1099511628211ull; }
             fprintf(stderr, "whash %s %016llx %dx%d shift %d\n", a1, (unsigned long long)hv, w, h,
                     por_wide_frame_shift());
+        } else if (!strcmp(cmd, "cap")) {
+            /* 0.66: hand frames to the GPU renderer (porcap.h) */
+            por_cap_set(atoi(a1));
+            por_cap_set_margin(atoi(a2));      /* `cap 1 64`: as LOW has it */
+        } else if (!strcmp(cmd, "frm")) {
+            /* the newest such frame to a file, for tests/gfx/gltest (the frame, then its 3D input) */
+            const por_frm *fr = por_cap_acquire(0);
+            FILE *f = fr ? fopen(a1, "wb") : NULL;
+            if (f) {
+                fwrite(fr, sizeof *fr, 1, f);
+                if (fr->cap) {
+                    fwrite(fr->cap, offsetof(por_cap, poly), 1, f);
+                    fwrite(fr->cap->poly, sizeof(cap_poly), (size_t)fr->cap->npoly, f);
+                    fwrite(fr->cap->tex, 1, sizeof fr->cap->tex + sizeof fr->cap->pal, f);
+                }
+                if (fr->cap) fwrite(&fr->cap->margin, sizeof(por_cap) - offsetof(por_cap, margin), 1, f);
+                fclose(f);
+            }
+            printf("frm %s %s polys %d layered %d boxes %d\n", a1, f ? "ok" : "none", fr && fr->cap ? fr->cap->npoly : -1,
+                   fr ? fr->layered : 0, fr ? fr->nbox : 0);
+            fflush(stdout);
+            por_cap_release();
         } else if (!strcmp(cmd, "vdump")) {
             /* the play screen's registers, palette, OAM and BG VRAM at the end of the next frame */
             extern char por_vdump_path[512];

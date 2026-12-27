@@ -4,9 +4,9 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** The other modes' run (0.56; the user: "The alt modes unlocked after beating the game with certain requirements all
- *  don't have items drops, talk mechanic, mastery, etc. Would it be possible to switch over LINK to a timer and maybe
- *  some other things for those modes?", then "Go ahead with alt modes"): when each boss fell on the game's own clock,
+/** The other modes' run (0.56). In the modes unlocked after the ending nothing drops, nobody talks and nothing is
+ *  mastered, which leaves the panel's own tabs with nothing to show, so there it times the run
+ *  instead: when each boss fell on the game's own clock,
  *  and the best run of each mode, for the panel's RUN page (LinkBridge.run). Plain Java, no Android: tested on the PC's
  *  JVM (tests/altmode, RunWatchTest). Read on the game's frames, so it goes on with the panel shut.
  *
