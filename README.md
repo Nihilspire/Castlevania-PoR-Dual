@@ -3,6 +3,8 @@
 *Castlevania: Portrait of Ruin* (Nintendo DS, USA or Europe) companion application: A guide panel slides out over the screen with information taken from the running game's RAM addresses. It shows what the game keeps to itself or allows for easier access to the information:
 Sub-weapon mastery, what each of Wind's quests needs and where to find it, and every enemy's drops with your real chance of getting them, a dialogue log and some more improvements (Like widescreen support).
 
+<img width="1280" height="640" alt="social-preview" src="https://github.com/user-attachments/assets/1e146243-dae5-4e0e-ac2b-484fc755fdf2" />
+
 
 ## Ai Assisted?
 - Feel free to skip if you feel strongly about the topic. Initial RAM mapping and code was done with assistance of Claude's `Opus 5.5` model. Code is open source so feel free to human it up if you want to.
